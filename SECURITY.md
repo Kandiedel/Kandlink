@@ -38,5 +38,7 @@ finalized in the last project step. It will document, mapped to OWASP ASVS:
 - CI runs `pnpm audit` on every push and pull request and fails on moderate or higher advisories.
 - GitHub Actions are pinned to full commit SHAs, and workflows run with read-only `contents`
   permission and without persisted Git credentials.
+- Workflows are linted with actionlint, installed from its official release and verified
+  against a pinned SHA-256 checksum.
 - Dependabot opens weekly update PRs for npm packages and GitHub Actions, with a one-day
   cooldown that matches `minimumReleaseAge`.

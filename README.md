@@ -47,6 +47,8 @@ pnpm verify
 
 - **verify:** formatting, lint, typecheck, tests and build (same order as `pnpm verify`)
 - **audit:** `pnpm audit` fails on advisories of moderate severity or higher
+- **actionlint:** checks all workflows for syntax and configuration errors (including
+  shellcheck for `run:` scripts)
 
 All actions are pinned to commit SHAs. Dependabot (`.github/dependabot.yml`) opens grouped
 weekly update PRs for npm packages and GitHub Actions.

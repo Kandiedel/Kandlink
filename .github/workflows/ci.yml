@@ -75,3 +75,32 @@ jobs:
       # severity or higher in production and development dependencies.
       - name: Audit dependencies
         run: pnpm audit --audit-level moderate
+
+  actionlint:
+    name: Lint workflows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Installed from the official release with a pinned SHA-256 checksum instead of a
+      # third-party wrapper action, so no unpinned code runs in this job. To update, change
+      # both values from actionlint_<version>_checksums.txt of the new release.
+      - name: Install actionlint
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          set -euo pipefail
+          archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl --fail --silent --show-error --location --output "${RUNNER_TEMP}/${archive}" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${archive}"
+          echo "${ACTIONLINT_SHA256}  ${RUNNER_TEMP}/${archive}" | sha256sum --check --strict
+          tar --extract --gzip --file "${RUNNER_TEMP}/${archive}" --directory "${RUNNER_TEMP}" actionlint
+
+      # shellcheck is preinstalled on the Ubuntu runner, so run: blocks are checked too.
+      - name: Lint workflows
+        run: '"${RUNNER_TEMP}/actionlint" -color'
