@@ -1,0 +1,10 @@
+# Normalize line endings so that Windows checkouts produce the same files
+# (and the same Prettier results) as Linux CI.
+* text=auto eol=lf
+
+*.png binary
+*.ico binary
+*.jpg binary
+*.webp binary
+*.woff2 binary
+*.mmdb binary

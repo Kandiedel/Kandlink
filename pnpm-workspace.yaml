@@ -1,0 +1,29 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Fail fast when the active Node.js version does not satisfy "engines".
+engineStrict: true
+
+# Exact versions plus the lockfile keep installs reproducible; updates arrive
+# through dependency update PRs instead of silent range drift.
+saveExact: true
+
+# Supply-chain hardening: ignore releases younger than one day (pnpm default,
+# stated explicitly) and only allow install scripts for packages listed here.
+minimumReleaseAge: 1440
+strictDepBuilds: true
+allowBuilds: {}
+
+# Versions shared by several workspace packages are defined once.
+catalog:
+  '@types/node': 26.6.11
+  '@types/react': 19.3.3
+  eslint: 10.16.0
+  typescript: 6.0.3
+  vitest: 5.1.2
+
+overrides:
+  # eslint-plugin-jsx-a11y 6.10.2 still declares ESLint <= 9 as its peer range. It works
+  # with ESLint 10, which packages/eslint-config/test/config.test.ts verifies on every run.
+  'eslint-plugin-jsx-a11y>eslint:peer': ^9.0.0 || ^10.0.0

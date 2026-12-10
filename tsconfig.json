@@ -1,0 +1,6 @@
+{
+  "extends": "@kandlink/tsconfig/node.json",
+  // Root-level tool configs. eslint.config.ts imports the shared ESLint config from source,
+  // so that package's ambient declarations for untyped plugins must be visible here too.
+  "include": ["*.ts", "packages/eslint-config/src/*.d.ts"]
+}

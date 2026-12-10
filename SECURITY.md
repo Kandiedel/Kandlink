@@ -1,0 +1,37 @@
+# Security Policy
+
+## Reporting a vulnerability
+
+Please report security issues privately and never through public issues.
+
+- Contact: `SECURITY_CONTACT_EMAIL` _(placeholder, to be completed by the operator)_
+- Include a description, the affected component, and steps to reproduce.
+- You will receive an acknowledgement within 72 hours.
+
+Please give us reasonable time to fix the issue before any public disclosure.
+
+## Supported versions
+
+Only the latest deployed version of the `main` branch receives security fixes.
+
+## Security measures
+
+This section is extended in every step that adds a security-relevant feature and is
+finalized in the last project step. It will document, mapped to OWASP ASVS:
+
+- Authentication, password hashing and session management
+- CSRF protection, security headers and Content Security Policy
+- Rate limiting and brute-force protection
+- Authorization checks and their test coverage
+- Handling of secrets, tokens and API keys
+- Logging and redaction of sensitive data
+- Privacy-friendly analytics and data retention
+- Dependency management and supply-chain controls
+- Abuse prevention
+
+### Supply chain (in place)
+
+- Exact dependency versions and a committed lockfile (`pnpm-lock.yaml`).
+- `minimumReleaseAge`: packages published less than 24 hours ago are not installed.
+- `strictDepBuilds`: install scripts of dependencies are blocked unless explicitly allowed
+  in `pnpm-workspace.yaml`.
