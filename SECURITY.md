@@ -35,3 +35,8 @@ finalized in the last project step. It will document, mapped to OWASP ASVS:
 - `minimumReleaseAge`: packages published less than 24 hours ago are not installed.
 - `strictDepBuilds`: install scripts of dependencies are blocked unless explicitly allowed
   in `pnpm-workspace.yaml`.
+- CI runs `pnpm audit` on every push and pull request and fails on moderate or higher advisories.
+- GitHub Actions are pinned to full commit SHAs, and workflows run with read-only `contents`
+  permission and without persisted Git credentials.
+- Dependabot opens weekly update PRs for npm packages and GitHub Actions, with a one-day
+  cooldown that matches `minimumReleaseAge`.

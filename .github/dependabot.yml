@@ -1,0 +1,56 @@
+# Dependency update PRs. Security updates are enabled separately in the repository
+# settings (Settings → Code security → Dependabot security updates).
+version: 2
+
+updates:
+  - package-ecosystem: npm # Covers pnpm: reads pnpm-lock.yaml and pnpm-workspace.yaml catalogs.
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Berlin
+    # Matches minimumReleaseAge in pnpm-workspace.yaml: no releases younger than one day.
+    cooldown:
+      default-days: 1
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: chore
+      prefix-development: chore
+      include: scope
+    groups:
+      # Tooling that must move in lockstep to keep lint results stable.
+      lint-tooling:
+        patterns:
+          - eslint
+          - '@eslint/*'
+          - '@eslint-community/*'
+          - '@eslint-react/*'
+          - eslint-*
+          - typescript-eslint
+          - prettier
+      test-tooling:
+        patterns:
+          - vitest
+          - vite
+      # Remaining non-breaking updates in one PR per week.
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Berlin
+    cooldown:
+      default-days: 1
+    commit-message:
+      prefix: ci
+    groups:
+      github-actions:
+        patterns:
+          - '*'

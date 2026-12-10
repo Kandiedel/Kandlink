@@ -41,6 +41,16 @@ pnpm verify
 | `pnpm build`        | Build all packages that have a build step        |
 | `pnpm verify`       | Run all of the above checks in CI order          |
 
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every push and pull request:
+
+- **verify:** formatting, lint, typecheck, tests and build (same order as `pnpm verify`)
+- **audit:** `pnpm audit` fails on advisories of moderate severity or higher
+
+All actions are pinned to commit SHAs. Dependabot (`.github/dependabot.yml`) opens grouped
+weekly update PRs for npm packages and GitHub Actions.
+
 ## Conventions
 
 - TypeScript `strict` with `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`.
