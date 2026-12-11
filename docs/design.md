@@ -39,10 +39,15 @@ sharp and straight.
 
 ### Vector version
 
-A clean SVG redrawn from the original geometry (three paths, exact proportions and radii) is
-produced in step 6. It is shown side by side with the original and is only used after approval.
-Until then the existing file in `assets/brand/` is the reference. Brand asset paths become part of
-the central configuration in step 6, so the logo can be replaced in one place.
+The approved vector master is `assets/brand/kandlink-mark.svg`: three paths with true circular
+arcs, a `viewBox` of 463 × 519.03 and `fill="currentColor"`. It was redrawn from the traced
+original (`kandlink-logo-dark.svg` and `kandlink-logo-light.svg`, kept for reference) and differs
+from it by about 0.5 % of the area. The two wedges are exact mirror images. The stem dips about
+one unit below the wedge baseline, as in the original (an optical overshoot of its pointed foot).
+
+All other logo assets (React component, favicons, app icons, social images) are generated from
+this file. Brand asset paths become part of the central configuration in step 6d, so the logo can
+be replaced in one place.
 
 ### Usage rules
 
@@ -271,7 +276,6 @@ Shortcuts are ignored while focus is in a text field.
 
 ## Open items for step 6
 
-- Redraw the logo as a clean SVG and get approval (side by side with the original).
 - Implement the tokens above in `packages/ui`, including fluid type and spacing.
 - Self-host and subset Host Grotesk and IBM Plex Mono.
 - Add brand asset paths to the central configuration.
