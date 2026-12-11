@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "generate": "drizzle-kit generate",
     "migrate": "node scripts/migrate.ts",
-    "provision": "node scripts/provision-app-role.ts"
+    "provision": "node scripts/provision-app-role.ts",
+    "seed": "node scripts/seed.ts"
   },
   "dependencies": {
     "@kandlink/logger": "workspace:*",

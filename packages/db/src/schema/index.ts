@@ -1,3 +1,10 @@
-// Drizzle table definitions. The application tables are added in the next step; until
-// then the schema is intentionally empty and the only migration enables extensions.
-export {};
+export {
+  linkDailyBreakdowns,
+  linkDailyStats,
+  clicks,
+  deviceType,
+  statDimension,
+} from './analytics.ts';
+export { apiKeys, apiKeyScope, sessions, userTokens, userTokenPurpose } from './auth.ts';
+export { links, linkStatus } from './links.ts';
+export { userRole, users } from './users.ts';

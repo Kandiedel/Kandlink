@@ -38,6 +38,7 @@ cp .env.example .env          # local placeholder credentials
 docker compose up -d          # PostgreSQL 18 and Valkey 9, bound to 127.0.0.1
 pnpm db:provision             # create the least-privilege app role
 pnpm db:migrate               # apply migrations as the owner role
+pnpm db:seed                  # optional: demo accounts, links and clicks (development only)
 ```
 
 Migrations are never applied on app start. `pnpm db:generate` creates a new migration

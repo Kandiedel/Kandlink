@@ -1,0 +1,164 @@
+import { createHash } from 'node:crypto';
+
+import { inArray } from 'drizzle-orm';
+
+import { clicks, linkDailyStats, links, users } from './schema/index.ts';
+
+import type { Database } from './client.ts';
+
+/**
+ * Seed accounts cannot sign in yet: `!` is not a valid Argon2id hash, so every password
+ * check fails. A known development password is set once password hashing exists (step 9).
+ */
+const LOCKED_PASSWORD_HASH = '!';
+
+export const SEED_USERS = [
+  { email: 'demo@example.com', username: 'demo', role: 'user' },
+  { email: 'demo-admin@example.com', username: 'demo-admin', role: 'admin' },
+] as const;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const REFERRERS = [null, null, 'news.example', 'social.example', 'search.example', 'blog.example'];
+const COUNTRIES = [null, 'DE', 'DE', 'US', 'AT', 'CH', 'FR', 'NL'];
+const DEVICES = ['desktop', 'desktop', 'mobile', 'mobile', 'mobile', 'tablet', 'other'] as const;
+const BROWSERS = ['Firefox', 'Chrome', 'Safari', 'Edge', null];
+const SYSTEMS = ['Windows', 'macOS', 'Android', 'iOS', 'Linux', null];
+
+/** Small deterministic PRNG (mulberry32) so that every seed run yields the same data. */
+function createRandom(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let value = Math.imul(state ^ (state >>> 15), 1 | state);
+    value = (value + Math.imul(value ^ (value >>> 7), 61 | value)) ^ value;
+    return ((value ^ (value >>> 14)) >>> 0) / 4_294_967_296;
+  };
+}
+
+function pick<T>(random: () => number, values: readonly T[]): T {
+  const value = values[Math.floor(random() * values.length)];
+  if (value === undefined) {
+    throw new RangeError('cannot pick from an empty list');
+  }
+  return value;
+}
+
+function sha256(value: string): Buffer {
+  return createHash('sha256').update(value).digest();
+}
+
+type SeedLink = Omit<typeof links.$inferInsert, 'userId'>;
+
+/** One link in every state the dashboard has to handle. */
+function seedLinks(now: Date): SeedLink[] {
+  return [
+    {
+      code: 'k7xQp2m',
+      targetUrl: 'https://docs.example/getting-started',
+      title: 'Getting started',
+    },
+    {
+      code: 'Hb4tRw9',
+      targetUrl: 'https://shop.example/products/2026?ref=campaign',
+      title: 'Product launch',
+    },
+    { code: 'n8ZcVf3', targetUrl: 'https://video.example/watch?v=abc123' },
+    {
+      code: 'P3mWq7s',
+      targetUrl: 'https://blog.example/2026/12/release-notes',
+      title: 'Release notes',
+    },
+    { code: 'docs', isAlias: true, targetUrl: 'https://docs.example/', title: 'Documentation' },
+    {
+      code: 'winter-sale',
+      isAlias: true,
+      targetUrl: 'https://shop.example/sale',
+      title: 'Winter sale',
+    },
+    {
+      code: 'Gt6yUe2',
+      targetUrl: 'https://event.example/2025',
+      title: 'Expired event',
+      expiresAt: new Date(now.getTime() - 7 * DAY_MS),
+    },
+    {
+      code: 'Rk9sDa4',
+      targetUrl: 'https://old.example/',
+      title: 'Disabled link',
+      status: 'disabled',
+    },
+  ];
+}
+
+/**
+ * Replaces the seed accounts and their data with a fixed, realistic data set for local
+ * development: links in every state, 30 days of raw clicks and older daily aggregates.
+ * Idempotent; other accounts are never touched.
+ */
+export async function seedDevelopmentData(db: Database, now = new Date()): Promise<void> {
+  const random = createRandom(20_261_211);
+
+  await db.transaction(async (tx) => {
+    await tx.delete(users).where(
+      inArray(
+        users.email,
+        SEED_USERS.map((user) => user.email),
+      ),
+    );
+
+    const [demo] = await tx
+      .insert(users)
+      .values(
+        SEED_USERS.map((user) => ({
+          ...user,
+          passwordHash: LOCKED_PASSWORD_HASH,
+          emailVerifiedAt: now,
+        })),
+      )
+      .returning({ id: users.id, username: users.username });
+    if (demo === undefined) {
+      throw new Error('seeding users returned no rows');
+    }
+
+    const seededLinks = await tx
+      .insert(links)
+      .values(seedLinks(now).map((link) => ({ ...link, userId: demo.id })))
+      .returning({ id: links.id });
+
+    const clickRows = seededLinks.flatMap((link, linkIndex) =>
+      Array.from({ length: 30 }, (_, daysAgo) => {
+        const dayStart = now.getTime() - (daysAgo + 1) * DAY_MS;
+        const count = Math.floor(random() * (12 - linkIndex));
+        return Array.from({ length: Math.max(count, 0) }, () => ({
+          linkId: link.id,
+          clickedAt: new Date(dayStart + Math.floor(random() * DAY_MS)),
+          referrerHost: pick(random, REFERRERS),
+          country: pick(random, COUNTRIES),
+          deviceType: pick(random, DEVICES),
+          browser: pick(random, BROWSERS),
+          os: pick(random, SYSTEMS),
+          visitorHash: sha256(
+            `seed-visitor-${String(Math.floor(random() * 60))}-${String(daysAgo)}`,
+          ),
+        }));
+      }).flat(),
+    );
+    if (clickRows.length > 0) {
+      await tx.insert(clicks).values(clickRows);
+    }
+
+    // History older than the raw-data retention period exists only as daily aggregates.
+    const aggregateRows = seededLinks.slice(0, 4).flatMap((link) =>
+      Array.from({ length: 60 }, (_, offset) => {
+        const total = Math.floor(random() * 40);
+        return {
+          linkId: link.id,
+          day: new Date(now.getTime() - (100 + offset) * DAY_MS).toISOString().slice(0, 10),
+          clicks: total,
+          uniqueVisitors: Math.floor(total * (0.5 + random() / 2)),
+        };
+      }),
+    );
+    await tx.insert(linkDailyStats).values(aggregateRows);
+  });
+}

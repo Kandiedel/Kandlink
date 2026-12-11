@@ -44,6 +44,14 @@ finalized in the last project step. It will document, mapped to OWASP ASVS:
   migration history). Provisioning refuses an app role with elevated attributes.
 - Migrations run explicitly with an advisory lock, never implicitly on app start.
 - A statement timeout limits runaway queries.
+- Session IDs, email tokens and API keys are stored only as SHA-256 digests, passwords
+  only as Argon2id hashes (hashing is implemented with sign-up). A database leak therefore
+  exposes no usable credentials.
+- Click data contains no IP addresses (only a daily-salted visitor hash) and only the
+  host name of the referrer.
+- Check constraints enforce formats (user names, short codes, http(s)-only target URLs)
+  as a last line of defense behind the domain layer. Deleting an account cascades to all
+  of its data.
 
 ### Logging (in place)
 
