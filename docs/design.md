@@ -46,8 +46,27 @@ from it by about 0.5 % of the area. The two wedges are exact mirror images. The 
 one unit below the wedge baseline, as in the original (an optical overshoot of its pointed foot).
 
 All other logo assets (React component, favicons, app icons, social images) are generated from
-this file. Brand asset paths become part of the central configuration in step 6d, so the logo can
-be replaced in one place.
+this file, so the logo can be replaced in one place.
+
+### Generated assets
+
+`pnpm brand:assets` writes the files below into `assets/brand/public/`; their public URL paths
+are defined once in `@kandlink/site-config` (`brandAssetPaths`). Every app serves them from its
+root. Re-run the command after a change to the mark or the colours and commit the output.
+
+| File                          | Content                                                                   |
+| ----------------------------- | ------------------------------------------------------------------------- |
+| `favicon.svg`                 | The bare mark; near-black, or near-white via `prefers-color-scheme: dark` |
+| `favicon.ico`                 | 16, 32 and 48 px tiles for browsers without SVG favicons                  |
+| `apple-touch-icon.png`        | 180 px, full bleed and opaque (iOS rounds the corners itself)             |
+| `icons/icon-192.png`, `-512`  | App icons with the tail radius and transparent corners                    |
+| `icons/icon-maskable-512.png` | Full bleed; the mark stays inside the central safe zone                   |
+| `og/default.png`              | 1200 × 630 social image: converging lines, accent point, mark             |
+
+- **Tiles** use the dark theme: background `#121214`, mark `#EEEDEA` (the dark theme's text
+  colour). The mark takes 60 % of the tile height (44 % on the maskable icon).
+- **Favicon exception:** in the 16 to 48 px tiles the mark takes 68 % of the height, slightly
+  less clear space than the usage rules ask for, so it stays legible in browser tabs.
 
 ### Usage rules
 
@@ -287,9 +306,3 @@ Shortcuts are ignored while focus is in a text field.
 - Generic hero lines, three feature cards with icons, fake testimonials, logo walls.
 - Emoji as icons, heavy shadows, stock illustrations.
 - More than one accent colour, or the accent on the logo.
-
-## Open items for step 6
-
-- Implement the tokens above in `packages/ui`, including fluid type and spacing.
-- Self-host and subset Host Grotesk and IBM Plex Mono.
-- Add brand asset paths to the central configuration.

@@ -81,15 +81,18 @@ fails if a configured domain is written anywhere outside `.env.example`,
 
 ## Scripts
 
-| Command             | Description                                      |
-| ------------------- | ------------------------------------------------ |
-| `pnpm lint`         | ESLint (strict, type-aware, accessibility rules) |
-| `pnpm format`       | Format all files with Prettier                   |
-| `pnpm format:check` | Check formatting without writing                 |
-| `pnpm typecheck`    | TypeScript type check of all packages            |
-| `pnpm test`         | Run all Vitest test projects once                |
-| `pnpm build`        | Build all packages that have a build step        |
-| `pnpm verify`       | Run all of the above checks in CI order          |
+| Command             | Description                                                                   |
+| ------------------- | ----------------------------------------------------------------------------- |
+| `pnpm lint`         | ESLint (strict, type-aware, accessibility rules)                              |
+| `pnpm format`       | Format all files with Prettier                                                |
+| `pnpm format:check` | Check formatting without writing                                              |
+| `pnpm typecheck`    | TypeScript type check of all packages                                         |
+| `pnpm test`         | Run all Vitest test projects once                                             |
+| `pnpm build`        | Build all packages that have a build step                                     |
+| `pnpm verify`       | Run all of the above checks in CI order                                       |
+| `pnpm ui:preview`   | Component preview of `packages/ui` on localhost:5180 (needs `.env`)           |
+| `pnpm ui:tokens`    | Regenerate `packages/ui/src/styles/tokens.css` from the tokens                |
+| `pnpm brand:assets` | Regenerate favicons, app icons and the social image in `assets/brand/public/` |
 
 ## Continuous integration
 

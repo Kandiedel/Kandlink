@@ -22,6 +22,7 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit && pnpm --recursive --if-present typecheck",
+    "brand:assets": "pnpm --filter @kandlink/ui brand:assets",
     "ui:preview": "pnpm --filter @kandlink/ui preview",
     "ui:tokens": "pnpm --filter @kandlink/ui tokens",
     "verify": "pnpm format:check && pnpm lint && pnpm check:domains && pnpm typecheck && pnpm test && pnpm build"

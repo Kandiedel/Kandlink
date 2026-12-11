@@ -10,6 +10,7 @@
     "./styles.css": "./src/styles/index.css"
   },
   "scripts": {
+    "brand:assets": "node scripts/generate-brand-assets.ts",
     "preview": "vite --config vite.config.ts",
     "tokens": "node scripts/generate-tokens-css.ts",
     "typecheck": "tsc --noEmit"
@@ -32,6 +33,7 @@
     "happy-dom": "21.0.4",
     "react": "catalog:",
     "react-dom": "catalog:",
+    "sharp": "0.35.6",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
