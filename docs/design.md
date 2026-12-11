@@ -206,7 +206,8 @@ used on. The ratios below are against `bg`, `surface` and `surface-2`.
   search term or a URL to shorten.
 - **Below `lg`: bottom tab bar** with four sections (Links, Statistics, Keys, Account). The top
   bar holds the page title, a search button and the "new link" button.
-- The breakpoint may be revisited once the real components exist.
+- Both bars are in the page; CSS shows the one that fits (`TicketNav`, `TabBar` in
+  `packages/ui`). The breakpoint may be revisited once the real components exist.
 
 ### Product website
 
@@ -234,10 +235,15 @@ Base components are built in step 6. Each one defines these states, in both them
 - **Ticket:** selected link (desktop side panel and inline on mobile), link detail header with
   QR code stub.
 - **Tabs / segmented control** for time ranges (24 h, 7 days, 30 days, all time).
-- **Menu** for row actions, with keyboard hints.
+- **Menu** for row actions, with keyboard hints. Built on the Popover API as a disclosure with
+  buttons and links (not an ARIA `menu`), so it opens and every item is reachable with Tab
+  even without JavaScript. Arrow keys, Home and End are an addition.
 - **Dialog** (desktop) and **bottom sheet** (mobile) for creating and editing links.
   Destructive confirmation asks the user to type the code.
-- **Toast** for short confirmations such as "copied". Announced via `role="status"`.
+  Built on the native `<dialog>` element. Opening needs JavaScript, so every flow in a dialog
+  also exists as a page of its own.
+- **Toast** for short confirmations such as "copied". Announced via `role="status"`. One at a
+  time, a new one replaces the current one; it sits above the tab bar on phones.
 - **Empty state** with the converging-line motif and one clear next action.
 - **Charts:** custom SVG bar charts and sparklines in the accent colour, scaled to their
   container, each with a "show as table" alternative.

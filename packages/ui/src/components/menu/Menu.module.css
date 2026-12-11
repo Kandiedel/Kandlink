@@ -1,0 +1,106 @@
+.menu {
+  display: inline-flex;
+}
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  padding: 0 var(--space-3);
+  border: var(--border-control) solid var(--color-control-border);
+  border-radius: var(--radius-ctrl);
+  background: transparent;
+  color: var(--color-text);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  transition: background-color var(--motion-duration) var(--motion-easing);
+}
+
+.trigger:hover {
+  background: var(--color-surface-2);
+}
+
+/* Popovers sit in the top layer. Without anchor positioning support the browser centres them. */
+.panel {
+  min-width: 13.75rem;
+  max-width: min(20rem, calc(100vw - var(--space-8)));
+  margin: 0;
+  padding: var(--space-1);
+  border: var(--border-hairline) solid var(--color-line-strong);
+  border-radius: var(--radius-tail);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  box-shadow: var(--color-shadow-overlay);
+  position-area: block-end span-inline-start;
+  position-try-fallbacks: flip-block, flip-inline;
+  margin-block: var(--space-1);
+}
+
+.list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.separated {
+  margin-top: var(--space-1);
+  padding-top: var(--space-1);
+  border-top: var(--border-hairline) solid var(--color-line-strong);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  width: 100%;
+  min-height: var(--touch-target);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-ctrl);
+  background: transparent;
+  color: var(--color-text);
+  font-size: 0.9375rem;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.item:hover,
+.item:focus-visible {
+  background: var(--color-line-strong);
+}
+
+.item:focus-visible {
+  outline-offset: -2px;
+}
+
+.item:disabled {
+  color: var(--color-muted);
+  cursor: not-allowed;
+}
+
+.destructive {
+  color: var(--color-error);
+}
+
+.shortcut {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  padding: 0 var(--space-1);
+  border: var(--border-hairline) solid var(--color-line-strong);
+  border-radius: var(--radius-key);
+  font-size: 0.75rem;
+  color: var(--color-muted);
+}
+
+@media (forced-colors: active) {
+  .panel {
+    border-color: CanvasText;
+  }
+}

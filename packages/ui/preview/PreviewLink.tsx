@@ -14,6 +14,13 @@ export function useSearch(): string {
   return useSyncExternalStore(subscribe, () => window.location.search);
 }
 
+/** Query string `search` with `key` set to `value`, keeping the other preview parameters. */
+export function withParam(search: string, key: string, value: string): string {
+  const params = new URLSearchParams(search);
+  params.set(key, value);
+  return `?${params.toString()}`;
+}
+
 /**
  * Stand-in for a router link, passed as `linkComponent`. It navigates on the client and keeps
  * the scroll position, as the app's router link will (for example React Router's

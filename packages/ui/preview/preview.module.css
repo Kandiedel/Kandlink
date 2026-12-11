@@ -211,3 +211,111 @@
 .narrow {
   max-width: 26rem;
 }
+
+.brandLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Stand-in for the app's search field in the nav strip: no box, it sits in the strip itself. */
+.navSearch {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--touch-target);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-ctrl);
+  color: var(--color-muted);
+}
+
+/* Drawn inside, because the strip clips everything outside its shape. */
+.navSearch:has(:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--color-accent);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+.navSearchIcon {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+}
+
+.navSearchInput {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 0.9375rem;
+}
+
+.navSearchInput:focus-visible {
+  outline: none;
+}
+
+.navSearchInput::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
+}
+
+/*
+ * The browser's clear button, redrawn in the stroke style and colour of the magnifier
+ * (Chromium and Safari; Firefox shows none).
+ */
+.navSearchInput::-webkit-search-cancel-button {
+  appearance: none;
+  width: 1rem;
+  height: 1rem;
+  margin: 0 0 0 var(--space-2);
+  background-color: var(--color-muted);
+  cursor: pointer;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round'%3E%3Cpath d='m5 5 10 10M15 5 5 15'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.navSearchInput::-webkit-search-cancel-button:hover {
+  background-color: var(--color-text);
+}
+
+.navSearchKey {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  padding: 0 var(--space-1);
+  border: var(--border-hairline) solid var(--color-line-strong);
+  border-radius: var(--radius-key);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--color-muted);
+}
+
+/*
+ * The hint is only useful while the field is not focused. It leaves the layout, so the
+ * clear button moves to the far right. While the hint shows, the clear button sits left of it.
+ */
+.navSearch:focus-within .navSearchKey {
+  display: none;
+}
+
+@media (forced-colors: active) {
+  .navSearch:has(:focus-visible) {
+    outline-color: Highlight;
+  }
+
+  .navSearchInput::-webkit-search-cancel-button {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+}

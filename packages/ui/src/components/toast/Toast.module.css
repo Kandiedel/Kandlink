@@ -1,0 +1,62 @@
+/* Bottom of the screen, above the tab bar on phones (see TabBar), bottom right from md. */
+.region {
+  position: fixed;
+  z-index: 10;
+  inset-inline: var(--space-4);
+  bottom: calc(var(--app-bottom-bar, 0px) + var(--space-4) + env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 100%;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-tail);
+  background: var(--color-text);
+  color: var(--color-bg);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  box-shadow: var(--color-shadow-overlay);
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+  transition:
+    opacity var(--motion-duration) var(--motion-easing),
+    translate var(--motion-duration) var(--motion-easing);
+}
+
+@starting-style {
+  .toast {
+    opacity: 0;
+    translate: 0 0.5rem;
+  }
+}
+
+.icon {
+  flex: none;
+}
+
+.icon path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (width >= 48rem) {
+  .region {
+    inset-inline: auto var(--space-gutter);
+    justify-content: flex-end;
+    max-width: 26rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .toast {
+    border: var(--border-hairline) solid CanvasText;
+  }
+}

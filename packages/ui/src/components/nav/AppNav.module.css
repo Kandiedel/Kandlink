@@ -1,0 +1,177 @@
+/* The switch between both navigations is the navigation breakpoint lg (64rem). */
+
+/* Ticket stub strip (desktop) */
+
+.strip {
+  display: none;
+}
+
+@media (width >= 64rem) {
+  .strip {
+    display: flex;
+    align-items: stretch;
+    min-height: 4rem;
+    border-radius: var(--radius-ticket);
+    background: var(--color-surface);
+    clip-path: var(--clip-cut-lg);
+  }
+}
+
+.brand {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: 0 var(--space-5);
+}
+
+.stubs {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stubs > li {
+  display: flex;
+  border-right: var(--border-tear) dashed var(--color-line-strong);
+}
+
+.stubs > li:first-child {
+  border-left: var(--border-tear) dashed var(--color-line-strong);
+}
+
+.stub {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-5);
+  color: var(--color-text-2);
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color var(--motion-duration) var(--motion-easing),
+    color var(--motion-duration) var(--motion-easing);
+}
+
+.stub:hover:not([aria-current]) {
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+
+/* Drawn inside, because the strip clips everything outside its shape. */
+.stub:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-width) - 2px);
+}
+
+.stub[aria-current] {
+  background: var(--color-ticket);
+  color: var(--color-ticket-text);
+  font-weight: var(--font-weight-semibold);
+}
+
+.count {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-regular);
+  color: var(--color-muted);
+}
+
+.stub[aria-current] .count {
+  color: var(--color-ticket-muted);
+}
+
+.search {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  padding: 0 var(--space-4);
+}
+
+.account {
+  display: flex;
+  flex: none;
+  align-items: center;
+  /* Keeps the content clear of the diagonal cut. */
+  padding: 0 var(--space-8) 0 var(--space-2);
+}
+
+/* Tab bar (phones and tablets) */
+
+.tabBar {
+  position: fixed;
+  z-index: 5;
+  inset-inline: 0;
+  bottom: 0;
+  padding: var(--space-1) var(--space-2) env(safe-area-inset-bottom);
+  border-top: var(--border-hairline) solid var(--color-line);
+  background: var(--color-bg);
+}
+
+.tabs {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-target);
+  padding: 0 var(--space-1);
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  text-align: center;
+  text-decoration: none;
+}
+
+.tab[aria-current] {
+  color: var(--color-text);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* A short bar marks the current tab in addition to colour and weight. */
+.tab[aria-current]::before {
+  content: '';
+  position: absolute;
+  top: calc(-1 * var(--space-1) - 1px);
+  left: 50%;
+  width: 1.5rem;
+  height: 3px;
+  border-radius: 0 0 2px 2px;
+  background: var(--color-accent);
+  translate: -50% 0;
+}
+
+@media (width < 64rem) {
+  /* Space for the fixed bar at the end of the page, and toasts above it. */
+  :global(:root):has(.tabBar) {
+    --app-bottom-bar: calc(var(--touch-target) + var(--space-1) + 1px);
+  }
+
+  :global(body):has(.tabBar) {
+    padding-bottom: calc(var(--app-bottom-bar) + env(safe-area-inset-bottom));
+  }
+}
+
+@media (width >= 64rem) {
+  .tabBar {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .stub[aria-current] {
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .tab[aria-current]::before {
+    background: CanvasText;
+  }
+}

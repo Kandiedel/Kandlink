@@ -1,5 +1,6 @@
-import { BarChart, Button, LinkLedger, SegmentedNav } from '../src/index.ts';
-import { PreviewLink, useSearch } from './PreviewLink.tsx';
+import { BarChart, LinkLedger, SegmentedNav } from '../src/index.ts';
+import { LinkActions } from './OverlayComponents.tsx';
+import { PreviewLink, useSearch, withParam } from './PreviewLink.tsx';
 import styles from './preview.module.css';
 
 import type { LedgerRow } from '../src/index.ts';
@@ -69,11 +70,7 @@ const sampleRows: readonly Omit<LedgerRow, 'actions'>[] = [
 
 const ledgerRows: LedgerRow[] = sampleRows.map((row) => ({
   ...row,
-  actions: (
-    <Button type="button" variant="secondary" aria-label={`Actions for ${row.code}`}>
-      ⋯
-    </Button>
-  ),
+  actions: <LinkActions code={row.code} />,
 }));
 
 const ledgerColumns = {
@@ -85,7 +82,8 @@ const ledgerColumns = {
 };
 
 export function DataComponents() {
-  const params = new URLSearchParams(useSearch());
+  const search = useSearch();
+  const params = new URLSearchParams(search);
   const range = ranges.find((item) => item.id === params.get('range')) ?? ranges[1];
   const data = series(range.points, 4).map((value, index) => ({
     label: `${range.id === '24h' ? 'Hour' : 'Period'} ${String(index + 1)}`,
@@ -102,7 +100,7 @@ export function DataComponents() {
           linkComponent={PreviewLink}
           items={ranges.map((item) => ({
             id: item.id,
-            href: `?range=${item.id}`,
+            href: withParam(search, 'range', item.id),
             label: item.label,
             current: item.id === range.id,
           }))}
