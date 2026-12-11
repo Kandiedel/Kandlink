@@ -110,6 +110,10 @@ weekly update PRs for npm packages and GitHub Actions.
 - Every `eslint-disable` comment must state its reason (`-- because ...`).
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/).
 
+## Design
+
+See [docs/design.md](docs/design.md).
+
 ## Security
 
 See [SECURITY.md](SECURITY.md).
