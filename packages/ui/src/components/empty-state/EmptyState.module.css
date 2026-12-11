@@ -1,0 +1,53 @@
+.empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-6);
+  border-radius: var(--radius-tail);
+  background: var(--color-surface);
+}
+
+.motif {
+  flex: none;
+}
+
+.lines {
+  fill: none;
+  stroke: var(--color-line-strong);
+  stroke-width: 2;
+}
+
+.point {
+  fill: var(--color-accent);
+}
+
+.body {
+  display: grid;
+  flex: 1 1 16rem;
+  gap: var(--space-3);
+  justify-items: start;
+}
+
+.title {
+  font-size: var(--text-h3-size);
+  line-height: var(--text-h3-line-height);
+  letter-spacing: var(--text-h3-tracking);
+  font-weight: var(--font-weight-semibold);
+}
+
+.text {
+  font-size: var(--text-body-size);
+  line-height: 1.5;
+  color: var(--color-text-2);
+}
+
+@media (forced-colors: active) {
+  .lines {
+    stroke: CanvasText;
+  }
+
+  .point {
+    fill: Highlight;
+  }
+}

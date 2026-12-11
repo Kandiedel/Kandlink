@@ -10,9 +10,11 @@ import {
   radii,
   spacing,
   themeNames,
+  Ticket,
   typeScale,
   Wordmark,
 } from '../src/index.ts';
+import { Components } from './Components.tsx';
 import styles from './preview.module.css';
 
 import type { ThemeName } from '../src/index.ts';
@@ -104,9 +106,9 @@ export function App() {
           <Wordmark name={__BRAND_NAME__} size={32} />
           <Wordmark name={__BRAND_NAME__} size={56} />
         </div>
-        <div className={styles.ticket}>
+        <Ticket className={styles.logoTicket}>
           <Wordmark name={__BRAND_NAME__} size={32} />
-        </div>
+        </Ticket>
       </section>
 
       <section className={styles.section} aria-labelledby="colors">
@@ -161,6 +163,8 @@ export function App() {
           </div>
         </div>
       </section>
+
+      <Components />
 
       <section className={styles.section} aria-labelledby="spacing">
         <h2 id="spacing">Spacing and breakpoints</h2>

@@ -1,0 +1,63 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  padding: var(--space-1) 10px;
+  border: var(--border-hairline) solid var(--color-line-strong);
+  border-radius: var(--radius-badge);
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-line-height);
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+/* Each status has its own shape, so the badges differ without colour (WCAG 1.4.1). */
+.badge::before {
+  content: '';
+  flex: none;
+  width: 0.55em;
+  height: 0.55em;
+}
+
+.active {
+  border-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+.active::before {
+  border-radius: var(--radius-round);
+  background: var(--color-accent);
+}
+
+.expired::before {
+  border: 1.5px solid currentColor;
+  border-radius: var(--radius-round);
+}
+
+.disabled::before {
+  height: 0;
+  border-top: 2px solid currentColor;
+}
+
+.blocked {
+  border-color: var(--color-error);
+  color: var(--color-error);
+}
+
+.blocked::before {
+  border: 1.5px solid currentColor;
+  rotate: 45deg;
+}
+
+.alias {
+  color: var(--color-text-2);
+}
+
+/* A slash, hidden from screen readers by the empty alternative text after it. */
+.alias::before {
+  content: '/' / '';
+  width: auto;
+  height: auto;
+  font-family: var(--font-mono);
+  line-height: 1;
+}

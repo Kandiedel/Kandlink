@@ -1,0 +1,46 @@
+.ticket {
+  /* Colour tokens remapped for content on the ticket surface (see Ticket.tsx). */
+  --color-text: var(--color-ticket-text);
+  --color-text-2: var(--color-ticket-text);
+  --color-muted: var(--color-ticket-muted);
+  --color-error: var(--color-ticket-error);
+  --color-control-border: var(--color-ticket-muted);
+  --color-line: var(--color-ticket-muted);
+  --color-line-strong: var(--color-ticket-muted);
+  --color-surface: var(--color-ticket);
+  /* Hover fill for secondary controls: a light tint of the ticket text colour. */
+  --color-surface-2: color-mix(in srgb, var(--color-ticket-text) 8%, var(--color-ticket));
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  border-radius: var(--radius-ticket);
+  background: var(--color-ticket);
+  color: var(--color-ticket-text);
+}
+
+.lg {
+  padding: var(--space-6);
+  clip-path: var(--clip-cut-lg);
+}
+
+.sm {
+  padding: var(--space-4) var(--space-5);
+  gap: var(--space-3);
+  clip-path: var(--clip-cut-sm);
+}
+
+.tear {
+  flex: none;
+  border-top: var(--border-tear) dashed var(--color-ticket-muted);
+  opacity: 0.5;
+}
+
+/* clip-path hides the outline in forced colours, so draw a real border there instead. */
+@media (forced-colors: active) {
+  .ticket {
+    border: var(--border-hairline) solid CanvasText;
+    clip-path: none;
+  }
+}

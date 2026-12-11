@@ -1,0 +1,149 @@
+.field {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.label {
+  font-size: var(--text-small-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--text-small-line-height);
+  color: var(--color-text);
+}
+
+.input,
+.affix {
+  width: 100%;
+  min-height: var(--touch-target);
+  border: var(--border-control) solid var(--color-control-border);
+  border-radius: var(--radius-ctrl);
+  background: var(--color-surface);
+  color: var(--color-text);
+  transition: border-color var(--motion-duration) var(--motion-easing);
+}
+
+.input {
+  padding: var(--space-2) var(--space-3);
+}
+
+.input::placeholder,
+.affixInput::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
+}
+
+.input:hover:not(:disabled, :focus),
+.affix:hover:not(:focus-within, :has(:disabled)) {
+  border-color: var(--color-text-2);
+}
+
+.input:focus,
+.affix:focus-within {
+  border-color: var(--color-accent);
+}
+
+.input[aria-invalid='true'],
+.affix[data-invalid] {
+  border-color: var(--color-error);
+}
+
+.input:disabled,
+.affix:has(:disabled) {
+  border-color: var(--color-line-strong);
+  background: transparent;
+  color: var(--color-muted);
+  cursor: not-allowed;
+}
+
+/* The wrapper draws the focus ring, so prefix and input read as one control. */
+.affix {
+  display: flex;
+  align-items: stretch;
+  overflow: hidden;
+}
+
+.affix:has(:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--color-accent);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.prefix {
+  display: flex;
+  align-items: center;
+  padding-inline-start: var(--space-3);
+  font-family: var(--font-mono);
+  color: var(--color-muted);
+  white-space: nowrap;
+  user-select: none;
+}
+
+.affixInput {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3) var(--space-2) 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-mono);
+}
+
+.affixInput:focus-visible {
+  outline: none;
+}
+
+.hint,
+.status,
+.error {
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-line-height);
+}
+
+.hint {
+  color: var(--color-muted);
+}
+
+/* The live region stays in the page, so screen readers announce later changes. While it is
+   empty it is taken out of the layout, so it adds no gap. */
+.status:empty {
+  position: absolute;
+}
+
+.status {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--color-text-2);
+}
+
+/* Shape plus text: a filled square when available, an outlined diamond when not or on error. */
+.status[data-state='available']::before,
+.status[data-state='unavailable']::before,
+.error::before {
+  content: '';
+  flex: none;
+  width: 0.6em;
+  height: 0.6em;
+  /* Centres the shape on the first line when the text wraps. */
+  margin-top: 0.42em;
+  border-radius: 2px;
+}
+
+.status[data-state='available']::before {
+  background: var(--color-accent);
+}
+
+.status[data-state='unavailable'] {
+  color: var(--color-error);
+}
+
+.status[data-state='unavailable']::before,
+.error::before {
+  border: 2px solid currentColor;
+  rotate: 45deg;
+}
+
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--color-error);
+}

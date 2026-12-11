@@ -1,0 +1,88 @@
+// @vitest-environment happy-dom
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { AliasField, TextField } from '../src/components/field/Field.tsx';
+
+afterEach(cleanup);
+
+function describedText(element: HTMLElement): string {
+  const ids = element.getAttribute('aria-describedby')?.split(' ') ?? [];
+  return ids.map((id) => document.getElementById(id)?.textContent ?? '').join(' | ');
+}
+
+describe('TextField', () => {
+  it('links the visible label and passes native attributes through', () => {
+    render(
+      <TextField
+        label="Email"
+        type="email"
+        name="email"
+        inputMode="email"
+        autoComplete="email"
+        required
+      />,
+    );
+    const input = screen.getByLabelText('Email');
+    expect(input.getAttribute('type')).toBe('email');
+    expect(input.getAttribute('name')).toBe('email');
+    expect(input.getAttribute('autocomplete')).toBe('email');
+    expect(input.hasAttribute('required')).toBe(true);
+    expect(input.getAttribute('aria-invalid')).toBeNull();
+    expect(input.getAttribute('aria-describedby')).toBeNull();
+  });
+
+  it('describes the input with hint and error, error first', () => {
+    render(
+      <TextField
+        label="Password"
+        type="password"
+        name="password"
+        hint="At least 12 characters."
+        error="Too short."
+      />,
+    );
+    const input = screen.getByLabelText('Password');
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(describedText(input)).toBe('Too short. | At least 12 characters.');
+  });
+
+  it('gives each field its own ids', () => {
+    render(
+      <>
+        <TextField label="First" type="text" name="a" hint="One" />
+        <TextField label="Second" type="text" name="b" hint="Two" />
+      </>,
+    );
+    expect(describedText(screen.getByLabelText('First'))).toBe('One');
+    expect(describedText(screen.getByLabelText('Second'))).toBe('Two');
+  });
+});
+
+describe('AliasField', () => {
+  it('shows the prefix outside the input and turns off text correction', () => {
+    render(<AliasField label="Short code" name="code" prefix="short.example/" />);
+    const input = screen.getByLabelText('Short code');
+    expect(screen.getByText('short.example/').getAttribute('aria-hidden')).toBe('true');
+    expect(input.getAttribute('autocapitalize')).toBe('none');
+    expect(input.getAttribute('spellcheck')).toBe('false');
+  });
+
+  it('keeps an empty live region and announces availability in it', () => {
+    const { rerender } = render(<AliasField label="Short code" name="code" prefix="s/" />);
+    const status = screen.getByRole('status');
+    expect(status.textContent).toBe('');
+
+    rerender(
+      <AliasField
+        label="Short code"
+        name="code"
+        prefix="s/"
+        availability={{ state: 'unavailable', message: 'Already taken.' }}
+      />,
+    );
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status.getAttribute('data-state')).toBe('unavailable');
+    expect(describedText(screen.getByLabelText('Short code'))).toContain('Already taken.');
+  });
+});

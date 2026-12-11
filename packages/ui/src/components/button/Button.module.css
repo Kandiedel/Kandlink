@@ -1,0 +1,95 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target);
+  min-width: var(--touch-target);
+  padding: 0 var(--space-5);
+  border: var(--border-control) solid transparent;
+  border-radius: var(--radius-ctrl);
+  font-family: var(--font-sans);
+  font-size: var(--text-body-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-duration) var(--motion-easing),
+    border-color var(--motion-duration) var(--motion-easing),
+    color var(--motion-duration) var(--motion-easing);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.button:active:not(:disabled, [aria-disabled='true']) {
+  translate: 0 1px;
+}
+
+.button:disabled {
+  cursor: not-allowed;
+  border-color: var(--color-line-strong);
+  background: transparent;
+  color: var(--color-muted);
+}
+
+.button[aria-busy='true'] {
+  cursor: progress;
+}
+
+.primary {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.primary:hover:not(:disabled, [aria-disabled='true']) {
+  background: var(--color-accent-hover);
+}
+
+.secondary {
+  border-color: var(--color-control-border);
+  background: transparent;
+  color: var(--color-text);
+}
+
+.secondary:hover:not(:disabled, [aria-disabled='true']) {
+  background: var(--color-surface-2);
+}
+
+/* Outline style: the error colour passes 4.5:1 as text on every surface in both themes. */
+.destructive {
+  border-color: var(--color-error);
+  background: transparent;
+  color: var(--color-error);
+}
+
+.destructive:hover:not(:disabled, [aria-disabled='true']) {
+  background: var(--color-surface-2);
+}
+
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.spinner {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: var(--radius-round);
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@media (forced-colors: active) {
+  .button {
+    border-color: ButtonText;
+  }
+}

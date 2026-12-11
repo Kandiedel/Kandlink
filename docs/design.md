@@ -214,14 +214,16 @@ used on. The ratios below are against `bg`, `surface` and `surface-2`.
 
 Base components are built in step 6. Each one defines these states, in both themes:
 
-- **Buttons:** primary (accent), secondary (outline), destructive. States: default, hover,
-  keyboard focus, active, disabled, busy.
+- **Buttons:** primary (accent), secondary (outline), destructive (outline in the error
+  colour). States: default, hover, keyboard focus, active, disabled, busy. A busy button stays
+  focusable, ignores activation and announces a busy label.
 - **Inputs and fields:** label above, helper or error text below, linked via
   `aria-describedby`. States: default, focus, invalid, disabled. Correct `type`, `inputmode` and
   `autocomplete` on every field.
 - **Alias input** with a fixed `kandl.ink/` prefix (taken from the config) and an availability
   hint.
-- **Status badges:** active, expired, disabled, blocked, alias. Always text plus shape.
+- **Status badges:** active, expired, disabled, blocked, alias. Always text plus shape: filled
+  dot (active), ring (expired), dash (disabled), diamond (blocked), slash (alias).
 - **Link ledger:** dense table on desktop with a sparkline per row. On small screens each row
   becomes a stacked entry with code and clicks first.
 - **Ticket:** selected link (desktop side panel and inline on mobile), link detail header with
