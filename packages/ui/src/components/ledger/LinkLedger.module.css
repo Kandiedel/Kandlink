@@ -1,0 +1,264 @@
+/* Mobile first: one stacked entry per link. From a ledger width of 48rem (md) it is a table. */
+
+.ledger {
+  container: ledger / inline-size;
+  min-width: 0;
+}
+
+.table {
+  display: block;
+  width: 100%;
+  border-collapse: collapse;
+}
+
+/* The column headers stay available to screen readers in the stacked layout. */
+.head {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.body {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    'code clicks actions'
+    'target trend actions';
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-tail);
+  background: var(--color-surface);
+}
+
+.row[data-selected] {
+  background: var(--color-surface-2);
+  box-shadow: inset 4px 0 0 var(--color-accent);
+}
+
+.row > td {
+  display: block;
+  min-width: 0;
+  padding: 0;
+}
+
+.code {
+  grid-area: code;
+}
+
+/* Flex lives on an inner element, because the cell itself becomes a table cell from md. */
+.codeInner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.codeLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
+  font-family: var(--font-mono);
+  font-size: 1.125rem;
+  color: var(--color-text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+/* The whole entry is the link's touch target; the actions sit above it. */
+.codeLink::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.codeLink:focus-visible {
+  outline: none;
+}
+
+.row:has(.codeLink:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--color-accent);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.codeLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.target {
+  grid-area: target;
+  overflow: hidden;
+  font-size: var(--text-small-size);
+  color: var(--color-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.trend {
+  grid-area: trend;
+}
+
+/* Slightly smaller sparkline in the stacked layout, so the code keeps more room. */
+.trend svg {
+  width: 64px;
+  height: auto;
+}
+
+.clicks {
+  grid-area: clicks;
+  /* Stays on the line of the code when a badge wraps below it. */
+  align-self: start;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: var(--touch-target);
+  font-family: var(--font-mono);
+  font-size: 1.125rem;
+}
+
+.numeric {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.actions {
+  grid-area: actions;
+  position: relative;
+  z-index: 1;
+}
+
+.actions:empty {
+  display: none;
+}
+
+.row[data-inactive] .codeLink,
+.row[data-inactive] .clicks {
+  color: var(--color-muted);
+}
+
+/* Larger code once the entry has room for it; on narrow phones it would break mid-code. */
+@container ledger (width >= 30rem) {
+  .codeLink {
+    font-size: 1.3125rem;
+  }
+}
+
+@container ledger (width >= 48rem) {
+  .table {
+    display: table;
+  }
+
+  .head {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    display: table-header-group;
+  }
+
+  .head th {
+    padding: var(--space-3) var(--space-4);
+    border-bottom: var(--border-hairline) solid var(--color-line);
+    font-size: var(--text-small-size);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-muted);
+    text-align: start;
+    white-space: nowrap;
+  }
+
+  .head th.numeric {
+    text-align: end;
+  }
+
+  .body {
+    display: table-row-group;
+  }
+
+  .row {
+    display: table-row;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .row > td {
+    display: table-cell;
+    padding: var(--space-2) var(--space-4);
+    border-bottom: var(--border-hairline) solid var(--color-line);
+    vertical-align: middle;
+  }
+
+  .row:hover {
+    background: var(--color-surface);
+  }
+
+  .row[data-selected] {
+    background: var(--color-surface-2);
+  }
+
+  .row[data-selected] > .code {
+    box-shadow: inset 4px 0 0 var(--color-accent);
+  }
+
+  .codeInner {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+
+  .codeLink {
+    font-size: 1.1875rem;
+  }
+
+  /* In the table only the code is the link; rows are not positioned in every browser. */
+  .codeLink::after {
+    content: none;
+  }
+
+  .codeLink:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-accent);
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  .row:has(.codeLink:focus-visible) {
+    outline: none;
+  }
+
+  .target {
+    width: 100%;
+    max-width: 0;
+    font-size: var(--text-body-size);
+    color: var(--color-text-2);
+  }
+
+  .row[data-inactive] .target {
+    color: var(--color-muted);
+  }
+
+  .clicks {
+    font-size: 1rem;
+  }
+
+  .trend svg {
+    width: auto;
+  }
+
+  .actions {
+    width: calc(var(--touch-target) + var(--space-4) * 2);
+  }
+
+  .actions:empty {
+    display: table-cell;
+  }
+}

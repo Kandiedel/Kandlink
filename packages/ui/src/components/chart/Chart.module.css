@@ -1,0 +1,103 @@
+.sparkline {
+  flex: none;
+  /* Fixed size: the global max-width would squeeze it inside auto-sized table cells. */
+  max-width: none;
+  overflow: visible;
+}
+
+.sparkline polyline {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.accent polyline {
+  stroke: var(--color-accent);
+}
+
+.muted polyline {
+  stroke: var(--color-faint);
+}
+
+.barChart {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.bars {
+  display: block;
+  width: 100%;
+}
+
+.bars rect {
+  fill: var(--color-accent);
+}
+
+.bars .dimmed {
+  opacity: 0.55;
+}
+
+.baseline {
+  stroke: var(--color-line-strong);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.table summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target);
+  color: var(--color-text-2);
+  font-size: var(--text-small-size);
+  cursor: pointer;
+}
+
+.table summary:hover {
+  color: var(--color-text);
+}
+
+.table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-small-size);
+}
+
+.table th,
+.table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--border-hairline) solid var(--color-line);
+  text-align: start;
+}
+
+.table thead th {
+  color: var(--color-muted);
+  font-weight: var(--font-weight-medium);
+}
+
+.table tbody th {
+  font-weight: var(--font-weight-regular);
+}
+
+.table td {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.table thead th:last-child {
+  text-align: end;
+}
+
+@media (forced-colors: active) {
+  .bars rect {
+    fill: CanvasText;
+  }
+
+  .accent polyline,
+  .muted polyline {
+    stroke: CanvasText;
+  }
+}

@@ -7,6 +7,8 @@
 }
 
 html {
+  /* Native controls, scrollbars and form widgets follow the active theme. */
+  color-scheme: var(--color-scheme);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   background: var(--color-bg);

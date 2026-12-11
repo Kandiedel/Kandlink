@@ -1,9 +1,11 @@
 export { colorTokenNames, colors, defaultTheme, themeNames } from './colors.ts';
 export {
+  breakpointRem,
   breakpoints,
   containerMaxWidth,
   fluidSpacing,
   minTouchTarget,
+  minWidthQuery,
   navigationBreakpoint,
   spacing,
 } from './layout.ts';

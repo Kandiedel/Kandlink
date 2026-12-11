@@ -1,0 +1,50 @@
+.segmented {
+  min-width: 0;
+}
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target);
+  padding: 0 var(--space-4);
+  border: var(--border-control) solid var(--color-control-border);
+  border-radius: var(--radius-ctrl);
+  color: var(--color-text);
+  font-size: var(--text-small-size);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color var(--motion-duration) var(--motion-easing),
+    color var(--motion-duration) var(--motion-easing);
+}
+
+.item:hover:not([aria-current]) {
+  background: var(--color-surface-2);
+}
+
+/* The current option is filled with the text colour: a change of fill and weight, not of hue. */
+.item[aria-current] {
+  border-color: var(--color-text);
+  background: var(--color-text);
+  color: var(--color-bg);
+  font-weight: var(--font-weight-semibold);
+}
+
+@media (forced-colors: active) {
+  .item[aria-current] {
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

@@ -31,6 +31,22 @@ export const breakpoints = {
 
 export type Breakpoint = keyof typeof breakpoints;
 
+/**
+ * Breakpoint in rem, as media and container queries use it. rem follows the user's browser
+ * font size, so layouts switch earlier for people who enlarge the text.
+ */
+export function breakpointRem(name: Breakpoint): number {
+  return breakpoints[name] / 16;
+}
+
+/**
+ * The query for "from this breakpoint up", e.g. `(width >= 64rem)` for `lg`. CSS writes the
+ * same text literally; a test makes sure only these values are used (docs/design.md, Layout).
+ */
+export function minWidthQuery(name: Breakpoint): string {
+  return `(width >= ${String(breakpointRem(name))}rem)`;
+}
+
 /** Width from which the web app switches from the bottom tab bar to the ticket stub strip. */
 export const navigationBreakpoint: Breakpoint = 'lg';
 

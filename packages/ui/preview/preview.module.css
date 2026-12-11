@@ -207,3 +207,7 @@
   color: var(--color-muted);
   overflow-wrap: anywhere;
 }
+
+.narrow {
+  max-width: 26rem;
+}

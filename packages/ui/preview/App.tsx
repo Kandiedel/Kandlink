@@ -15,6 +15,7 @@ import {
   Wordmark,
 } from '../src/index.ts';
 import { Components } from './Components.tsx';
+import { DataComponents } from './DataComponents.tsx';
 import styles from './preview.module.css';
 
 import type { ThemeName } from '../src/index.ts';
@@ -165,6 +166,7 @@ export function App() {
       </section>
 
       <Components />
+      <DataComponents />
 
       <section className={styles.section} aria-labelledby="spacing">
         <h2 id="spacing">Spacing and breakpoints</h2>

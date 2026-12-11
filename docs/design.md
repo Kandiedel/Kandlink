@@ -189,6 +189,11 @@ used on. The ratios below are against `bg`, `surface` and `surface-2`.
 - **Breakpoint tokens** (defined once in `packages/ui`): `sm` 480 px, `md` 768 px, `lg` 1024 px,
   `xl` 1280 px, `2xl` 1440 px. Components use container queries where they appear in different
   contexts.
+- **Writing queries:** media and container queries use the range syntax in rem, mobile first:
+  `(width >= 48rem)` for "from `md` up", `(width < 48rem)` only where a style must stop at a
+  breakpoint. rem follows the browser's font size, so layouts adapt to enlarged text. The
+  values are written literally in CSS; a test in `packages/ui` fails on any other width
+  condition in the repository. TypeScript uses `minWidthQuery()` from `@kandlink/ui`.
 - Safe-area insets (`env(safe-area-inset-*)`) are respected for fixed bars.
 
 ## Navigation
