@@ -1,0 +1,42 @@
+import { InvalidEnvironmentError } from '@kandlink/site-config';
+import { describe, expect, it } from 'vitest';
+
+import { loadDatabaseUrl, loadMigrationEnv } from '../src/env.ts';
+
+describe('database environment', () => {
+  it('reads the app connection URL', () => {
+    expect(loadDatabaseUrl({ DATABASE_URL: 'postgres://app:pw@localhost:5432/db' })).toBe(
+      'postgres://app:pw@localhost:5432/db',
+    );
+  });
+
+  it('reads app and owner URLs for operational scripts', () => {
+    expect(
+      loadMigrationEnv({
+        DATABASE_URL: 'postgresql://app:pw@db:5432/db',
+        DATABASE_MIGRATION_URL: 'postgresql://owner:pw@db:5432/db',
+      }),
+    ).toEqual({
+      appUrl: 'postgresql://app:pw@db:5432/db',
+      ownerUrl: 'postgresql://owner:pw@db:5432/db',
+    });
+  });
+
+  it.each([
+    [{}, 'DATABASE_URL: is required'],
+    [
+      { DATABASE_URL: 'mysql://app:pw@localhost/db' },
+      'DATABASE_URL: must be a postgres:// connection URL',
+    ],
+    [{ DATABASE_URL: 'postgres://localhost/db' }, 'DATABASE_URL: must contain a user name'],
+  ])('rejects %o', (env, issue) => {
+    expect(() => loadDatabaseUrl(env)).toThrow(InvalidEnvironmentError);
+    expect(() => loadDatabaseUrl(env)).toThrow(issue);
+  });
+
+  it('does not echo the password in errors', () => {
+    expect(() => loadDatabaseUrl({ DATABASE_URL: 'mysql://app:s3cr3t@localhost/db' })).not.toThrow(
+      /s3cr3t/,
+    );
+  });
+});

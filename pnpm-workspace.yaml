@@ -13,7 +13,14 @@ saveExact: true
 # stated explicitly) and only allow install scripts for packages listed here.
 minimumReleaseAge: 1440
 strictDepBuilds: true
-allowBuilds: {}
+# Packages below ship install scripts that are not needed: esbuild uses its prebuilt
+# platform package, and the native ssh2/cpu-features addons (Testcontainers' optional SSH
+# transport) and protobufjs' postinstall check are unused.
+allowBuilds:
+  cpu-features: false
+  esbuild: false
+  protobufjs: false
+  ssh2: false
 
 # Versions shared by several workspace packages are defined once.
 catalog:
@@ -29,3 +36,8 @@ overrides:
   # eslint-plugin-jsx-a11y 6.10.2 still declares ESLint <= 9 as its peer range. It works
   # with ESLint 10, which packages/eslint-config/test/config.test.ts verifies on every run.
   'eslint-plugin-jsx-a11y>eslint:peer': ^9.0.0 || ^10.0.0
+  # Security fixes for development-only tools (pnpm audit). drizzle-kit's config loader
+  # pins an old esbuild (GHSA-67mh-4wv8-2f99); Testcontainers' archiver pins an old glob
+  # with a vulnerable minimatch. Both newer versions keep the APIs these packages use.
+  '@esbuild-kit/core-utils>esbuild': 0.25.12
+  'archiver-utils>glob': 14.0.9

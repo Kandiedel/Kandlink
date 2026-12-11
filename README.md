@@ -29,6 +29,44 @@ pnpm install
 pnpm verify
 ```
 
+## Local services
+
+PostgreSQL and Valkey run in Docker for local development:
+
+```sh
+cp .env.example .env          # local placeholder credentials
+docker compose up -d          # PostgreSQL 18 and Valkey 9, bound to 127.0.0.1
+pnpm db:provision             # create the least-privilege app role
+pnpm db:migrate               # apply migrations as the owner role
+```
+
+Migrations are never applied on app start. `pnpm db:generate` creates a new migration
+after a schema change in `packages/db/src/schema`.
+
+### Troubleshooting
+
+**`password authentication failed for user "kandlink_owner"`**: the postgres image applies
+`POSTGRES_USER` and `POSTGRES_PASSWORD` only when its data volume is first initialized.
+If the volume was created earlier with other values (for example before `.env` existed
+or was changed), the database keeps the old password. Either set the database password
+to the one in `.env`:
+
+```sh
+docker compose exec postgres psql -U kandlink_owner -d kandlink \
+  -c "ALTER ROLE kandlink_owner PASSWORD 'change-me-local-owner'"
+```
+
+or recreate the volume, which **deletes all local data**:
+
+```sh
+docker compose down -v
+docker compose up -d
+```
+
+`POSTGRES_PASSWORD` must always match the password in `DATABASE_MIGRATION_URL`. Inside the
+container, local socket connections are trusted, so `docker compose exec` works without
+the password.
+
 ## Configuration
 
 All domains, origins, brand names and email sender settings come from environment

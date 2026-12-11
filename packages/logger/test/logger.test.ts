@@ -2,7 +2,7 @@ import { Writable } from 'node:stream';
 
 import { describe, expect, it } from 'vitest';
 
-import { anonymizeIp, createLogger, redact } from '../src/index.ts';
+import { anonymizeIp, createLogger, redact, scrubText } from '../src/index.ts';
 
 import type { LogLevel } from '../src/index.ts';
 
@@ -127,6 +127,15 @@ describe('redact', () => {
 
   it('keeps null and undefined secret values so that absence stays visible', () => {
     expect(redact({ token: null })).toEqual({ token: null });
+  });
+});
+
+describe('scrubText', () => {
+  it('keeps package versions in stack traces', () => {
+    expect(scrubText('at node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js')).toBe(
+      'at node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js',
+    );
+    expect(scrubText('mail jane.doe+x@sub.example.co.uk now')).toBe('mail [email] now');
   });
 });
 

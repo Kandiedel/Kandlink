@@ -36,6 +36,15 @@ finalized in the last project step. It will document, mapped to OWASP ASVS:
 - `.env` files are git-ignored; `.env.example` contains no secrets.
 - Origins must use https in production.
 
+### Database (in place)
+
+- PostgreSQL and Valkey ports are bound to `127.0.0.1` in local development.
+- Two roles: the owner role runs migrations and provisioning only; the apps connect with a
+  role that can only read and write rows (no DDL, no `TRUNCATE`, no access to the
+  migration history). Provisioning refuses an app role with elevated attributes.
+- Migrations run explicitly with an advisory lock, never implicitly on app start.
+- A statement timeout limits runaway queries.
+
 ### Logging (in place)
 
 - Structured JSON logs (pino) through `@kandlink/logger`.

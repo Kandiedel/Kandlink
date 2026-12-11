@@ -11,10 +11,14 @@
   "scripts": {
     "build": "pnpm --recursive --if-present build",
     "check:domains": "node packages/site-config/scripts/check-hardcoded-domains.ts",
+    "db:generate": "pnpm --filter @kandlink/db generate",
+    "db:migrate": "node --env-file=.env packages/db/scripts/migrate.ts",
+    "db:provision": "node --env-file=.env packages/db/scripts/provision-app-role.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint --flag unstable_native_nodejs_ts_config --max-warnings=0 .",
     "test": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit && pnpm --recursive --if-present typecheck",
     "verify": "pnpm format:check && pnpm lint && pnpm check:domains && pnpm typecheck && pnpm test && pnpm build"

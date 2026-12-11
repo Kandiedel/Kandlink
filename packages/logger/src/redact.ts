@@ -8,7 +8,8 @@ const SECRET_KEY =
   /password|passwd|secret|token|apikey|authorization|cookie|session|csrf|credential|privatekey/;
 /** Keys whose values are IP addresses (or lists of them, e.g. `x-forwarded-for`). */
 const IP_KEY = /^(ip|ipaddress|clientip|remoteaddress|remoteaddr|xforwardedfor|xrealip)$/;
-const EMAIL_PATTERN = /[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+/gi;
+// The top-level domain must contain letters, so `package@1.2.3` in stack traces stays intact.
+const EMAIL_PATTERN = /[a-z0-9._%+-]+@(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*[a-z0-9]/gi;
 
 /** Deeper structures are cut off; log objects should be flat and small anyway. */
 const MAX_DEPTH = 8;

@@ -1,0 +1,33 @@
+{
+  "name": "@kandlink/db",
+  "version": "0.0.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "description": "Database schema, migrations and client (PostgreSQL + Drizzle ORM).",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "generate": "drizzle-kit generate",
+    "migrate": "node scripts/migrate.ts",
+    "provision": "node scripts/provision-app-role.ts"
+  },
+  "dependencies": {
+    "@kandlink/logger": "workspace:*",
+    "@kandlink/site-config": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "pg": "8.23.1",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@kandlink/tsconfig": "workspace:*",
+    "@testcontainers/postgresql": "12.2.2",
+    "@types/node": "catalog:",
+    "@types/pg": "8.23.1",
+    "drizzle-kit": "0.31.11",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
