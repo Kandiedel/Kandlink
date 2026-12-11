@@ -29,6 +29,17 @@ pnpm install
 pnpm verify
 ```
 
+## Configuration
+
+All domains, origins, brand names and email sender settings come from environment
+variables documented in `.env.example`. `@kandlink/site-config` validates them with Zod at
+startup and derives everything else (cookie domains, own host names, absolute URLs). An
+invalid configuration stops the process with a list of the offending variables.
+
+To change a domain or the brand, change the environment variables only. `pnpm check:domains`
+fails if a configured domain is written anywhere outside `.env.example`,
+`packages/site-config` or `docs/`.
+
 ## Scripts
 
 | Command             | Description                                      |

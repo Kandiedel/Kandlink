@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   verify:
-    name: Format, lint, typecheck, test, build
+    name: Format, lint, domain check, typecheck, test, build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -43,6 +43,9 @@ jobs:
 
       - name: Lint
         run: pnpm lint
+
+      - name: Check for hard-coded domains
+        run: pnpm check:domains
 
       - name: Typecheck
         run: pnpm typecheck

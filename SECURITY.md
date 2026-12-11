@@ -29,6 +29,26 @@ finalized in the last project step. It will document, mapped to OWASP ASVS:
 - Dependency management and supply-chain controls
 - Abuse prevention
 
+### Configuration and secrets (in place)
+
+- All configuration comes from environment variables, validated with Zod at startup. An
+  invalid configuration stops the process; error messages name variables, never values.
+- `.env` files are git-ignored; `.env.example` contains no secrets.
+- Origins must use https in production.
+
+### Logging (in place)
+
+- Structured JSON logs (pino) through `@kandlink/logger`.
+- Every log object, child logger binding and message is redacted automatically:
+  passwords, tokens, API keys, secrets, cookies, sessions and CSRF values are replaced,
+  IP addresses are truncated (IPv4 /24, IPv6 /48) and email addresses are removed.
+
+### Error handling (in place)
+
+- Business logic throws typed domain errors (`@kandlink/core`). `toPublicError` exposes
+  only an error code, status and safe details; unexpected errors become a generic
+  `internal` error without message, stack or cause.
+
 ### Supply chain (in place)
 
 - Exact dependency versions and a committed lockfile (`pnpm-lock.yaml`).

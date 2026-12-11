@@ -10,13 +10,14 @@
   },
   "scripts": {
     "build": "pnpm --recursive --if-present build",
+    "check:domains": "node packages/site-config/scripts/check-hardcoded-domains.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint --flag unstable_native_nodejs_ts_config --max-warnings=0 .",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit && pnpm --recursive --if-present typecheck",
-    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build"
+    "verify": "pnpm format:check && pnpm lint && pnpm check:domains && pnpm typecheck && pnpm test && pnpm build"
   },
   "devDependencies": {
     "@kandlink/eslint-config": "workspace:*",
