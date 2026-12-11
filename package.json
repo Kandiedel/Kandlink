@@ -22,6 +22,8 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit && pnpm --recursive --if-present typecheck",
+    "ui:preview": "pnpm --filter @kandlink/ui preview",
+    "ui:tokens": "pnpm --filter @kandlink/ui tokens",
     "verify": "pnpm format:check && pnpm lint && pnpm check:domains && pnpm typecheck && pnpm test && pnpm build"
   },
   "devDependencies": {
@@ -31,7 +33,7 @@
     "eslint": "catalog:",
     "prettier": "3.10.2",
     "typescript": "catalog:",
-    "vite": "8.4.2",
+    "vite": "catalog:",
     "vitest": "catalog:"
   }
 }

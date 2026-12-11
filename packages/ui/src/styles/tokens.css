@@ -1,0 +1,116 @@
+/* Generated from packages/ui/src/tokens by `pnpm --filter @kandlink/ui tokens`. Do not edit. */
+
+:root {
+  --font-sans: 'Host Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --text-display-size: clamp(2.375rem, 1.583rem + 3.519vw, 4.75rem);
+  --text-display-line-height: 1;
+  --text-display-tracking: -0.04em;
+  --text-h1-size: clamp(1.875rem, 1.417rem + 2.037vw, 3.25rem);
+  --text-h1-line-height: 1.04;
+  --text-h1-tracking: -0.03em;
+  --text-h2-size: clamp(1.5rem, 1.083rem + 1.852vw, 2.75rem);
+  --text-h2-line-height: 1.08;
+  --text-h2-tracking: -0.03em;
+  --text-h3-size: clamp(1.25rem, 1.125rem + 0.556vw, 1.625rem);
+  --text-h3-line-height: 1.2;
+  --text-h3-tracking: -0.02em;
+  --text-body-lg-size: clamp(1.125rem, 1.083rem + 0.185vw, 1.25rem);
+  --text-body-lg-line-height: 1.5;
+  --text-body-lg-tracking: 0em;
+  --text-body-size: 1rem;
+  --text-body-line-height: 1.55;
+  --text-body-tracking: 0em;
+  --text-small-size: clamp(0.813rem, 0.792rem + 0.093vw, 0.875rem);
+  --text-small-line-height: 1.45;
+  --text-small-tracking: 0em;
+  --text-code-lg-size: clamp(1.313rem, 1.125rem + 0.833vw, 1.875rem);
+  --text-code-lg-line-height: 1.15;
+  --text-code-lg-tracking: -0.01em;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-22: 88px;
+  --space-gutter: clamp(1rem, 0.333rem + 2.963vw, 3rem);
+  --space-section: clamp(3rem, 2.167rem + 3.704vw, 5.5rem);
+  --container-max: 1280px;
+  --touch-target: 44px;
+  --radius-tail: 14px 14px 14px 3px;
+  --radius-ctrl: 12px 12px 12px 3px;
+  --radius-badge: 8px 8px 8px 2px;
+  --radius-key: 6px 6px 6px 2px;
+  --radius-ticket: 18px 0 18px 18px;
+  --radius-round: 999px;
+  --cut-lg: 20px;
+  --clip-cut-lg: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 0 100%);
+  --cut-sm: 12px;
+  --clip-cut-sm: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+  --border-hairline: 1px;
+  --border-control: 1.5px;
+  --border-tear: 2px;
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+  --motion-duration: 150ms;
+  --motion-easing: cubic-bezier(0.2, 0, 0, 1);
+}
+
+:root,
+:root[data-theme='dark'] {
+  --color-scheme: dark;
+  --color-bg: #121214;
+  --color-surface: #1a1a1e;
+  --color-surface-2: #222227;
+  --color-line: #26262b;
+  --color-line-strong: #3a3a40;
+  --color-control-border: #706f77;
+  --color-faint: #5a5a61;
+  --color-text: #eeedea;
+  --color-text-2: #c6c5c1;
+  --color-muted: #94939a;
+  --color-accent: #7c9cff;
+  --color-accent-hover: #9bb3ff;
+  --color-on-accent: #121214;
+  --color-error: #ff8a80;
+  --color-ticket: #eeedea;
+  --color-ticket-text: #151417;
+  --color-ticket-muted: #67666d;
+  --color-ticket-error: #b3261e;
+  --color-scrim: rgb(0 0 0 / 0.6);
+  --color-shadow-overlay: 0 12px 32px rgb(0 0 0 / 0.45);
+}
+
+:root[data-theme='light'] {
+  --color-scheme: light;
+  --color-bg: #f5f3ee;
+  --color-surface: #ffffff;
+  --color-surface-2: #eceae4;
+  --color-line: #dad8d1;
+  --color-line-strong: #c9c7c0;
+  --color-control-border: #807e85;
+  --color-faint: #a3a2a8;
+  --color-text: #151417;
+  --color-text-2: #3b3a3f;
+  --color-muted: #67666d;
+  --color-accent: #2f55d4;
+  --color-accent-hover: #2546b5;
+  --color-on-accent: #ffffff;
+  --color-error: #b3261e;
+  --color-ticket: #151417;
+  --color-ticket-text: #f5f3ee;
+  --color-ticket-muted: #b4b3b9;
+  --color-ticket-error: #ff8a80;
+  --color-scrim: rgb(21 20 23 / 0.45);
+  --color-shadow-overlay: 0 12px 32px rgb(21 20 23 / 0.18);
+}

@@ -1,0 +1,22 @@
+.wordmark {
+  /* Gap and cap height follow the lockup rules in docs/design.md. */
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--wordmark-size) * 0.4);
+  color: inherit;
+  line-height: 1;
+}
+
+.mark {
+  height: var(--wordmark-size);
+  width: auto;
+  flex: none;
+}
+
+.name {
+  /* Host Grotesk cap height is about 0.7 em: 0.45 x mark height / 0.7 = 0.64 x mark height. */
+  font-family: var(--font-sans);
+  font-size: calc(var(--wordmark-size) * 0.64);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.02em;
+}

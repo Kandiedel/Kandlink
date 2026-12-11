@@ -1,0 +1,11 @@
+/*
+ * Self-hosted fonts (SIL Open Font License) from Fontsource. Each weight file declares a
+ * latin and a latin-ext face with unicode-range, so browsers only download what a page uses.
+ * Only the weights listed in docs/design.md are loaded. No italics.
+ */
+@import '@fontsource/host-grotesk/400.css';
+@import '@fontsource/host-grotesk/500.css';
+@import '@fontsource/host-grotesk/600.css';
+@import '@fontsource/host-grotesk/700.css';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';

@@ -5,6 +5,12 @@
   "compilerOptions": {
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "jsx": "react-jsx",
-    "types": ["node"]
+    "types": ["node"],
+    // Bundled code (Vite) imports workspace sources with explicit .ts extensions, like the
+    // Node.js packages do. Nothing is emitted by tsc, so the extensions never reach output.
+    "allowImportingTsExtensions": true,
+    // CSS Modules are typed as an index signature by vite/client. Class names are accessed
+    // as `styles.name`; noUncheckedIndexedAccess still types each one as `string | undefined`.
+    "noPropertyAccessFromIndexSignature": false
   }
 }

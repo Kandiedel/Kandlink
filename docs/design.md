@@ -161,15 +161,16 @@ used on. The ratios below are against `bg`, `surface` and `surface-2`.
 
 ## Shape
 
-| Token          | Value                     | Use                                          |
-| -------------- | ------------------------- | -------------------------------------------- |
-| `radius-tail`  | 14 px 14 px 14 px 3 px    | Tiles, tables, menus, toasts                 |
-| `radius-ctrl`  | 12 px 12 px 12 px 3 px    | Buttons, inputs, segmented controls          |
-| `radius-badge` | 8 px 8 px 8 px 2 px       | Status badges                                |
-| `radius-key`   | 6 px 6 px 6 px 2 px       | Keyboard hints                               |
-| `cut-lg`       | 20 px diagonal, top right | Tickets, dialogs, hero input, code blocks    |
-| `cut-sm`       | 12 px diagonal, top right | Small tickets                                |
-| `tear`         | 2 px dashed `line-strong` | Perforation inside tickets and the nav strip |
+| Token           | Value                     | Use                                             |
+| --------------- | ------------------------- | ----------------------------------------------- |
+| `radius-tail`   | 14 px 14 px 14 px 3 px    | Tiles, tables, menus, toasts                    |
+| `radius-ctrl`   | 12 px 12 px 12 px 3 px    | Buttons, inputs, segmented controls             |
+| `radius-badge`  | 8 px 8 px 8 px 2 px       | Status badges                                   |
+| `radius-key`    | 6 px 6 px 6 px 2 px       | Keyboard hints                                  |
+| `radius-ticket` | 18 px 0 18 px 18 px       | Surfaces with a diagonal cut (tickets, dialogs) |
+| `cut-lg`        | 20 px diagonal, top right | Tickets, dialogs, hero input, code blocks       |
+| `cut-sm`        | 12 px diagonal, top right | Small tickets                                   |
+| `tear`          | 2 px dashed `line-strong` | Perforation inside tickets and the nav strip    |
 
 - The small "tail" corner is always bottom left. The diagonal cut is always top right.
 - A surface has at most one diagonal cut. Surfaces with a cut use a radius of 0 on the cut corner.

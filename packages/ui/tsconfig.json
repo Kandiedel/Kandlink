@@ -1,0 +1,4 @@
+{
+  "extends": "@kandlink/tsconfig/react.json",
+  "include": ["src", "test", "scripts", "preview", "vite.config.ts", "vitest.config.ts"]
+}
