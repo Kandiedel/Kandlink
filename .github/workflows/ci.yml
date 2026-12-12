@@ -60,6 +60,47 @@ jobs:
       - name: Build
         run: pnpm build
 
+  # Catches path handling that only works on POSIX (e.g. URL.pathname used as a file path).
+  # The checkout directory contains a space on purpose, like many local Windows paths do.
+  # Integration tests stay on Linux: Windows runners cannot start the PostgreSQL container.
+  windows:
+    name: Typecheck, tests, build (Windows)
+    runs-on: windows-2025
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: kandlink checkout
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: kandlink checkout
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d # v6.1.1
+        with:
+          package_json_file: kandlink checkout/package.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: kandlink checkout/.nvmrc
+          cache: pnpm
+          cache-dependency-path: kandlink checkout/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+
   audit:
     name: Dependency audit
     runs-on: ubuntu-24.04

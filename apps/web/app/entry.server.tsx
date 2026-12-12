@@ -3,12 +3,14 @@ import { PassThrough } from 'node:stream';
 import { createReadableStreamFromReadable } from '@react-router/node';
 import { isbot } from 'isbot';
 import { renderToPipeableStream } from 'react-dom/server';
-import { ServerRouter } from 'react-router';
+import { isRouteErrorResponse, ServerRouter } from 'react-router';
 
 import { cspNonceContext } from './lib/csp-nonce.ts';
+import { logFrameworkOriginRejection } from './lib/csrf.server.ts';
+import { logger } from './lib/logger.server.ts';
 
 import type { RenderToPipeableStreamOptions } from 'react-dom/server';
-import type { EntryContext, RouterContextProvider } from 'react-router';
+import type { EntryContext, HandleErrorFunction, RouterContextProvider } from 'react-router';
 
 /** Rendering is aborted after this time so that pending boundaries can still flush. */
 export const streamTimeout = 5_000;
@@ -74,12 +76,34 @@ export default function handleRequest(
               : new Error('Rendering the shell failed', { cause: error }),
           );
         },
-        onError() {
+        onError(error: unknown) {
           statusCode = 500;
+          logError(error, request);
         },
       },
     );
 
     timeoutId = setTimeout(abort, streamTimeout + 1000);
   });
+}
+
+/**
+ * Called by React Router for every unexpected error in loaders, actions and rendering. The
+ * page only ever shows a generic message; the details go to the (redacted) log.
+ */
+export const handleError: HandleErrorFunction = (error, { request }) => {
+  // A client that disconnects aborts its request: that is not an error of the app.
+  if (request.signal.aborted || isRouteErrorResponse(error)) {
+    return;
+  }
+  if (logFrameworkOriginRejection(request)) {
+    return;
+  }
+  logError(error, request);
+};
+
+/** Logs method and path only: query strings can carry tokens and are never logged. */
+function logError(error: unknown, request: Request): void {
+  const { pathname } = new URL(request.url);
+  logger.error({ err: error, method: request.method, path: pathname }, 'Unhandled error');
 }

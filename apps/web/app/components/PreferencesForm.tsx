@@ -4,6 +4,8 @@ import { Form, useLocation } from 'react-router';
 
 import { usePreferences, useTranslator } from '../lib/i18n.ts';
 
+import { CsrfField } from './CsrfField.tsx';
+
 /**
  * Language and theme switchers. Plain forms: without JavaScript each button posts and the
  * server redirects back; with JavaScript React Router submits in the background and the
@@ -18,6 +20,7 @@ export function PreferencesForm({ className }: { readonly className?: string | u
   return (
     <div className={className}>
       <Form method="post" action="/preferences" preventScrollReset>
+        <CsrfField />
         <input type="hidden" name="returnTo" value={returnTo} />
         <SegmentedChoice
           label={t('preferences.language.label')}
@@ -31,6 +34,7 @@ export function PreferencesForm({ className }: { readonly className?: string | u
         />
       </Form>
       <Form method="post" action="/preferences" preventScrollReset>
+        <CsrfField />
         <input type="hidden" name="returnTo" value={returnTo} />
         <SegmentedChoice
           label={t('preferences.theme.label')}

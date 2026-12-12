@@ -3,6 +3,21 @@ import type { en } from './en.ts';
 
 /** German texts. The shape must match the English catalog exactly. */
 export const de = {
+  errors: {
+    home: 'Zur Startseite',
+    notFound: {
+      title: 'Seite nicht gefunden',
+      body: 'Diese Adresse gibt es nicht oder nicht mehr. Prüfe sie auf Tippfehler oder fang auf der Startseite neu an.',
+    },
+    request: {
+      title: 'Anfrage nicht verarbeitet',
+      body: 'Die Anfrage konnte nicht verarbeitet werden. Geh zurück und versuch es noch einmal.',
+    },
+    server: {
+      title: 'Etwas ist schiefgelaufen',
+      body: 'Bei uns ist ein unerwarteter Fehler aufgetreten. Er wurde protokolliert. Bitte versuch es gleich noch einmal.',
+    },
+  },
   preferences: {
     title: 'Einstellungen',
     language: {
@@ -20,16 +35,5 @@ export const de = {
         light: 'Hell',
       },
     },
-  },
-  errorPage: {
-    notFound: {
-      title: 'Seite nicht gefunden',
-      text: 'Diese Adresse gibt es nicht (mehr). Prüfe die Schreibweise oder starte auf der Startseite neu.',
-    },
-    unexpected: {
-      title: 'Etwas ist schiefgelaufen',
-      text: 'Die Seite konnte nicht geladen werden. Versuch es gleich noch einmal.',
-    },
-    home: 'Zur Startseite',
   },
 } as const satisfies CatalogShape<typeof en>;

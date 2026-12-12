@@ -25,6 +25,9 @@ const env = {
   MAIL_PROVIDER: 'resend',
   MAIL_FROM_ADDRESS: 'no-reply@mail.brand.localhost',
   MAIL_FROM_NAME: 'Testbrand',
+  CSRF_SECRET: 'test-csrf-secret-with-at-least-32-characters',
+  // Expected rejections would otherwise fill the test output with warnings.
+  LOG_LEVEL: 'silent',
 };
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -65,9 +68,45 @@ function get(path: string, headers: Record<string, string> = {}): Promise<Respon
   return handle(new Request(new URL(path, appOrigin), { headers }));
 }
 
-function post(path: string, form: Record<string, string>): Promise<Response> {
+interface CsrfPair {
+  /** `Cookie` header value with the seed. */
+  readonly cookie: string;
+  /** Token from the hidden form field. */
+  readonly token: string;
+}
+
+/** Visits the start page like a browser and keeps the CSRF cookie and the form token. */
+async function fetchCsrfPair(): Promise<CsrfPair> {
+  const response = await get('/');
+  const cookie = /^csrf=[^;]+/.exec(response.headers.get('set-cookie') ?? '')?.[0];
+  const token = /name="csrf" value="([^"]+)"/.exec(await response.text())?.[1];
+  if (cookie === undefined || token === undefined) {
+    throw new Error('The start page did not issue a CSRF cookie and token');
+  }
+  return { cookie, token };
+}
+
+function rawPost(
+  path: string,
+  form: Record<string, string>,
+  headers: Record<string, string> = {},
+): Promise<Response> {
   return handle(
-    new Request(new URL(path, appOrigin), { method: 'POST', body: new URLSearchParams(form) }),
+    new Request(new URL(path, appOrigin), {
+      method: 'POST',
+      headers,
+      body: new URLSearchParams(form),
+    }),
+  );
+}
+
+/** Submits a form the way the browser does from the app: same origin, cookie and token. */
+async function post(path: string, form: Record<string, string>): Promise<Response> {
+  const { cookie, token } = await fetchCsrfPair();
+  return rawPost(
+    path,
+    { ...form, csrf: token },
+    { origin: appOrigin, 'sec-fetch-site': 'same-origin', cookie },
   );
 }
 
@@ -172,16 +211,26 @@ describe('security headers', () => {
   });
 });
 
-describe('error page', () => {
-  it('shows a translated 404 page for unknown URLs', async () => {
+describe('error pages', () => {
+  it('renders the 404 page for unknown URLs', async () => {
+    const response = await get('/no/such/page');
+    expect(response.status).toBe(404);
+    const html = await response.text();
+    expect(html).toContain('>404</p>');
+    expect(html).toContain('>Page not found</h1>');
+    expect(html).toContain('<title>Page not found · Testbrand</title>');
+  });
+
+  it('renders the 404 page in the chosen language', async () => {
+    // Chrome DevTools requests this path on every page load in development.
     const response = await get('/.well-known/appspecific/com.chrome.devtools.json', {
       cookie: 'lang=de',
     });
     expect(response.status).toBe(404);
     const html = await response.text();
     expect(htmlTag(html)).toBe('<html lang="de" data-theme="system">');
-    expect(html).toContain('<title>Seite nicht gefunden</title>');
-    expect(html).toContain('href="/"');
+    expect(html).toContain('>Seite nicht gefunden</h1>');
+    expect(html).toContain('<title>Seite nicht gefunden · Testbrand</title>');
   });
 
   it('does not log expected 404s to the server console', async () => {
@@ -192,6 +241,24 @@ describe('error page', () => {
     } finally {
       consoleError.mockRestore();
     }
+  });
+
+  it('renders the request error page for tampered preference forms', async () => {
+    const response = await post('/preferences', { theme: 'neon' });
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain('>Request not processed</h1>');
+  });
+
+  it('answers POST requests to pages without an action with 405', async () => {
+    const response = await post('/', { anything: '1' });
+    expect(response.status).toBe(405);
+    expect(await response.text()).toContain('>Request not processed</h1>');
+  });
+
+  it('has no preferences page and sends visitors to the start page', async () => {
+    const response = await get('/preferences');
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe('/');
   });
 });
 
@@ -230,6 +297,83 @@ describe('POST /preferences', () => {
       expect(response.headers.get('set-cookie')).toBeNull();
     },
   );
+});
+
+describe('CSRF protection', () => {
+  const form = { theme: 'dark', returnTo: '/' };
+
+  it('issues a host-only, script-proof cookie once and a signed token in every form', async () => {
+    const response = await get('/');
+    expect(response.headers.get('set-cookie')).toMatch(
+      /^csrf=[\w-]{43}; Path=\/; HttpOnly; SameSite=Lax$/,
+    );
+    const html = await response.text();
+    const tokens = [...html.matchAll(/name="csrf" value="([\w-]{43})"/g)].map((match) => match[1]);
+    expect(tokens).toHaveLength(html.match(/<form/g)?.length ?? 0);
+    expect(new Set(tokens).size).toBe(1);
+
+    const { cookie } = await fetchCsrfPair();
+    const again = await get('/', { cookie });
+    expect(again.headers.get('set-cookie')).toBeNull();
+    expect(cookie).not.toContain(tokens[0] ?? '');
+  });
+
+  it('accepts a same-origin submission with cookie and token', async () => {
+    const response = await post('/preferences', form);
+    expect(response.status).toBe(303);
+  });
+
+  it('rejects a submission without a token', async () => {
+    const { cookie } = await fetchCsrfPair();
+    const response = await rawPost('/preferences', form, { origin: appOrigin, cookie });
+    expect(response.status).toBe(403);
+    expect(await response.text()).toContain('Request not processed');
+    expect(response.headers.get('content-security-policy')).not.toBeNull();
+  });
+
+  it('rejects a token that belongs to another cookie', async () => {
+    const mine = await fetchCsrfPair();
+    const theirs = await fetchCsrfPair();
+    const response = await rawPost(
+      '/preferences',
+      { ...form, csrf: theirs.token },
+      { origin: appOrigin, cookie: mine.cookie },
+    );
+    expect(response.status).toBe(403);
+  });
+
+  it('rejects a submission without the cookie', async () => {
+    const { token } = await fetchCsrfPair();
+    const response = await rawPost('/preferences', { ...form, csrf: token }, { origin: appOrigin });
+    expect(response.status).toBe(403);
+  });
+
+  it('rejects a valid pair sent from another site', async () => {
+    const { cookie, token } = await fetchCsrfPair();
+    const body = { ...form, csrf: token };
+    const crossSite = await rawPost('/preferences', body, {
+      'sec-fetch-site': 'cross-site',
+      cookie,
+    });
+    expect(crossSite.status).toBe(403);
+    const sameSite = await rawPost('/preferences', body, { 'sec-fetch-site': 'same-site', cookie });
+    expect(sameSite.status).toBe(403);
+    // React Router itself refuses actions from a foreign Origin before any middleware runs.
+    const foreign = await rawPost('/preferences', body, {
+      origin: 'http://evil.localhost',
+      cookie,
+    });
+    expect(foreign.status).toBe(400);
+  });
+
+  it('protects the data requests of JavaScript submissions as well', async () => {
+    const { cookie, token } = await fetchCsrfPair();
+    const headers = { origin: appOrigin, 'sec-fetch-site': 'same-origin', cookie };
+    expect((await rawPost('/preferences.data', form, headers)).status).toBe(403);
+    expect((await rawPost('/preferences.data', { ...form, csrf: token }, headers)).status).toBe(
+      202,
+    );
+  });
 });
 
 describe('GET /manifest.webmanifest', () => {

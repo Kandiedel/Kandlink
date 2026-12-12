@@ -81,11 +81,37 @@ finalized in the last project step. It will document, mapped to OWASP ASVS:
 - Documents are sent with `Cache-Control: private, no-cache`: they depend on cookies and
   carry a one-time nonce, so shared caches must not store them.
 
+### CSRF protection (in place, web app)
+
+Two independent layers for every request that is not GET, HEAD or OPTIONS, both enforced by
+a root middleware, so no action can opt out:
+
+- **Origin:** `Sec-Fetch-Site` must be `same-origin` and `Origin` must equal `APP_ORIGIN`
+  (configured, not taken from the request). React Router additionally refuses actions whose
+  `Origin` does not match the request URL before any middleware runs. Requests without
+  either header (non-browser clients) depend on the token alone.
+- **Token (signed double-submit):** the app sets a random 256-bit seed in a browser-session
+  cookie (`__Host-csrf` over https: Secure, host-only, `Path=/`, HttpOnly, SameSite=Lax).
+  Every form carries `HMAC-SHA256(CSRF_SECRET, seed)` in a hidden field, and the server
+  compares it in constant time. Without the secret, a planted cookie cannot be paired with
+  a valid token. From step 9 the token is additionally bound to the login session.
+- Forms work without JavaScript; React Router's background submissions send the same field.
+- Rejections answer with the 403 error page and are logged as warnings with method, path
+  and reason only, never the token or the cookie.
+- `CSRF_SECRET` is validated at startup (at least 32 characters; production refuses the
+  `change-me` placeholder).
+
 ### Error handling (in place)
 
 - Business logic throws typed domain errors (`@kandlink/core`). `toPublicError` exposes
   only an error code, status and safe details; unexpected errors become a generic
   `internal` error without message, stack or cause.
+- Web app: a root error boundary renders designed, translated error pages (404, other
+  4xx, 500). They never show messages, stacks or other internals of the error.
+- Unexpected errors during loaders, actions and rendering are logged once through the
+  redacting logger with the request method and path only; query strings are never logged
+  because they can carry user input. Expected responses (404, 400, 405) and requests
+  aborted by the client are not logged as errors.
 
 ### Supply chain (in place)
 

@@ -95,6 +95,13 @@ pnpm dev:web                  # http://app.kandlink.localhost:5173
 The dev server refuses to start when `APP_ORIGIN` is not on `localhost` or `*.localhost`.
 Chrome, Edge and Firefox resolve `*.localhost` without any setup.
 
+The app also needs `CSRF_SECRET`, the key that signs the CSRF tokens of its forms. Generate
+one per environment and never reuse the placeholder:
+
+```sh
+openssl rand -base64 32
+```
+
 ## Configuration
 
 All domains, origins, brand names and email sender settings come from environment
@@ -127,6 +134,8 @@ fails if a configured domain is written anywhere outside `.env.example`,
 `.github/workflows/ci.yml` runs on every push and pull request:
 
 - **verify:** formatting, lint, typecheck, tests and build (same order as `pnpm verify`)
+- **windows:** typecheck, unit tests and build on Windows, checked out into a path with a
+  space, so POSIX-only path handling fails in CI instead of on a local machine
 - **audit:** `pnpm audit` fails on advisories of moderate severity or higher
 - **actionlint:** checks all workflows for syntax and configuration errors (including
   shellcheck for `run:` scripts)

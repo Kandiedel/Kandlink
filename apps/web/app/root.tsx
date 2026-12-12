@@ -3,32 +3,31 @@ import '@kandlink/ui/styles.css';
 import { resolvePreferences } from '@kandlink/i18n';
 import { brandAssetPaths } from '@kandlink/site-config/brand-assets';
 import { colors } from '@kandlink/ui';
-import {
-  isRouteErrorResponse,
-  Links,
-  Meta,
-  Outlet,
-  Scripts,
-  ScrollRestoration,
-} from 'react-router';
+import { Links, Meta, Outlet, Scripts, ScrollRestoration, useRouteLoaderData } from 'react-router';
+
+import { ErrorPage } from './components/ErrorPage.tsx';
+import { errorView } from './lib/errors.ts';
 
 import { siteConfig } from './lib/config.server.ts';
-import { usePreferences, useTranslator } from './lib/i18n.ts';
+import { csrfMiddleware, csrfTokenContext } from './lib/csrf.server.ts';
+import { usePreferences } from './lib/i18n.ts';
 import { securityHeadersMiddleware } from './lib/security.server.ts';
-
-import styles from './root.module.css';
 
 import type { Route } from './+types/root';
 import type { Theme } from '@kandlink/i18n';
 import type { ReactNode } from 'react';
 
-/** Security headers and the CSP nonce for every response of the app. */
-export const middleware: Route.MiddlewareFunction[] = [securityHeadersMiddleware];
+/**
+ * Runs for every request, in this order: security headers and the CSP nonce (outermost, so
+ * even rejected requests get them), then the CSRF check for every state-changing request.
+ */
+export const middleware: Route.MiddlewareFunction[] = [securityHeadersMiddleware, csrfMiddleware];
 
-export function loader({ request }: Route.LoaderArgs) {
+export function loader({ request, context }: Route.LoaderArgs) {
   return {
     preferences: resolvePreferences(request.headers),
     brandName: siteConfig.brand.name,
+    csrfToken: context.get(csrfTokenContext),
   };
 }
 
@@ -91,22 +90,12 @@ export default function App() {
 }
 
 /**
- * Error page for every route: unknown URLs (the catch-all route throws a 404) and failed
- * loaders. Without it React Router's default boundary would log every 404 to the server
- * console. Unexpected errors are still logged by React Router's `handleError`.
+ * Error page for every route: unknown URLs (the catch-all route throws a 404), rejected
+ * requests and failed loaders or actions. It never shows error details. Without it React
+ * Router's default boundary would also log every 404 to the server console; unexpected
+ * errors are logged by `handleError` in entry.server.tsx.
  */
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  const { t } = useTranslator();
-  const kind = isRouteErrorResponse(error) && error.status === 404 ? 'notFound' : 'unexpected';
-  const title = t(`errorPage.${kind}.title`);
-  return (
-    <main className={styles.errorPage}>
-      <title>{title}</title>
-      <h1 className={styles.errorTitle}>{title}</h1>
-      <p className={styles.errorText}>{t(`errorPage.${kind}.text`)}</p>
-      <a className={styles.errorLink} href="/">
-        {t('errorPage.home')}
-      </a>
-    </main>
-  );
+  const brandName = useRouteLoaderData<typeof loader>('root')?.brandName;
+  return <ErrorPage {...errorView(error)} brandName={brandName} />;
 }
