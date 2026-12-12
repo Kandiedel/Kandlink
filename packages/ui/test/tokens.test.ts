@@ -24,10 +24,20 @@ describe('generated tokens.css', () => {
     expect(committed).toBe(renderTokensCss());
   });
 
-  it('applies the dark theme by default and the light theme via data-theme', () => {
+  it('follows the system setting unless data-theme forces a theme', () => {
     const css = renderTokensCss();
     expect(css).toContain(":root,\n:root[data-theme='dark'] {\n  --color-scheme: dark;");
+    expect(css).toContain(
+      "@media (prefers-color-scheme: light) {\n  :root:not([data-theme='dark']) {\n    --color-scheme: light;",
+    );
     expect(css).toContain(":root[data-theme='light'] {\n  --color-scheme: light;");
+  });
+
+  it('orders the system rule after the fallback so that it wins without a forced theme', () => {
+    const css = renderTokensCss();
+    expect(css.indexOf('@media (prefers-color-scheme: light)')).toBeGreaterThan(
+      css.indexOf(":root[data-theme='dark']"),
+    );
   });
 });
 

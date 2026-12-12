@@ -122,8 +122,9 @@ Sizes are fluid between a 360 px and a 1440 px viewport (`clamp()`), defined as 
 
 ## Colour
 
-Dark mode is the default. Every text colour meets WCAG 2.2 AA (4.5:1) on every background it is
-used on. The ratios below are against `bg`, `surface` and `surface-2`.
+By default the theme follows the device setting (`prefers-color-scheme`); users can force dark
+or light. Dark is the fallback for browsers that report no setting. Every text colour meets
+WCAG 2.2 AA (4.5:1) on every background it is used on. The ratios below are against `bg`, `surface` and `surface-2`.
 
 ### Dark theme
 

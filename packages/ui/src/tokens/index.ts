@@ -1,4 +1,4 @@
-export { colorTokenNames, colors, defaultTheme, themeNames } from './colors.ts';
+export { colorTokenNames, colors, fallbackTheme, themeNames } from './colors.ts';
 export {
   breakpointRem,
   breakpoints,

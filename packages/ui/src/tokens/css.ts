@@ -1,4 +1,4 @@
-import { colorTokenNames, colors, defaultTheme, themeNames } from './colors.ts';
+import { colorTokenNames, colors, fallbackTheme, themeNames } from './colors.ts';
 import { fluid } from './fluid.ts';
 import { containerMaxWidth, fluidSpacing, minTouchTarget, spacing } from './layout.ts';
 import { motion } from './motion.ts';
@@ -66,15 +66,38 @@ export const GENERATED_HEADER =
   '/* Generated from packages/ui/src/tokens by `pnpm --filter @kandlink/ui tokens`. Do not edit. */';
 
 /**
- * Renders all tokens as CSS custom properties. The default theme applies to `:root`; the
- * other theme applies when `<html data-theme="...">` selects it.
+ * Renders all tokens as CSS custom properties. `<html data-theme="dark|light">` forces a
+ * theme. Any other value (the app renders `system`) or no attribute follows
+ * `prefers-color-scheme`, with the fallback theme for browsers that do not report one.
  */
 export function renderTokensCss(): string {
-  const others = themeNames.filter((theme) => theme !== defaultTheme);
+  const others = themeNames.filter((theme) => theme !== fallbackTheme);
   const blocks = [
     block(':root', staticDeclarations()),
-    block(`:root,\n:root[data-theme='${defaultTheme}']`, colorDeclarations(defaultTheme)),
-    ...others.map((theme) => block(`:root[data-theme='${theme}']`, colorDeclarations(theme))),
+    block(`:root,\n:root[data-theme='${fallbackTheme}']`, colorDeclarations(fallbackTheme)),
+    ...others.flatMap((theme) => [
+      mediaBlock(
+        `(prefers-color-scheme: ${theme})`,
+        block(`:root:not(${forcedThemeSelectors(theme)})`, colorDeclarations(theme)),
+      ),
+      block(`:root[data-theme='${theme}']`, colorDeclarations(theme)),
+    ]),
   ];
   return `${GENERATED_HEADER}\n\n${blocks.join('\n\n')}\n`;
+}
+
+/** `[data-theme='…']` for every theme except `theme`: an explicit choice beats the system. */
+function forcedThemeSelectors(theme: ThemeName): string {
+  return themeNames
+    .filter((name) => name !== theme)
+    .map((name) => `[data-theme='${name}']`)
+    .join(', ');
+}
+
+function mediaBlock(condition: string, content: string): string {
+  const indented = content
+    .split('\n')
+    .map((line) => (line === '' ? line : `  ${line}`))
+    .join('\n');
+  return `@media ${condition} {\n${indented}\n}`;
 }

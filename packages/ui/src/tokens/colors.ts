@@ -5,8 +5,11 @@
 export const themeNames = ['dark', 'light'] as const;
 export type ThemeName = (typeof themeNames)[number];
 
-/** Dark mode is the default theme. */
-export const defaultTheme: ThemeName = 'dark';
+/**
+ * Without an explicit choice the theme follows the system setting (see css.ts). This palette
+ * applies when the system gives no answer, i.e. in browsers without `prefers-color-scheme`.
+ */
+export const fallbackTheme: ThemeName = 'dark';
 
 /**
  * Token names in the order they are emitted. Notes on use:

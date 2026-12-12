@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import {
   breakpoints,
@@ -21,19 +21,39 @@ import styles from './preview.module.css';
 
 import type { ThemeName } from '../src/index.ts';
 
+/** `system` mirrors the apps: no forced theme, the stylesheet follows the device setting. */
+const previewThemes = ['system', ...themeNames] as const;
+type PreviewTheme = (typeof previewThemes)[number];
+
+const lightQuery = '(prefers-color-scheme: light)';
+
+function subscribeToSystemTheme(onChange: () => void): () => void {
+  const query = window.matchMedia(lightQuery);
+  query.addEventListener('change', onChange);
+  return () => {
+    query.removeEventListener('change', onChange);
+  };
+}
+
+function useSystemTheme(): ThemeName {
+  return useSyncExternalStore(subscribeToSystemTheme, () =>
+    window.matchMedia(lightQuery).matches ? 'light' : 'dark',
+  );
+}
+
 const TEXT_TOKENS = ['text', 'text-2', 'muted', 'accent', 'error'] as const;
 
 function ThemeSwitch({
   theme,
   onChange,
 }: {
-  readonly theme: ThemeName;
-  readonly onChange: (theme: ThemeName) => void;
+  readonly theme: PreviewTheme;
+  readonly onChange: (theme: PreviewTheme) => void;
 }) {
   return (
     <fieldset className={styles.switch}>
       <legend className="visually-hidden">Theme</legend>
-      {themeNames.map((name) => (
+      {previewThemes.map((name) => (
         <label key={name} className={styles.switchOption}>
           <input
             type="radio"
@@ -82,7 +102,9 @@ function Swatches({ theme }: { readonly theme: ThemeName }) {
 }
 
 export function App() {
-  const [theme, setTheme] = useState<ThemeName>('dark');
+  const [theme, setTheme] = useState<PreviewTheme>('system');
+  const systemTheme = useSystemTheme();
+  const paletteTheme = theme === 'system' ? systemTheme : theme;
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -114,8 +136,8 @@ export function App() {
       </section>
 
       <section className={styles.section} aria-labelledby="colors">
-        <h2 id="colors">Colours ({theme})</h2>
-        <Swatches theme={theme} />
+        <h2 id="colors">Colours ({paletteTheme})</h2>
+        <Swatches theme={paletteTheme} />
       </section>
 
       <section className={styles.section} aria-labelledby="type">

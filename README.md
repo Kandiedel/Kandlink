@@ -9,6 +9,12 @@ A production-grade, privacy-friendly URL shortener.
 | Path                     | Purpose                                        |
 | ------------------------ | ---------------------------------------------- |
 | `apps/`                  | Deployable applications (added in later steps) |
+| `packages/site-config`   | Domains, origins, brand and provider settings  |
+| `packages/core`          | Domain logic shared by all apps                |
+| `packages/db`            | Database schema, migrations and client         |
+| `packages/logger`        | Structured logging with redaction              |
+| `packages/ui`            | Design tokens and shared UI components         |
+| `packages/i18n`          | Typed translations (EN/DE), preference cookies |
 | `packages/tsconfig`      | Shared TypeScript configurations               |
 | `packages/eslint-config` | Shared ESLint flat configurations              |
 | `assets/brand`           | Original brand assets (logo)                   |
@@ -112,6 +118,23 @@ weekly update PRs for npm packages and GitHub Actions.
 - No `any`, no type assertions without a justified `eslint-disable` comment.
 - Every `eslint-disable` comment must state its reason (`-- because ...`).
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/).
+
+## Translations
+
+All UI texts, emails and error messages live in `packages/i18n/src/messages`. English
+(`en.ts`) is the source catalog: it defines every key and every `{placeholder}`. German
+(`de.ts`) must match its shape (`satisfies CatalogShape<typeof en>`), so a missing or an
+unknown key is a type error. Tests also check that placeholders and plural forms match.
+
+- Add a key to `en.ts` first, then to every other catalog.
+- `t('namespace.key', { name })` takes exactly the placeholders of the message.
+- Numbers that change the wording use `plural({ one, other })` and the `{count}` parameter.
+- Messages are plain text; braces are reserved for placeholders.
+
+Language and theme are stored in the `lang` and `theme` cookies on the parent domain
+(`preferenceCookieDomain`). Without a language cookie, `Accept-Language` decides between the
+supported languages, with English as the fallback. The theme defaults to `system`, which follows
+the device setting (`prefers-color-scheme`); `dark` and `light` override it.
 
 ## Design
 
