@@ -21,7 +21,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   return (
     <main className={styles.page}>
       <h1 className={styles.brand}>
-        <Wordmark name={loaderData.brandName} size={32} />
+        <Wordmark name={loaderData.brandName} size="lg" />
       </h1>
       <section className={styles.panel} aria-labelledby="preferences-title">
         <h2 id="preferences-title" className={styles.title}>

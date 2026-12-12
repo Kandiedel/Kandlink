@@ -21,4 +21,15 @@ export const en = {
       },
     },
   },
+  errorPage: {
+    notFound: {
+      title: 'Page not found',
+      text: 'This address does not exist (any more). Check the spelling or start over from the home page.',
+    },
+    unexpected: {
+      title: 'Something went wrong',
+      text: 'The page could not be loaded. Please try again in a moment.',
+    },
+    home: 'Go to the home page',
+  },
 } as const;

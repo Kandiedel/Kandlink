@@ -261,7 +261,7 @@ export function OverlayComponents() {
               aria-label={__BRAND_NAME__}
               className={styles.brandLink}
             >
-              <Wordmark name={__BRAND_NAME__} size={22} />
+              <Wordmark name={__BRAND_NAME__} size="sm" />
             </PreviewLink>
           }
           search={<NavSearch />}

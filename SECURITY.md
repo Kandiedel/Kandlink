@@ -60,6 +60,27 @@ finalized in the last project step. It will document, mapped to OWASP ASVS:
   passwords, tokens, API keys, secrets, cookies, sessions and CSRF values are replaced,
   IP addresses are truncated (IPv4 /24, IPv6 /48) and email addresses are removed.
 
+### HTTP security headers (in place, web app)
+
+- A root middleware sets the headers on every response of the app: documents, data
+  requests, redirects, resources and 404s (a catch-all route makes sure every URL passes
+  through it).
+- Content Security Policy without `unsafe-inline` or `unsafe-eval`: `default-src 'self'`,
+  scripts only from the own origin and with a fresh 128-bit nonce per request (added by
+  React and React Router to every script they render), `style-src 'self'`,
+  `frame-ancestors 'none'`, `base-uri 'none'`, `object-src 'none'`, `form-action 'self'`,
+  `upgrade-insecure-requests` over https. UI components never render `style` attributes;
+  a test enforces this.
+- Only under the Vite dev server, injected `<style>` elements and the hot reload WebSocket
+  are allowed. Production builds never relax the policy.
+- `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload` over https
+  (preload list submission is a manual step for the operator).
+- `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`
+  (target URLs never see app paths), `Permissions-Policy` denying unused features,
+  `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy: same-origin`.
+- Documents are sent with `Cache-Control: private, no-cache`: they depend on cookies and
+  carry a one-time nonce, so shared caches must not store them.
+
 ### Error handling (in place)
 
 - Business logic throws typed domain errors (`@kandlink/core`). `toPublicError` exposes

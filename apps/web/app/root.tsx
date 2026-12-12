@@ -3,15 +3,27 @@ import '@kandlink/ui/styles.css';
 import { resolvePreferences } from '@kandlink/i18n';
 import { brandAssetPaths } from '@kandlink/site-config/brand-assets';
 import { colors } from '@kandlink/ui';
-import { fontPreloads } from '@kandlink/ui/fonts';
-import { Links, Meta, Outlet, Scripts, ScrollRestoration } from 'react-router';
+import {
+  isRouteErrorResponse,
+  Links,
+  Meta,
+  Outlet,
+  Scripts,
+  ScrollRestoration,
+} from 'react-router';
 
 import { siteConfig } from './lib/config.server.ts';
-import { usePreferences } from './lib/i18n.ts';
+import { usePreferences, useTranslator } from './lib/i18n.ts';
+import { securityHeadersMiddleware } from './lib/security.server.ts';
+
+import styles from './root.module.css';
 
 import type { Route } from './+types/root';
 import type { Theme } from '@kandlink/i18n';
 import type { ReactNode } from 'react';
+
+/** Security headers and the CSP nonce for every response of the app. */
+export const middleware: Route.MiddlewareFunction[] = [securityHeadersMiddleware];
 
 export function loader({ request }: Route.LoaderArgs) {
   return {
@@ -25,12 +37,9 @@ export const links: Route.LinksFunction = () => [
   { rel: 'icon', href: brandAssetPaths.faviconSvg, type: 'image/svg+xml' },
   { rel: 'apple-touch-icon', href: brandAssetPaths.appleTouchIcon },
   { rel: 'manifest', href: '/manifest.webmanifest' },
-  // Fetch the body font together with the HTML instead of after the stylesheet, so the
-  // first visit does not briefly show the fallback font. Fonts always need crossorigin.
-  ...fontPreloads.map(
-    ({ href, type }) =>
-      ({ rel: 'preload', href, as: 'font', type, crossOrigin: 'anonymous' }) as const,
-  ),
+  // No font preloads here: a preload only helps when the first screen of every page uses
+  // that face, otherwise the browser warns that it was not used. Pages whose first screen
+  // shows body text add `fontPreloadLinks()` from @kandlink/ui/fonts to their own `links`.
 ];
 
 /**
@@ -79,4 +88,25 @@ function ColorSchemeMeta({ theme }: { readonly theme: Theme }) {
 
 export default function App() {
   return <Outlet />;
+}
+
+/**
+ * Error page for every route: unknown URLs (the catch-all route throws a 404) and failed
+ * loaders. Without it React Router's default boundary would log every 404 to the server
+ * console. Unexpected errors are still logged by React Router's `handleError`.
+ */
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  const { t } = useTranslator();
+  const kind = isRouteErrorResponse(error) && error.status === 404 ? 'notFound' : 'unexpected';
+  const title = t(`errorPage.${kind}.title`);
+  return (
+    <main className={styles.errorPage}>
+      <title>{title}</title>
+      <h1 className={styles.errorTitle}>{title}</h1>
+      <p className={styles.errorText}>{t(`errorPage.${kind}.text`)}</p>
+      <a className={styles.errorLink} href="/">
+        {t('errorPage.home')}
+      </a>
+    </main>
+  );
 }

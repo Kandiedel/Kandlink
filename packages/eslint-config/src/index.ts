@@ -65,7 +65,17 @@ export const base: FlatConfig[] = [
         'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrors: 'all' },
       ],
-      '@typescript-eslint/only-throw-error': 'error',
+      // React Router signals HTTP responses by throwing `data()` or a `Response` from loaders
+      // and actions; everything else that is thrown must be an Error.
+      '@typescript-eslint/only-throw-error': [
+        'error',
+        {
+          allow: [
+            { from: 'lib', name: 'Response' },
+            { from: 'package', package: 'react-router', name: 'DataWithResponseInit' },
+          ],
+        },
+      ],
       '@typescript-eslint/prefer-promise-reject-errors': 'error',
       // Disabling a rule is allowed only with a written reason ("-- because ...").
       '@eslint-community/eslint-comments/require-description': [

@@ -113,7 +113,7 @@ export function App() {
   return (
     <main className={styles.page}>
       <header className={styles.header}>
-        <Wordmark name={__BRAND_NAME__} size={28} />
+        <Wordmark name={__BRAND_NAME__} size="md" />
         <span className={styles.rule} aria-hidden="true" />
         <ThemeSwitch theme={theme} onChange={setTheme} />
       </header>
@@ -126,12 +126,12 @@ export function App() {
           ))}
         </div>
         <div className={styles.row}>
-          <Wordmark name={__BRAND_NAME__} size={20} />
-          <Wordmark name={__BRAND_NAME__} size={32} />
-          <Wordmark name={__BRAND_NAME__} size={56} />
+          <Wordmark name={__BRAND_NAME__} size="sm" />
+          <Wordmark name={__BRAND_NAME__} size="lg" />
+          <Wordmark name={__BRAND_NAME__} size="xl" />
         </div>
         <Ticket className={styles.logoTicket}>
-          <Wordmark name={__BRAND_NAME__} size={32} />
+          <Wordmark name={__BRAND_NAME__} size="lg" />
         </Ticket>
       </section>
 

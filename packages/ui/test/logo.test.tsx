@@ -24,10 +24,15 @@ describe('LogoMark', () => {
 
 describe('Wordmark', () => {
   it('shows the configured name in lowercase next to a decorative mark', () => {
-    const { container } = render(<Wordmark name="Example" size={40} />);
+    const { container } = render(<Wordmark name="Example" size="lg" />);
     expect(screen.getByText('example')).toBeTruthy();
     expect(screen.queryByRole('img')).toBeNull();
     const root = container.firstElementChild;
-    expect(root?.getAttribute('style')).toContain('--wordmark-size: 40px');
+    expect(root?.getAttribute('class')).toMatch(/_lg_/);
+  });
+
+  it('never renders inline styles, which the Content Security Policy blocks', () => {
+    const { container } = render(<Wordmark name="Example" size="xl" />);
+    expect(container.querySelector('[style]')).toBeNull();
   });
 });

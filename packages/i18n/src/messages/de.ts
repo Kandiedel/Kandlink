@@ -21,4 +21,15 @@ export const de = {
       },
     },
   },
+  errorPage: {
+    notFound: {
+      title: 'Seite nicht gefunden',
+      text: 'Diese Adresse gibt es nicht (mehr). Prüfe die Schreibweise oder starte auf der Startseite neu.',
+    },
+    unexpected: {
+      title: 'Etwas ist schiefgelaufen',
+      text: 'Die Seite konnte nicht geladen werden. Versuch es gleich noch einmal.',
+    },
+    home: 'Zur Startseite',
+  },
 } as const satisfies CatalogShape<typeof en>;

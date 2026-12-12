@@ -1,5 +1,6 @@
 .wordmark {
   /* Gap and cap height follow the lockup rules in docs/design.md. */
+  --wordmark-size: 24px;
   display: inline-flex;
   align-items: center;
   gap: calc(var(--wordmark-size) * 0.4);
@@ -19,4 +20,21 @@
   font-size: calc(var(--wordmark-size) * 0.64);
   font-weight: var(--font-weight-semibold);
   letter-spacing: -0.02em;
+}
+
+/* Keep in sync with wordmarkSizes in Logo.tsx. */
+.sm {
+  --wordmark-size: 20px;
+}
+
+.md {
+  --wordmark-size: 24px;
+}
+
+.lg {
+  --wordmark-size: 32px;
+}
+
+.xl {
+  --wordmark-size: 56px;
 }

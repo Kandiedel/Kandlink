@@ -5,13 +5,7 @@ import { PlainLink } from '../../internal/link.tsx';
 import styles from './Menu.module.css';
 
 import type { LinkComponent, LinkProps } from '../../internal/link.tsx';
-import type {
-  ButtonHTMLAttributes,
-  CSSProperties,
-  KeyboardEvent,
-  MouseEvent,
-  ReactNode,
-} from 'react';
+import type { ButtonHTMLAttributes, KeyboardEvent, MouseEvent, ReactNode } from 'react';
 
 export interface MenuProps {
   /** Accessible name of the trigger, for example "Actions for k7xQp2m". */
@@ -21,11 +15,6 @@ export interface MenuProps {
   /** `MenuItem` and `MenuLinkItem` elements. */
   readonly children: ReactNode;
   readonly className?: string;
-}
-
-/** Turns a React id into a valid CSS dashed identifier for anchor positioning. */
-function anchorNameFor(id: string): string {
-  return `--menu-${id.replace(/[^a-zA-Z0-9_-]/g, '')}`;
 }
 
 const ITEM_SELECTOR = '[data-menu-item]:not(:disabled)';
@@ -60,20 +49,13 @@ function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
  * addition on top.
  */
 export function Menu({ label, trigger = '⋯', children, className }: MenuProps) {
+  // The trigger's `popoverTarget` makes it the panel's implicit anchor, so CSS anchor
+  // positioning needs no anchor names and no inline styles (which the CSP would block).
   const id = useId();
-  const anchorName = anchorNameFor(id);
-  const triggerStyle: CSSProperties = { anchorName };
-  const panelStyle: CSSProperties = { positionAnchor: anchorName };
 
   return (
     <div className={cx(styles.menu, className)}>
-      <button
-        type="button"
-        className={styles.trigger}
-        aria-label={label}
-        popoverTarget={id}
-        style={triggerStyle}
-      >
+      <button type="button" className={styles.trigger} aria-label={label} popoverTarget={id}>
         <span aria-hidden="true">{trigger}</span>
       </button>
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Arrow keys
@@ -82,7 +64,6 @@ export function Menu({ label, trigger = '⋯', children, className }: MenuProps)
         id={id}
         popover="auto"
         className={styles.panel}
-        style={panelStyle}
         aria-label={label}
         role="group"
         onKeyDown={handleKeyDown}

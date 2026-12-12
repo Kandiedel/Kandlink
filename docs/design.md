@@ -89,6 +89,8 @@ root. Re-run the command after a change to the mark or the colours and commit th
 - The wordmark cap height is about 45 % of the mark height. The gap between mark and wordmark is
   about 40 % of the mark height. Both are vertically centred.
 - The wordmark and the mark always share one colour.
+- Sizes are fixed steps (mark height): `sm` 20 px, `md` 24 px, `lg` 32 px, `xl` 56 px. Fixed
+  steps need no inline styles, which the Content Security Policy blocks.
 - The parent brand appears only as the text "a kandiedel product" in the site footer.
 
 ## Typography

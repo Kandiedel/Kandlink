@@ -117,13 +117,81 @@ describe('server-rendered language and theme', () => {
     }
   });
 
-  it('preloads the body font', async () => {
+  it('preloads no font the start page does not use', async () => {
+    // The start page has no body text (only medium and bold weights), so a preload of the
+    // body face would never be used and the browser would warn about it.
     const html = await (await get('/')).text();
-    const preload = /<link[^>]*rel="preload"[^>]*>/.exec(html)?.[0] ?? '';
-    expect(preload).toMatch(/href="[^"]*host-grotesk-latin-400-normal[^"]*\.woff2"/);
-    expect(preload).toContain('as="font"');
-    expect(preload).toContain('type="font/woff2"');
-    expect(preload).toContain('crossorigin="anonymous"');
+    expect(html).not.toMatch(/<link[^>]*rel="preload"[^>]*as="font"/);
+  });
+});
+
+describe('security headers', () => {
+  function nonceOf(response: Response): string {
+    return /'nonce-([^']+)'/.exec(response.headers.get('content-security-policy') ?? '')?.[1] ?? '';
+  }
+
+  it('puts the request nonce on every script and changes it per request', async () => {
+    const first = await get('/');
+    const second = await get('/');
+    const nonce = nonceOf(first);
+    expect(nonce).not.toBe('');
+    expect(nonceOf(second)).not.toBe(nonce);
+    const scripts = (await first.text()).match(/<script[^>]*>/g) ?? [];
+    expect(scripts.length).toBeGreaterThan(0);
+    for (const script of scripts) {
+      expect(script).toContain(`nonce="${nonce}"`);
+    }
+  });
+
+  it('renders no inline style attributes, which the policy would block', async () => {
+    const html = await (await get('/', { cookie: 'lang=de; theme=dark' })).text();
+    expect(html).not.toMatch(/\sstyle=/);
+  });
+
+  it('keeps documents out of shared caches', async () => {
+    expect((await get('/')).headers.get('cache-control')).toBe('private, no-cache');
+  });
+
+  it.each([
+    ['a document', () => get('/')],
+    ['a redirect', () => post('/preferences', { theme: 'dark', returnTo: '/' })],
+    ['a rejected form', () => post('/preferences', { theme: 'neon' })],
+    ['a resource', () => get('/manifest.webmanifest')],
+    ['an unknown URL', () => get('/does-not-exist')],
+  ])('are set on %s', async (_name, request) => {
+    const response = await request();
+    expect(response.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(response.headers.get('referrer-policy')).toBe('same-origin');
+    // Served over http in this test, so no HSTS.
+    expect(response.headers.has('strict-transport-security')).toBe(false);
+  });
+
+  it('answers unknown URLs with 404', async () => {
+    expect((await get('/does-not-exist')).status).toBe(404);
+  });
+});
+
+describe('error page', () => {
+  it('shows a translated 404 page for unknown URLs', async () => {
+    const response = await get('/.well-known/appspecific/com.chrome.devtools.json', {
+      cookie: 'lang=de',
+    });
+    expect(response.status).toBe(404);
+    const html = await response.text();
+    expect(htmlTag(html)).toBe('<html lang="de" data-theme="system">');
+    expect(html).toContain('<title>Seite nicht gefunden</title>');
+    expect(html).toContain('href="/"');
+  });
+
+  it('does not log expected 404s to the server console', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      await (await get('/does-not-exist')).text();
+      expect(consoleError).not.toHaveBeenCalled();
+    } finally {
+      consoleError.mockRestore();
+    }
   });
 });
 

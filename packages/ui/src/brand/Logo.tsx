@@ -1,7 +1,7 @@
 import { markPaths, markViewBox } from './mark.ts';
 import styles from './Logo.module.css';
 
-import type { CSSProperties, SVGProps } from 'react';
+import type { SVGProps } from 'react';
 
 export interface LogoMarkProps extends Omit<
   SVGProps<SVGSVGElement>,
@@ -39,22 +39,27 @@ export function LogoMark({ label, ...svgProps }: LogoMarkProps) {
   );
 }
 
+/** Mark heights in px. 20 px is the smallest allowed lockup (docs/design.md, Logo). */
+export const wordmarkSizes = { sm: 20, md: 24, lg: 32, xl: 56 } as const;
+
+export type WordmarkSize = keyof typeof wordmarkSizes;
+
 export interface WordmarkProps {
   /** The brand name, taken from the site configuration (never hardcoded). */
   readonly name: string;
-  /** Height of the mark in px. The text scales with it (docs/design.md, Wordmark lockup). */
-  readonly size?: number;
+  /**
+   * Height of the mark; the text scales with it (docs/design.md, Wordmark lockup). Sizes are
+   * fixed steps so that no inline style is needed, which the Content Security Policy blocks.
+   */
+  readonly size?: WordmarkSize;
   readonly className?: string;
 }
 
 /** The mark followed by the brand name in lowercase, as one accessible unit. */
-export function Wordmark({ name, size = 24, className }: WordmarkProps) {
-  const classes = [styles.wordmark, className].filter(Boolean).join(' ');
-  const style: CSSProperties & Record<'--wordmark-size', string> = {
-    '--wordmark-size': `${String(size)}px`,
-  };
+export function Wordmark({ name, size = 'md', className }: WordmarkProps) {
+  const classes = [styles.wordmark, styles[size], className].filter(Boolean).join(' ');
   return (
-    <span className={classes} style={style}>
+    <span className={classes}>
       <LogoMark className={styles.mark} />
       <span className={styles.name}>{name.toLowerCase()}</span>
     </span>

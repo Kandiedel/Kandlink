@@ -6,4 +6,5 @@ export default [
   index('routes/home.tsx'),
   route('preferences', 'routes/preferences.ts'),
   route('manifest.webmanifest', 'routes/manifest.ts'),
+  route('*', 'routes/not-found.tsx'),
 ] satisfies RouteConfig;

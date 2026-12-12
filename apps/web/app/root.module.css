@@ -1,0 +1,26 @@
+.errorPage {
+  display: grid;
+  gap: var(--space-5);
+  align-content: start;
+  width: min(100%, 40rem);
+  margin-inline: auto;
+  padding-block: max(var(--space-10), env(safe-area-inset-top)) var(--space-10);
+  padding-inline: max(var(--space-gutter), env(safe-area-inset-left))
+    max(var(--space-gutter), env(safe-area-inset-right));
+}
+
+.errorTitle {
+  font-size: var(--text-h1-size);
+  line-height: var(--text-h1-line-height);
+  letter-spacing: var(--text-h1-tracking);
+}
+
+.errorText {
+  color: var(--color-muted);
+}
+
+.errorLink {
+  justify-self: start;
+  color: var(--color-text);
+  font-weight: var(--font-weight-medium);
+}
