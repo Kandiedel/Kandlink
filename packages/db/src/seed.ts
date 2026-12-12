@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 
+import { hashPassword } from '@kandlink/core';
 import { inArray } from 'drizzle-orm';
 
 import { clicks, linkDailyStats, links, users } from './schema/index.ts';
@@ -7,10 +8,10 @@ import { clicks, linkDailyStats, links, users } from './schema/index.ts';
 import type { Database } from './client.ts';
 
 /**
- * Seed accounts cannot sign in yet: `!` is not a valid Argon2id hash, so every password
- * check fails. A known development password is set once password hashing exists (step 9).
+ * Password of all seed accounts. Public on purpose: the seed only runs with
+ * `NODE_ENV=development` and is meant for signing in to a local database.
  */
-const LOCKED_PASSWORD_HASH = '!';
+export const SEED_PASSWORD = 'local demo password';
 
 export const SEED_USERS = [
   { email: 'demo@example.com', username: 'demo', role: 'user' },
@@ -97,6 +98,7 @@ function seedLinks(now: Date): SeedLink[] {
  */
 export async function seedDevelopmentData(db: Database, now = new Date()): Promise<void> {
   const random = createRandom(20_261_211);
+  const passwordHash = await hashPassword(SEED_PASSWORD);
 
   await db.transaction(async (tx) => {
     await tx.delete(users).where(
@@ -111,7 +113,7 @@ export async function seedDevelopmentData(db: Database, now = new Date()): Promi
       .values(
         SEED_USERS.map((user) => ({
           ...user,
-          passwordHash: LOCKED_PASSWORD_HASH,
+          passwordHash,
           emailVerifiedAt: now,
         })),
       )

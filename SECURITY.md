@@ -45,13 +45,40 @@ finalized in the last project step. It will document, mapped to OWASP ASVS:
 - Migrations run explicitly with an advisory lock, never implicitly on app start.
 - A statement timeout limits runaway queries.
 - Session IDs, email tokens and API keys are stored only as SHA-256 digests, passwords
-  only as Argon2id hashes (hashing is implemented with sign-up). A database leak therefore
-  exposes no usable credentials.
+  only as Argon2id hashes. A database leak therefore exposes no usable credentials.
 - Click data contains no IP addresses (only a daily-salted visitor hash) and only the
   host name of the referrer.
 - Check constraints enforce formats (user names, short codes, http(s)-only target URLs)
   as a last line of defense behind the domain layer. Deleting an account cascades to all
   of its data.
+
+### Accounts and sessions (in place, domain layer; the web app follows)
+
+- **Passwords:** Argon2id from `node:crypto` (OpenSSL) with the OWASP parameters
+  m = 19 MiB, t = 2, p = 1, a 16-byte random salt and a 32-byte hash, stored as a PHC
+  string. Hashes with outdated parameters are replaced at the next successful sign-in.
+  Stored values that are not valid Argon2id hashes, or whose parameters exceed safe
+  limits, never match. Passwords are compared in constant time.
+- **Password rules:** 12 to 256 characters after Unicode NFKC normalization (counted in
+  code points), no composition rules, as in NIST SP 800-63B. The upper limit only keeps
+  oversized inputs from wasting CPU time.
+- **Breached passwords:** checked at sign-up against Have I Been Pwned "Pwned Passwords"
+  with k-anonymity: only the first 5 hex characters of the SHA-1 leave the server, and the
+  response is padded. The check can be switched off and fails open after 2 seconds, so an
+  outage of the service never blocks sign-ups.
+- **Usernames:** `^[a-z0-9_-]{3,30}$`, stored in lower case; reserved names (service paths,
+  roles, mail names) and the configured brand names are refused. Email addresses are
+  unique regardless of case (`citext`).
+- **No account enumeration:** sign-up answers a taken address exactly like a new one, and
+  hashes the password in both cases, so neither the response nor its timing differs. A
+  taken username is shown openly (it cannot be avoided for a chosen, unique name and is
+  not secret). Sign-in gives one result for unknown accounts and wrong passwords, and
+  runs a full Argon2 verification for unknown accounts as well.
+- **Sessions:** a random 256-bit token in the cookie, only its SHA-256 digest in the
+  database. Sessions end after 7 days without use and after 30 days in any case; activity
+  is recorded at most every 5 minutes. Signing in ends the session the visitor had before
+  (no fixation). All sessions of a user can be ended at once, which password changes use.
+  Expired sessions are deleted when they are presented.
 
 ### Logging (in place)
 

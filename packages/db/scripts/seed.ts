@@ -14,9 +14,21 @@ const logger = createLogger({
 });
 
 try {
-  // Refuse to run anywhere but a development environment.
+  // Refuse to run anywhere but a development environment. `node --env-file` never overrides
+  // variables that are already set, so a NODE_ENV left over in the shell wins over `.env`.
+  // NODE_ENV is not a secret, so the message names the value that was actually seen.
+  const nodeEnv = process.env['NODE_ENV'];
   parseEnv(
-    z.object({ NODE_ENV: z.literal('development', { error: 'must be "development" to seed' }) }),
+    z.object({
+      NODE_ENV: z.literal('development', {
+        error:
+          nodeEnv === undefined
+            ? 'must be "development" to seed (not set)'
+            : `must be "development" to seed, but is ${JSON.stringify(nodeEnv)}. ` +
+              'A NODE_ENV already set in your shell overrides `.env`: unset it ' +
+              '(PowerShell: `Remove-Item Env:NODE_ENV`, bash: `unset NODE_ENV`) and run again',
+      }),
+    }),
     process.env,
   );
   const connection = createDatabase({

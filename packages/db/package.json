@@ -16,6 +16,7 @@
     "seed": "node scripts/seed.ts"
   },
   "dependencies": {
+    "@kandlink/core": "workspace:*",
     "@kandlink/logger": "workspace:*",
     "@kandlink/site-config": "workspace:*",
     "drizzle-orm": "0.45.4",

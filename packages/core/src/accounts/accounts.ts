@@ -1,0 +1,166 @@
+import { ValidationError } from '../errors.ts';
+import {
+  checkEmail,
+  checkPasswordLength,
+  checkUsername,
+  normalizeEmail,
+  normalizeUsername,
+  parseLoginIdentifier,
+} from './credentials.ts';
+import {
+  defaultArgon2Parameters,
+  hashPassword,
+  verifyDummyPassword,
+  verifyPassword,
+} from './password.ts';
+
+import type { BreachedPasswordCheck } from './breached-passwords.ts';
+import type { EmailError, PasswordError, UsernameError } from './credentials.ts';
+import type { Argon2Parameters } from './password.ts';
+import type { AccountUser, StoredUser, UserRepository } from './ports.ts';
+
+export interface SignUpInput {
+  readonly email: string;
+  readonly username: string;
+  readonly password: string;
+}
+
+/**
+ * Both outcomes must look identical to the visitor ("check your inbox"), so that sign-up
+ * does not reveal which addresses have accounts. Only the caller's follow-up differs: a
+ * verification email for a new account, a notice to the owner of an existing one.
+ */
+export type SignUpResult =
+  | { readonly outcome: 'created'; readonly user: AccountUser }
+  | { readonly outcome: 'emailTaken'; readonly email: string };
+
+export type SignUpFieldErrors = Partial<{
+  email: readonly EmailError[];
+  username: readonly UsernameError[];
+  password: readonly PasswordError[];
+}>;
+
+export interface SignInInput {
+  /** Email address or username. */
+  readonly identifier: string;
+  readonly password: string;
+}
+
+export type SignInResult =
+  { readonly ok: true; readonly user: AccountUser } | { readonly ok: false };
+
+export interface AccountServiceOptions {
+  readonly users: UserRepository;
+  readonly breachedPasswords: BreachedPasswordCheck;
+  /** Additional reserved usernames, e.g. the brand names from the site config. */
+  readonly extraReservedUsernames?: ReadonlySet<string>;
+  readonly argon2Parameters?: Argon2Parameters;
+}
+
+export interface AccountService {
+  /** Throws `ValidationError` with `SignUpFieldErrors` for invalid input. */
+  signUp(input: SignUpInput): Promise<SignUpResult>;
+  /** Never says why it failed: unknown account and wrong password are the same result. */
+  signIn(input: SignInInput): Promise<SignInResult>;
+}
+
+/** Longer identifiers cannot belong to an account; checking them would only waste time. */
+const identifierMaxLength = 254;
+
+export function createAccountService({
+  users,
+  breachedPasswords,
+  extraReservedUsernames = new Set(),
+  argon2Parameters = defaultArgon2Parameters,
+}: AccountServiceOptions): AccountService {
+  return {
+    async signUp(input) {
+      const email = normalizeEmail(input.email);
+      const username = normalizeUsername(input.username);
+      const errors = collectSignUpErrors(email, username, input.password, extraReservedUsernames);
+      if (errors.password === undefined && (await breachedPasswords.isBreached(input.password))) {
+        errors.password = ['password.breached'];
+      }
+      if (hasErrors(errors)) {
+        throw new ValidationError(errors);
+      }
+      // The name is visible to the person choosing it anyway; checking it first avoids
+      // hashing for a form that will be shown again.
+      if ((await users.findByUsername(username)) !== null) {
+        throw new ValidationError({ username: ['username.taken'] });
+      }
+      // Hashed before the insert in every case, so a taken address costs the same time.
+      const passwordHash = await hashPassword(input.password, argon2Parameters);
+      const result = await users.create({ email, username, passwordHash });
+      if (result.created) {
+        return { outcome: 'created', user: result.user };
+      }
+      if (result.conflict === 'username') {
+        throw new ValidationError({ username: ['username.taken'] });
+      }
+      return { outcome: 'emailTaken', email };
+    },
+
+    async signIn({ identifier, password }) {
+      const user = await findUser(users, identifier);
+      if (user === null) {
+        await verifyDummyPassword(password, argon2Parameters);
+        return { ok: false };
+      }
+      const verification = await verifyPassword(user.passwordHash, password, argon2Parameters);
+      if (!verification.valid) {
+        return { ok: false };
+      }
+      if (verification.needsRehash) {
+        await users.updatePasswordHash(user.id, await hashPassword(password, argon2Parameters));
+      }
+      return { ok: true, user: withoutPasswordHash(user) };
+    },
+  };
+}
+
+function collectSignUpErrors(
+  email: string,
+  username: string,
+  password: string,
+  extraReservedUsernames: ReadonlySet<string>,
+): SignUpFieldErrors {
+  const errors: SignUpFieldErrors = {};
+  const emailError = checkEmail(email);
+  if (emailError !== undefined) {
+    errors.email = [emailError];
+  }
+  const usernameError = checkUsername(username, extraReservedUsernames);
+  if (usernameError !== undefined) {
+    errors.username = [usernameError];
+  }
+  const passwordError = checkPasswordLength(password);
+  if (passwordError !== undefined) {
+    errors.password = [passwordError];
+  }
+  return errors;
+}
+
+function hasErrors(errors: SignUpFieldErrors): boolean {
+  return Object.values(errors).some((list) => list.length > 0);
+}
+
+function findUser(users: UserRepository, identifier: string): Promise<StoredUser | null> {
+  if (identifier.length > identifierMaxLength) {
+    return Promise.resolve(null);
+  }
+  const parsed = parseLoginIdentifier(identifier);
+  return 'email' in parsed
+    ? users.findByEmail(parsed.email)
+    : users.findByUsername(parsed.username);
+}
+
+function withoutPasswordHash(user: StoredUser): AccountUser {
+  return {
+    id: user.id,
+    email: user.email,
+    username: user.username,
+    role: user.role,
+    emailVerifiedAt: user.emailVerifiedAt,
+  };
+}

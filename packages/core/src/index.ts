@@ -11,3 +11,5 @@ export {
 } from './errors.ts';
 
 export type { ErrorCode, FieldErrors, PublicError } from './errors.ts';
+
+export * from './accounts/index.ts';

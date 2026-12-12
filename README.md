@@ -47,6 +47,9 @@ pnpm db:migrate               # apply migrations as the owner role
 pnpm db:seed                  # optional: demo accounts, links and clicks (development only)
 ```
 
+The seed accounts `demo` (user) and `demo-admin` (admin) sign in with the password
+`local demo password`. It is public on purpose and only ever set by the development seed.
+
 Migrations are never applied on app start. `pnpm db:generate` creates a new migration
 after a schema change in `packages/db/src/schema`.
 
