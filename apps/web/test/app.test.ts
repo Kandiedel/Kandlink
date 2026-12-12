@@ -1,68 +1,32 @@
 // Renders the app through the real React Router server build (via Vite's SSR module
 // loader), so these tests see exactly the HTML and headers a browser would receive.
 import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { brandAssetPaths } from '@kandlink/site-config/brand-assets';
 import { createRequestHandler } from 'react-router';
-import { createServer } from 'vite';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import type { ServerBuild } from 'react-router';
-import type { ViteDevServer } from 'vite';
+import { startTestApp, testAppOrigin as appOrigin } from './support/test-app.ts';
 
-const appOrigin = 'http://app.brand.localhost:5173';
+import type { TestApp } from './support/test-app.ts';
 
-const env = {
-  NODE_ENV: 'test',
-  BRAND_NAME: 'Testbrand',
-  BRAND_PARENT_NAME: 'Parent',
-  BRAND_PARENT_URL: 'http://parent.localhost',
-  SITE_ORIGIN: 'http://brand.localhost:5174',
-  APP_ORIGIN: appOrigin,
-  API_ORIGIN: 'http://api.brand.localhost:5175',
-  SHORT_LINK_ORIGIN: 'http://short.localhost:5176',
-  MAIL_PROVIDER: 'resend',
-  MAIL_FROM_ADDRESS: 'no-reply@mail.brand.localhost',
-  MAIL_FROM_NAME: 'Testbrand',
-  CSRF_SECRET: 'test-csrf-secret-with-at-least-32-characters',
-  // Expected rejections would otherwise fill the test output with warnings.
-  LOG_LEVEL: 'silent',
-};
+// The same directory vite.config.ts serves as the public directory.
+const publicDir = fileURLToPath(new URL('../../../assets/brand/public', import.meta.url));
 
-const root = fileURLToPath(new URL('..', import.meta.url));
-
-let vite: ViteDevServer;
+let app: TestApp;
 let handle: (request: Request) => Promise<Response>;
 
 beforeAll(async () => {
-  for (const [name, value] of Object.entries(env)) {
-    vi.stubEnv(name, value);
-  }
-  vite = await createServer({
-    root,
-    configFile: `${root}/vite.config.ts`,
-    logLevel: 'silent',
-    server: { middlewareMode: true, hmr: false, watch: null },
-  });
-  const handler = createRequestHandler(async () => {
-    const build = await vite.ssrLoadModule('virtual:react-router/server-build');
-    if (!isServerBuild(build)) {
-      throw new TypeError('virtual:react-router/server-build is not a server build');
-    }
-    return build;
-  }, 'development');
+  app = await startTestApp();
+  const handler = createRequestHandler(app.loadBuild, 'development');
   handle = (request) => handler(request);
 });
 
 afterAll(async () => {
-  await vite.close();
-  vi.unstubAllEnvs();
+  await app.close();
 });
-
-function isServerBuild(module: object): module is ServerBuild {
-  return 'routes' in module && 'entry' in module && 'assets' in module;
-}
 
 function get(path: string, headers: Record<string, string> = {}): Promise<Response> {
   return handle(new Request(new URL(path, appOrigin), { headers }));
@@ -394,9 +358,8 @@ describe('GET /manifest.webmanifest', () => {
   });
 
   it('only references brand assets that exist in the public directory', () => {
-    const publicDir = vite.config.publicDir;
     for (const path of Object.values(brandAssetPaths)) {
-      expect(existsSync(`${publicDir}${path}`), path).toBe(true);
+      expect(existsSync(join(publicDir, path)), path).toBe(true);
     }
   });
 });

@@ -58,9 +58,25 @@ const deniedFeatures = [
   'usb',
 ];
 
-/** Sets the security headers on a response (documents, data requests and resources). */
+/**
+ * Policy for everything that is not rendered by the app (static files, plain error
+ * responses): nothing may load, run or frame it. Images, fonts and scripts used by a page
+ * are governed by the page's policy, not by this one.
+ */
+export const resourceContentSecurityPolicy =
+  "default-src 'none'; frame-ancestors 'none'; base-uri 'none'";
+
+/** Sets the security headers on a response rendered by the app. */
 export function applySecurityHeaders(headers: Headers, options: SecurityHeaderOptions): void {
   headers.set('Content-Security-Policy', contentSecurityPolicy(options));
+  applyBaseSecurityHeaders(headers, options);
+}
+
+/** Headers that every response gets, whatever produced it. */
+export function applyBaseSecurityHeaders(
+  headers: Headers,
+  { https }: Pick<SecurityHeaderOptions, 'https'>,
+): void {
   headers.set('X-Content-Type-Options', 'nosniff');
   headers.set('X-Frame-Options', 'DENY');
   // Links to target URLs must not reveal app paths such as /links/<code>.
@@ -68,7 +84,7 @@ export function applySecurityHeaders(headers: Headers, options: SecurityHeaderOp
   headers.set('Permissions-Policy', deniedFeatures.map((feature) => `${feature}=()`).join(', '));
   headers.set('Cross-Origin-Opener-Policy', 'same-origin');
   headers.set('Cross-Origin-Resource-Policy', 'same-origin');
-  if (options.https) {
+  if (https) {
     // Two years, all subdomains, ready for the HSTS preload list (hstspreload.org).
     headers.set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
   }

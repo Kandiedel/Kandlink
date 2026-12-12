@@ -81,6 +81,21 @@ finalized in the last project step. It will document, mapped to OWASP ASVS:
 - Documents are sent with `Cache-Control: private, no-cache`: they depend on cookies and
   carry a one-time nonce, so shared caches must not store them.
 
+### HTTP server (in place, web app)
+
+- Request URLs are always built from `APP_ORIGIN`; the `Host` and `X-Forwarded-Host`
+  headers are ignored, so they cannot poison links, redirects or origin checks.
+- The client address comes from the TCP connection, or, behind `TRUST_PROXY_HOPS` reverse
+  proxies, from the `X-Forwarded-For` entry the outermost trusted proxy appended. Entries
+  sent by the client are never used. The address is only logged truncated.
+- Request bodies above 64 KiB are refused with 413 before they are read; bodies without a
+  declared length get 411.
+- Static files are served from memory, from a list built at startup: only files of the
+  client build with known types, matched by exact path (no traversal, no hidden files).
+  Hashed assets are cached as immutable.
+- Every response gets the security headers, including static files and plain error
+  responses produced below the app; those get `default-src 'none'` as their policy.
+
 ### CSRF protection (in place, web app)
 
 Two independent layers for every request that is not GET, HEAD or OPTIONS, both enforced by

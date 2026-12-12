@@ -12,6 +12,9 @@ import { logger } from './lib/logger.server.ts';
 import type { RenderToPipeableStreamOptions } from 'react-dom/server';
 import type { EntryContext, HandleErrorFunction, RouterContextProvider } from 'react-router';
 
+/** Read by the app server (server/build.ts), which fills it in for every request. */
+export { clientAddressContext } from './lib/client-address.ts';
+
 /** Rendering is aborted after this time so that pending boundaries can still flush. */
 export const streamTimeout = 5_000;
 
@@ -91,12 +94,12 @@ export default function handleRequest(
  * Called by React Router for every unexpected error in loaders, actions and rendering. The
  * page only ever shows a generic message; the details go to the (redacted) log.
  */
-export const handleError: HandleErrorFunction = (error, { request }) => {
+export const handleError: HandleErrorFunction = (error, { request, context }) => {
   // A client that disconnects aborts its request: that is not an error of the app.
   if (request.signal.aborted || isRouteErrorResponse(error)) {
     return;
   }
-  if (logFrameworkOriginRejection(request)) {
+  if (logFrameworkOriginRejection(request, context)) {
     return;
   }
   logError(error, request);

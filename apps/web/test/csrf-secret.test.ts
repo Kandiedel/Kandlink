@@ -1,27 +1,14 @@
 import { InvalidEnvironmentError } from '@kandlink/site-config';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import type * as CsrfModule from '../app/lib/csrf.server.ts';
+import { testEnv } from './support/test-app.ts';
 
-const env = {
-  NODE_ENV: 'test',
-  BRAND_NAME: 'Testbrand',
-  BRAND_PARENT_NAME: 'Parent',
-  BRAND_PARENT_URL: 'http://parent.localhost',
-  SITE_ORIGIN: 'http://brand.localhost:5174',
-  APP_ORIGIN: 'http://app.brand.localhost:5173',
-  API_ORIGIN: 'http://api.brand.localhost:5175',
-  SHORT_LINK_ORIGIN: 'http://short.localhost:5176',
-  MAIL_PROVIDER: 'resend',
-  MAIL_FROM_ADDRESS: 'no-reply@mail.brand.localhost',
-  MAIL_FROM_NAME: 'Testbrand',
-  CSRF_SECRET: 'test-csrf-secret-with-at-least-32-characters',
-};
+import type * as CsrfModule from '../app/lib/csrf.server.ts';
 
 let loadCsrfSecret: typeof CsrfModule.loadCsrfSecret;
 
 beforeAll(async () => {
-  for (const [name, value] of Object.entries(env)) {
+  for (const [name, value] of Object.entries(testEnv)) {
     vi.stubEnv(name, value);
   }
   ({ loadCsrfSecret } = await import('../app/lib/csrf.server.ts'));

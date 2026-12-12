@@ -3,6 +3,7 @@ import { InvalidEnvironmentError, parseEnv, requiredString } from '@kandlink/sit
 import { createContext, data } from 'react-router';
 import { z } from 'zod';
 
+import { clientAddressContext } from './client-address.ts';
 import { siteConfig } from './config.server.ts';
 import { csrfFieldName } from './csrf.ts';
 import {
@@ -18,7 +19,7 @@ import {
 import { logger } from './logger.server.ts';
 
 import type { EnvSource, NodeEnvironment } from '@kandlink/site-config';
-import type { MiddlewareFunction } from 'react-router';
+import type { MiddlewareFunction, RouterContextProvider } from 'react-router';
 
 const minimumSecretLength = 32;
 
@@ -70,7 +71,7 @@ export const csrfMiddleware: MiddlewareFunction<Response> = async ({ request, co
   if (!isSafeMethod(request.method)) {
     const failure = await findFailure(request, hasSeed ? seed : undefined);
     if (failure !== undefined) {
-      logCsrfFailure(request, failure);
+      logCsrfFailure(request, context, failure);
       throw data(null, { status: 403 });
     }
   }
@@ -113,7 +114,10 @@ async function readFormToken(request: Request): Promise<unknown> {
  * own rejections. Returns `false` when the origin looks right, so a real misconfiguration
  * (for example a proxy that rewrites the host) is still logged as an error.
  */
-export function logFrameworkOriginRejection(request: Request): boolean {
+export function logFrameworkOriginRejection(
+  request: Request,
+  context: Readonly<RouterContextProvider>,
+): boolean {
   if (isSafeMethod(request.method)) {
     return false;
   }
@@ -121,14 +125,26 @@ export function logFrameworkOriginRejection(request: Request): boolean {
   if (result === 'ok') {
     return false;
   }
-  logCsrfFailure(request, result);
+  logCsrfFailure(request, context, result);
   return true;
 }
 
-/** Method, path and reason only: never the token, the cookie or the query string. */
-function logCsrfFailure(request: Request, reason: CsrfFailure): void {
+/**
+ * Method, path, reason and the client address (truncated by the logger) only: never the
+ * token, the cookie or the query string.
+ */
+function logCsrfFailure(
+  request: Request,
+  context: Readonly<RouterContextProvider>,
+  reason: CsrfFailure,
+): void {
   logger.warn(
-    { method: request.method, path: new URL(request.url).pathname, reason },
+    {
+      method: request.method,
+      path: new URL(request.url).pathname,
+      ip: context.get(clientAddressContext),
+      reason,
+    },
     'CSRF check failed',
   );
 }

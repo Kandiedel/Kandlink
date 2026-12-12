@@ -95,6 +95,20 @@ pnpm dev:web                  # http://app.kandlink.localhost:5173
 The dev server refuses to start when `APP_ORIGIN` is not on `localhost` or `*.localhost`.
 Chrome, Edge and Firefox resolve `*.localhost` without any setup.
 
+Both development and production run through the app's own HTTP server
+(`apps/web/server.ts`). In development it embeds Vite for hot reloading; in production it
+serves the client build and the server build:
+
+```sh
+pnpm build
+pnpm --filter @kandlink/web start   # listens on HOST:PORT (default 0.0.0.0:3000)
+```
+
+In production the app runs behind the reverse proxy: set `TRUST_PROXY_HOPS=1` there, so the
+visitor's address is taken from the proxy's `X-Forwarded-For` entry instead of the proxy's
+own address. Never set it when the app is reachable without the proxy, because clients
+could then choose their address freely.
+
 The app also needs `CSRF_SECRET`, the key that signs the CSRF tokens of its forms. Generate
 one per environment and never reuse the placeholder:
 
