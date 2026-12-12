@@ -1,6 +1,4 @@
-import { z } from 'zod';
-
-import { localeSchema } from './locales.ts';
+import { isLocale } from './locales.ts';
 import { negotiateLocale } from './negotiate.ts';
 
 import type { Locale } from './locales.ts';
@@ -16,7 +14,10 @@ export type Theme = (typeof themes)[number];
 
 export const defaultTheme: Theme = 'system';
 
-export const themeSchema = z.enum(themes);
+/** Allowlist check for untrusted input, see `isLocale`. */
+export function isTheme(value: unknown): value is Theme {
+  return themes.some((theme) => theme === value);
+}
 
 export interface Preferences {
   readonly locale: Locale;
@@ -32,10 +33,10 @@ export const preferenceCookieNames = {
   theme: 'theme',
 } as const satisfies Record<keyof Preferences, string>;
 
-const preferenceSchemas = {
-  locale: localeSchema,
-  theme: themeSchema,
-} as const;
+const preferenceGuards = {
+  locale: isLocale,
+  theme: isTheme,
+} as const satisfies { readonly [Key in keyof Preferences]: (value: unknown) => boolean };
 
 /** One year: long enough to feel permanent, well below the 400-day browser cap. */
 export const preferenceCookieMaxAge = 60 * 60 * 24 * 365;
@@ -53,11 +54,11 @@ export interface PreferenceCookieOptions {
  */
 export function resolvePreferences(headers: Headers): Preferences {
   const cookieHeader = headers.get('cookie');
-  const locale = localeSchema.safeParse(readCookie(cookieHeader, preferenceCookieNames.locale));
-  const theme = themeSchema.safeParse(readCookie(cookieHeader, preferenceCookieNames.theme));
+  const locale = readCookie(cookieHeader, preferenceCookieNames.locale);
+  const theme = readCookie(cookieHeader, preferenceCookieNames.theme);
   return {
-    locale: locale.success ? locale.data : negotiateLocale(headers.get('accept-language')),
-    theme: theme.success ? theme.data : defaultTheme,
+    locale: isLocale(locale) ? locale : negotiateLocale(headers.get('accept-language')),
+    theme: isTheme(theme) ? theme : defaultTheme,
   };
 }
 
@@ -67,9 +68,13 @@ export function serializePreferenceCookie<Key extends keyof Preferences>(
   value: Preferences[Key],
   options: PreferenceCookieOptions,
 ): string {
-  const validated = preferenceSchemas[key].parse(value);
+  // Typed callers cannot pass anything else; the check guards untyped input against
+  // cookie attribute injection such as `dark; Domain=evil.example`.
+  if (!preferenceGuards[key](value)) {
+    throw new TypeError(`Invalid value for preference "${key}"`);
+  }
   return [
-    `${preferenceCookieNames[key]}=${validated}`,
+    `${preferenceCookieNames[key]}=${value}`,
     'Path=/',
     `Max-Age=${String(preferenceCookieMaxAge)}`,
     ...(options.domain === undefined ? [] : [`Domain=${options.domain}`]),

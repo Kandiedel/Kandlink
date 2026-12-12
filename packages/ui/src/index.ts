@@ -11,6 +11,7 @@ export { AliasField, availabilityStates, TextField } from './components/field/Fi
 export { LinkLedger } from './components/ledger/LinkLedger.tsx';
 export { Menu, MenuItem, MenuLinkItem } from './components/menu/Menu.tsx';
 export { TabBar, TicketNav } from './components/nav/AppNav.tsx';
+export { SegmentedChoice } from './components/segmented/SegmentedChoice.tsx';
 export { SegmentedNav } from './components/segmented/SegmentedNav.tsx';
 export { Ticket, ticketElements, TicketTear } from './components/ticket/Ticket.tsx';
 export { ToastProvider, useToast } from './components/toast/Toast.tsx';
@@ -34,6 +35,10 @@ export type {
 export type { LedgerRow, LinkLedgerProps } from './components/ledger/LinkLedger.tsx';
 export type { MenuItemProps, MenuLinkItemProps, MenuProps } from './components/menu/Menu.tsx';
 export type { AppNavItem, TabBarProps, TicketNavProps } from './components/nav/AppNav.tsx';
+export type {
+  SegmentedChoiceOption,
+  SegmentedChoiceProps,
+} from './components/segmented/SegmentedChoice.tsx';
 export type { SegmentedNavItem, SegmentedNavProps } from './components/segmented/SegmentedNav.tsx';
 export type { TicketElement, TicketProps, TicketTearProps } from './components/ticket/Ticket.tsx';
 export type { ToastApi, ToastProviderProps } from './components/toast/Toast.tsx';

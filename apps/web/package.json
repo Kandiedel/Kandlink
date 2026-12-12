@@ -1,0 +1,35 @@
+{
+  "name": "@kandlink/web",
+  "version": "0.0.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "description": "The web app: accounts, dashboard, statistics and settings.",
+  "type": "module",
+  "scripts": {
+    "build": "react-router build",
+    "dev": "node --env-file=../../.env node_modules/@react-router/dev/bin.cjs dev",
+    "typecheck": "react-router typegen && tsc --noEmit",
+    "typegen": "react-router typegen"
+  },
+  "dependencies": {
+    "@kandlink/i18n": "workspace:*",
+    "@kandlink/site-config": "workspace:*",
+    "@kandlink/ui": "workspace:*",
+    "@react-router/node": "8.5.4",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "react-router": "8.5.4",
+    "zod": "catalog:",
+    "isbot": "5.2.5"
+  },
+  "devDependencies": {
+    "@kandlink/tsconfig": "workspace:*",
+    "@react-router/dev": "8.5.4",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

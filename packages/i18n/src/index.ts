@@ -1,5 +1,5 @@
 export { catalogs, getTranslator } from './messages/index.ts';
-export { defaultLocale, isLocale, locales, localeSchema } from './locales.ts';
+export { defaultLocale, isLocale, locales } from './locales.ts';
 export { negotiateLocale } from './negotiate.ts';
 export { plural } from './plural.ts';
 export {
@@ -9,8 +9,8 @@ export {
   readCookie,
   resolvePreferences,
   serializePreferenceCookie,
+  isTheme,
   themes,
-  themeSchema,
 } from './preferences.ts';
 export { createI18n } from './translator.ts';
 

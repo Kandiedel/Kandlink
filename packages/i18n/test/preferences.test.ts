@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { readCookie, resolvePreferences, serializePreferenceCookie } from '../src/index.ts';
+import {
+  isLocale,
+  isTheme,
+  readCookie,
+  resolvePreferences,
+  serializePreferenceCookie,
+} from '../src/index.ts';
 
 function headers(values: Record<string, string>): Headers {
   return new Headers(values);
@@ -66,5 +72,20 @@ describe('readCookie', () => {
     ['theme=light; theme=dark', 'light'],
   ] as const)('%j → %s', (header, expected) => {
     expect(readCookie(header, 'theme')).toBe(expected);
+  });
+});
+
+describe('allowlist guards', () => {
+  it.each(['en', 'de'])('accepts the locale %s', (value) => {
+    expect(isLocale(value)).toBe(true);
+  });
+
+  it.each(['system', 'dark', 'light'])('accepts the theme %s', (value) => {
+    expect(isTheme(value)).toBe(true);
+  });
+
+  it.each(['EN', 'fr', '', 'toString', '__proto__', undefined, null, 1])('rejects %j', (value) => {
+    expect(isLocale(value)).toBe(false);
+    expect(isTheme(value)).toBe(false);
   });
 });

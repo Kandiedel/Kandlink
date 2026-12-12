@@ -10,12 +10,13 @@ export const sourceLocale = 'en' satisfies Locale;
 
 export type TranslatedLocale = Exclude<Locale, typeof sourceLocale>;
 
+/** Functions are properties (not methods), so they can be destructured: `const { t } = …`. */
 export interface Translator<Tree> {
   readonly locale: Locale;
   /** Returns the text for `key`. Keys and their parameters are checked at compile time. */
-  t<Key extends MessageKey<Tree>>(key: Key, ...args: TranslateArgs<Tree, Key>): string;
-  formatNumber(value: number, options?: Intl.NumberFormatOptions): string;
-  formatDate(value: Date, options?: Intl.DateTimeFormatOptions): string;
+  readonly t: <Key extends MessageKey<Tree>>(key: Key, ...args: TranslateArgs<Tree, Key>) => string;
+  readonly formatNumber: (value: number, options?: Intl.NumberFormatOptions) => string;
+  readonly formatDate: (value: Date, options?: Intl.DateTimeFormatOptions) => string;
 }
 
 export type FlatCatalog = ReadonlyMap<string, string | PluralMessage>;

@@ -1,0 +1,34 @@
+.page {
+  display: grid;
+  gap: var(--space-10);
+  align-content: start;
+  width: min(100%, 40rem);
+  margin-inline: auto;
+  padding-block: max(var(--space-10), env(safe-area-inset-top)) var(--space-10);
+  padding-inline: max(var(--space-gutter), env(safe-area-inset-left))
+    max(var(--space-gutter), env(safe-area-inset-right));
+}
+
+.brand {
+  display: flex;
+  margin: 0;
+  line-height: 1;
+}
+
+.panel {
+  display: grid;
+  gap: var(--space-6);
+  padding-block-start: var(--space-6);
+  border-block-start: var(--border-hairline) solid var(--color-line);
+}
+
+.title {
+  font-size: var(--text-h2-size);
+  line-height: var(--text-h2-line-height);
+  letter-spacing: var(--text-h2-tracking);
+}
+
+.forms {
+  display: grid;
+  gap: var(--space-6);
+}

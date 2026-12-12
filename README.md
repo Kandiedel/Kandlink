@@ -74,6 +74,27 @@ docker compose up -d
 container, local socket connections are trusted, so `docker compose exec` works without
 the password.
 
+## Web app
+
+The web app (`apps/web`) runs on the address in `APP_ORIGIN`. For local development, point
+the origins in `.env` to `*.localhost` subdomains with distinct ports. Browsers resolve these
+to your machine, and the language and theme cookies are shared through the parent domain
+exactly as in production:
+
+```sh
+SITE_ORIGIN=http://kandlink.localhost:5174
+APP_ORIGIN=http://app.kandlink.localhost:5173
+API_ORIGIN=http://api.kandlink.localhost:5175
+SHORT_LINK_ORIGIN=http://kandl.localhost:5176
+```
+
+```sh
+pnpm dev:web                  # http://app.kandlink.localhost:5173
+```
+
+The dev server refuses to start when `APP_ORIGIN` is not on `localhost` or `*.localhost`.
+Chrome, Edge and Firefox resolve `*.localhost` without any setup.
+
 ## Configuration
 
 All domains, origins, brand names and email sender settings come from environment
@@ -89,13 +110,14 @@ fails if a configured domain is written anywhere outside `.env.example`,
 
 | Command             | Description                                                                   |
 | ------------------- | ----------------------------------------------------------------------------- |
-| `pnpm lint`         | ESLint (strict, type-aware, accessibility rules)                              |
+| `pnpm lint`         | Generates React Router route types, then ESLint (strict, type-aware, a11y)    |
 | `pnpm format`       | Format all files with Prettier                                                |
 | `pnpm format:check` | Check formatting without writing                                              |
 | `pnpm typecheck`    | TypeScript type check of all packages                                         |
 | `pnpm test`         | Run all Vitest test projects once                                             |
 | `pnpm build`        | Build all packages that have a build step                                     |
 | `pnpm verify`       | Run all of the above checks in CI order                                       |
+| `pnpm dev:web`      | Web app dev server on `APP_ORIGIN` (needs `.env`, see "Web app")              |
 | `pnpm ui:preview`   | Component preview of `packages/ui` on localhost:5180 (needs `.env`)           |
 | `pnpm ui:tokens`    | Regenerate `packages/ui/src/styles/tokens.css` from the tokens                |
 | `pnpm brand:assets` | Regenerate favicons, app icons and the social image in `assets/brand/public/` |

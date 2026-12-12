@@ -4,6 +4,7 @@ import type { en } from './en.ts';
 /** German texts. The shape must match the English catalog exactly. */
 export const de = {
   preferences: {
+    title: 'Einstellungen',
     language: {
       label: 'Sprache',
       option: {

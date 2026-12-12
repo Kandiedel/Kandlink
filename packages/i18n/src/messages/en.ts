@@ -4,6 +4,7 @@
  */
 export const en = {
   preferences: {
+    title: 'Preferences',
     language: {
       label: 'Language',
       option: {

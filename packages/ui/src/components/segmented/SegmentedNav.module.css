@@ -29,12 +29,35 @@
     color var(--motion-duration) var(--motion-easing);
 }
 
-.item:hover:not([aria-current]) {
+.fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  color: var(--color-muted);
+  font-size: var(--text-small-size);
+  font-weight: var(--font-weight-medium);
+}
+
+.button {
+  background: none;
+  font-family: inherit;
+  line-height: inherit;
+  cursor: pointer;
+}
+
+.item:hover:not([aria-current], [aria-pressed='true']) {
   background: var(--color-surface-2);
 }
 
 /* The current option is filled with the text colour: a change of fill and weight, not of hue. */
-.item[aria-current] {
+.item[aria-current],
+.item[aria-pressed='true'] {
   border-color: var(--color-text);
   background: var(--color-text);
   color: var(--color-bg);
@@ -42,7 +65,8 @@
 }
 
 @media (forced-colors: active) {
-  .item[aria-current] {
+  .item[aria-current],
+  .item[aria-pressed='true'] {
     border-color: Highlight;
     background: Highlight;
     color: HighlightText;

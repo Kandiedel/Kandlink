@@ -6,7 +6,8 @@
   "description": "The single, typed source of all domains, origins, brand names and provider settings.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./brand-assets": "./src/brand-assets.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

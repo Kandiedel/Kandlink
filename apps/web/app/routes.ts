@@ -1,0 +1,9 @@
+import { index, route } from '@react-router/dev/routes';
+
+import type { RouteConfig } from '@react-router/dev/routes';
+
+export default [
+  index('routes/home.tsx'),
+  route('preferences', 'routes/preferences.ts'),
+  route('manifest.webmanifest', 'routes/manifest.ts'),
+] satisfies RouteConfig;

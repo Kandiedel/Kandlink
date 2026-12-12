@@ -2,6 +2,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { SegmentedChoice } from '../src/components/segmented/SegmentedChoice.tsx';
 import { SegmentedNav } from '../src/components/segmented/SegmentedNav.tsx';
 
 import type { LinkProps } from '../src/internal/link.tsx';
@@ -39,5 +40,47 @@ describe('SegmentedNav', () => {
     }
     render(<SegmentedNav label="Time range" items={items} linkComponent={RouterLink} />);
     expect(screen.getByRole('link', { name: 'All time' }).getAttribute('data-router')).toBe('yes');
+  });
+});
+
+describe('SegmentedChoice', () => {
+  const options = [
+    { value: 'en', label: 'English', lang: 'en' },
+    { value: 'de', label: 'Deutsch', lang: 'de' },
+  ];
+
+  it('renders a labelled group of submit buttons and marks the current value as pressed', () => {
+    render(
+      <form>
+        <SegmentedChoice label="Language" name="locale" options={options} value="de" />
+      </form>,
+    );
+    expect(screen.getByRole('group', { name: 'Language' })).toBeDefined();
+    const english = screen.getByRole('button', { name: 'English' });
+    const german = screen.getByRole('button', { name: 'Deutsch' });
+    expect(english.getAttribute('type')).toBe('submit');
+    expect(english.getAttribute('name')).toBe('locale');
+    expect(german.getAttribute('value')).toBe('de');
+    expect(german.getAttribute('aria-pressed')).toBe('true');
+    expect(english.getAttribute('aria-pressed')).toBe('false');
+    expect(german.getAttribute('lang')).toBe('de');
+  });
+
+  it('submits the value of the pressed button', () => {
+    let submitted: string | undefined;
+    render(
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          const { nativeEvent } = event;
+          const submitter = nativeEvent instanceof SubmitEvent ? nativeEvent.submitter : null;
+          submitted = submitter instanceof HTMLButtonElement ? submitter.value : undefined;
+        }}
+      >
+        <SegmentedChoice label="Language" name="locale" options={options} value="en" />
+      </form>,
+    );
+    screen.getByRole('button', { name: 'Deutsch' }).click();
+    expect(submitted).toBe('de');
   });
 });
