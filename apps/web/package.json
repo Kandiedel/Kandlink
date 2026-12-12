@@ -13,6 +13,8 @@
     "typegen": "react-router typegen"
   },
   "dependencies": {
+    "@kandlink/core": "workspace:*",
+    "@kandlink/db": "workspace:*",
     "@kandlink/i18n": "workspace:*",
     "@kandlink/logger": "workspace:*",
     "@kandlink/rate-limit": "workspace:*",

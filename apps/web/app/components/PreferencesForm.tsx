@@ -18,7 +18,7 @@ export function PreferencesForm({ className }: { readonly className?: string | u
   const returnTo = `${location.pathname}${location.search}`;
 
   return (
-    <div className={className}>
+    <section className={className} aria-label={t('preferences.title')}>
       <Form method="post" action="/preferences" preventScrollReset>
         <CsrfField />
         <input type="hidden" name="returnTo" value={returnTo} />
@@ -46,6 +46,6 @@ export function PreferencesForm({ className }: { readonly className?: string | u
           }))}
         />
       </Form>
-    </div>
+    </section>
   );
 }

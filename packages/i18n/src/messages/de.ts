@@ -26,6 +26,64 @@ export const de = {
       body: 'Bei uns ist ein unerwarteter Fehler aufgetreten. Er wurde protokolliert. Bitte versuch es gleich noch einmal.',
     },
   },
+  auth: {
+    fields: {
+      email: 'E-Mail-Adresse',
+      username: 'Benutzername',
+      usernameHint: '3 bis 30 Zeichen: Kleinbuchstaben, Ziffern, Bindestrich und Unterstrich.',
+      password: 'Passwort',
+      newPasswordHint: 'Mindestens 12 Zeichen. Ein Satz aus mehreren Wörtern ist leicht zu merken.',
+      identifier: 'E-Mail-Adresse oder Benutzername',
+    },
+    errors: {
+      email: {
+        invalid: 'Gib eine gültige E-Mail-Adresse ein, zum Beispiel name@example.com.',
+      },
+      username: {
+        invalid: 'Verwende 3 bis 30 Kleinbuchstaben, Ziffern, Bindestriche oder Unterstriche.',
+        reserved: 'Dieser Benutzername ist reserviert. Wähle einen anderen.',
+        taken: 'Dieser Benutzername ist schon vergeben. Wähle einen anderen.',
+      },
+      identifier: {
+        required: 'Gib deine E-Mail-Adresse oder deinen Benutzernamen ein.',
+      },
+      password: {
+        required: 'Gib dein Passwort ein.',
+        tooShort: 'Verwende mindestens 12 Zeichen.',
+        tooLong: 'Verwende höchstens 256 Zeichen.',
+        breached:
+          'Dieses Passwort taucht in einem bekannten Datenleck auf, deshalb probieren Angreifer es zuerst. Wähle ein anderes.',
+      },
+    },
+    signIn: {
+      title: 'Anmelden',
+      submit: 'Anmelden',
+      busy: 'Anmeldung läuft',
+      failed: 'E-Mail-Adresse, Benutzername oder Passwort stimmen nicht.',
+      noAccount: 'Noch kein Konto?',
+      signUpLink: 'Konto erstellen',
+    },
+    signUp: {
+      title: 'Konto erstellen',
+      submit: 'Konto erstellen',
+      busy: 'Konto wird erstellt',
+      haveAccount: 'Schon ein Konto?',
+      signInLink: 'Anmelden',
+    },
+    signUpDone: {
+      title: 'Schau in dein Postfach',
+      body: 'Wenn die Adresse für ein neues Konto genutzt werden kann, ist ein Bestätigungslink unterwegs. Du kannst dich sofort anmelden; mit der Bestätigung kannst du Links erstellen.',
+      signInLink: 'Zur Anmeldung',
+    },
+    signOut: 'Abmelden',
+  },
+  home: {
+    title: 'Links',
+    signedInAs: 'Angemeldet als',
+    accountLabel: 'Konto',
+    emptyTitle: 'Noch keine Links',
+    emptyBody: 'Die Kurzlinks, die du erstellst, erscheinen hier.',
+  },
   preferences: {
     title: 'Einstellungen',
     language: {

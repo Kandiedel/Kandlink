@@ -1,9 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   ConflictError,
   DomainError,
   ForbiddenError,
+  isDomainError,
+  isValidationError,
   NotFoundError,
   RateLimitedError,
   toPublicError,
@@ -26,6 +28,26 @@ describe('domain errors', () => {
     const cause = new Error('unique violation');
 
     expect(new ConflictError('alias_taken', { cause }).cause).toBe(cause);
+  });
+});
+
+describe('isDomainError and isValidationError', () => {
+  it('recognize domain errors from another copy of the package', async () => {
+    // After a reset the module loader evaluates the file again: a second copy.
+    vi.resetModules();
+    const copy = await import('../src/errors.ts');
+    const foreign = new copy.ValidationError({ email: ['email.invalid'] });
+
+    expect(foreign).not.toBeInstanceOf(ValidationError);
+    expect(isDomainError(foreign)).toBe(true);
+    expect(isValidationError(foreign)).toBe(true);
+    expect(toPublicError(foreign)).toMatchObject({ code: 'validation_failed', status: 422 });
+  });
+
+  it('reject other errors', () => {
+    expect(isDomainError(new Error('plain'))).toBe(false);
+    expect(isValidationError(new ConflictError('alias_taken'))).toBe(false);
+    expect(isValidationError({ code: 'validation_failed' })).toBe(false);
   });
 });
 

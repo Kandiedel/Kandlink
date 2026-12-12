@@ -11,6 +11,7 @@ import { resolveClientAddress } from './client-address.ts';
 import { plainResponse, rejectOversizedBody } from './request-limits.ts';
 
 import type { StaticFileHandler } from './static-files.ts';
+import type { AuthServices } from '../app/lib/session.server.ts';
 import type { RateLimiter } from '@kandlink/rate-limit';
 import type { ClientAddress } from '@remix-run/node-fetch-server';
 import type { RequestListener } from 'node:http';
@@ -30,6 +31,8 @@ export interface AppServerOptions {
   readonly trustedHops: number;
   /** Counts requests against the app's rate limits (Valkey). */
   readonly rateLimiter: RateLimiter;
+  /** Accounts and sessions (PostgreSQL). */
+  readonly authServices: AuthServices;
   /** Serves the client build; omitted in development, where Vite serves it. */
   readonly staticFiles?: StaticFileHandler | undefined;
   /** Called with errors no layer below handled; the visitor gets a plain 500. */
@@ -79,6 +82,7 @@ export async function createLoadContext(
   const contexts = appContextsOf(await options.loadBuild());
   context.set(contexts.clientAddress, clientAddress);
   context.set(contexts.rateLimiter, options.rateLimiter);
+  context.set(contexts.authServices, options.authServices);
   return context;
 }
 

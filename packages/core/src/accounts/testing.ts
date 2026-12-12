@@ -1,17 +1,22 @@
+/**
+ * In-memory storage for tests of code that uses the account services (unit tests here and
+ * in the apps). Never import this from application code.
+ */
 import { randomUUID } from 'node:crypto';
 
+import type { Argon2Parameters } from './password.ts';
 import type {
   AccountUser,
-  Argon2Parameters,
   SessionRecord,
   SessionRepository,
   StoredUser,
   UserRepository,
-} from '../../src/index.ts';
+} from './ports.ts';
 
-/** Small parameters keep unit tests fast; production uses the defaults. */
+/** Small parameters keep tests fast; production always uses the defaults. */
 export const fastArgon2: Argon2Parameters = { memory: 1024, passes: 1, parallelism: 1 };
 
+/** User storage in memory, with the same case rules and unique constraints as PostgreSQL. */
 export class InMemoryUsers implements UserRepository {
   readonly rows: StoredUser[] = [];
 
@@ -42,6 +47,16 @@ export class InMemoryUsers implements UserRepository {
     return { created: true, user: publicUser } as const;
   }
 
+  /** The user without the password hash, as sessions resolve it. */
+  byId(id: string): AccountUser | undefined {
+    const row = this.rows.find((candidate) => candidate.id === id);
+    if (row === undefined) {
+      return undefined;
+    }
+    const { passwordHash: _hidden, ...user } = row;
+    return user;
+  }
+
   updatePasswordHash(userId: string, passwordHash: string) {
     const index = this.rows.findIndex((row) => row.id === userId);
     const row = this.rows[index];
@@ -52,12 +67,13 @@ export class InMemoryUsers implements UserRepository {
   }
 }
 
+/** Session storage in memory; resolves users through the given user storage. */
 export class InMemorySessions implements SessionRepository {
   readonly rows = new Map<string, SessionRecord>();
 
-  private readonly users: ReadonlyMap<string, AccountUser>;
+  private readonly users: InMemoryUsers;
 
-  constructor(users: ReadonlyMap<string, AccountUser>) {
+  constructor(users: InMemoryUsers) {
     this.users = users;
   }
 
@@ -68,7 +84,7 @@ export class InMemorySessions implements SessionRepository {
 
   findWithUser(id: Buffer) {
     const session = this.rows.get(id.toString('hex'));
-    const user = session === undefined ? undefined : this.users.get(session.userId);
+    const user = session === undefined ? undefined : this.users.byId(session.userId);
     return Promise.resolve(session === undefined || user === undefined ? null : { session, user });
   }
 

@@ -18,6 +18,7 @@ import {
 } from './csrf-token.server.ts';
 import { logger } from './logger.server.ts';
 import { requestError } from './request-error.server.ts';
+import { sessionBinding } from './session.server.ts';
 
 import type { EnvSource, NodeEnvironment } from '@kandlink/site-config';
 import type { MiddlewareFunction, RouterContextProvider } from 'react-router';
@@ -67,10 +68,11 @@ export const csrfMiddleware: MiddlewareFunction<Response> = async ({ request, co
   const cookieSeed = readCookie(request.headers.get('cookie'), cookieName);
   const hasSeed = isCsrfSeed(cookieSeed);
   const seed = hasSeed ? cookieSeed : createCsrfSeed();
-  context.set(csrfTokenContext, createCsrfToken(secret, seed));
+  const binding = sessionBinding(context);
+  context.set(csrfTokenContext, createCsrfToken(secret, seed, binding));
 
   if (!isSafeMethod(request.method)) {
-    const failure = await findFailure(request, hasSeed ? seed : undefined);
+    const failure = await findFailure(request, hasSeed ? seed : undefined, binding);
     if (failure !== undefined) {
       logCsrfFailure(request, context, failure);
       throw requestError(request, 403);
@@ -87,6 +89,7 @@ export const csrfMiddleware: MiddlewareFunction<Response> = async ({ request, co
 async function findFailure(
   request: Request,
   seed: string | undefined,
+  binding: string,
 ): Promise<CsrfFailure | undefined> {
   const origin = checkRequestOrigin(request.headers, appOrigin);
   if (origin !== 'ok') {
@@ -96,7 +99,7 @@ async function findFailure(
     return 'missing-cookie';
   }
   const token = await readFormToken(request);
-  return verifyCsrfToken(secret, seed, token) ? undefined : 'invalid-token';
+  return verifyCsrfToken(secret, seed, binding, token) ? undefined : 'invalid-token';
 }
 
 /** Reads the token from a copy of the body, so the action can still read the original. */

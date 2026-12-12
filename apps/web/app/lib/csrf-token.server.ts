@@ -25,18 +25,27 @@ export function isCsrfSeed(value: string | undefined): value is string {
 /**
  * The token for a seed: an HMAC with the server secret. Knowing a seed is not enough to
  * produce a valid token, so a cookie planted by someone else cannot be paired with a
- * self-made token.
+ * self-made token. `sessionBinding` ties the token to the signed-in session (empty when
+ * signed out): a token from before sign-in, or from another account, is not accepted.
  */
-export function createCsrfToken(secret: string, seed: string): string {
-  return createHmac('sha256', secret).update(`${tokenPurpose}:${seed}`).digest('base64url');
+export function createCsrfToken(secret: string, seed: string, sessionBinding: string): string {
+  return createHmac('sha256', secret)
+    .update(`${tokenPurpose}:${seed}:${sessionBinding}`)
+    .digest('base64url');
 }
 
 /** Compares in constant time, so the response time does not reveal the expected token. */
-export function verifyCsrfToken(secret: string, seed: string, token: unknown): boolean {
+export function verifyCsrfToken(
+  secret: string,
+  seed: string,
+  sessionBinding: string,
+  token: unknown,
+): boolean {
   if (typeof token !== 'string' || !base64Url256Pattern.test(token)) {
     return false;
   }
-  return timingSafeEqual(Buffer.from(createCsrfToken(secret, seed)), Buffer.from(token));
+  const expected = createCsrfToken(secret, seed, sessionBinding);
+  return timingSafeEqual(Buffer.from(expected), Buffer.from(token));
 }
 
 export type OriginCheckResult = 'ok' | 'cross-origin-fetch' | 'foreign-origin';

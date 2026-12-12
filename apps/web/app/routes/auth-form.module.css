@@ -1,0 +1,16 @@
+.form {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.form > button {
+  justify-self: stretch;
+}
+
+/* The form-level error, announced when the page with it loads or updates. */
+.alert {
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-control) solid var(--color-error);
+  border-radius: var(--radius-ctrl);
+  color: var(--color-text);
+}

@@ -3,6 +3,8 @@ export {
   DomainError,
   errorCodes,
   ForbiddenError,
+  isDomainError,
+  isValidationError,
   NotFoundError,
   RateLimitedError,
   toPublicError,

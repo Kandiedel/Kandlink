@@ -8,6 +8,7 @@ import { isRouteErrorResponse, ServerRouter } from 'react-router';
 import { cspNonceContext } from './lib/csp-nonce.ts';
 import { logFrameworkOriginRejection } from './lib/csrf.server.ts';
 import { logger } from './lib/logger.server.ts';
+import { currentSessionContext } from './lib/session.server.ts';
 
 import type { RenderToPipeableStreamOptions } from 'react-dom/server';
 import type { EntryContext, HandleErrorFunction, RouterContextProvider } from 'react-router';
@@ -15,6 +16,7 @@ import type { EntryContext, HandleErrorFunction, RouterContextProvider } from 'r
 /** Read by the app server (server/build.ts), which fills them in for every request. */
 export { clientAddressContext } from './lib/client-address.ts';
 export { rateLimiterContext } from './lib/rate-limit.server.ts';
+export { authServicesContext } from './lib/session.server.ts';
 
 /** Rendering is aborted after this time so that pending boundaries can still flush. */
 export const streamTimeout = 5_000;
@@ -32,8 +34,11 @@ export default function handleRequest(
 ): Promise<Response> {
   const nonce = loadContext.get(cspNonceContext);
   // Documents depend on cookies (language, theme) and carry a one-time nonce, so they must
-  // never be served from a shared cache and are revalidated on every visit.
-  responseHeaders.set('Cache-Control', 'private, no-cache');
+  // never be served from a shared cache and are revalidated on every visit. Pages of a
+  // signed-in account are not stored at all, not even in the browser's back/forward cache
+  // on a shared computer.
+  const signedIn = loadContext.get(currentSessionContext) !== null;
+  responseHeaders.set('Cache-Control', signedIn ? 'no-store' : 'private, no-cache');
 
   if (request.method.toUpperCase() === 'HEAD') {
     return Promise.resolve(

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { createSessionService, isSessionToken } from '../../src/index.ts';
-import { InMemorySessions } from './support.ts';
+import { InMemorySessions, InMemoryUsers } from '../../src/accounts/testing.ts';
 
 import type { AccountUser, SessionPolicy } from '../../src/index.ts';
 
@@ -12,6 +12,8 @@ const user: AccountUser = {
   role: 'user',
   emailVerifiedAt: null,
 };
+const users = new InMemoryUsers();
+users.rows.push({ ...user, passwordHash: '!' });
 const policy: SessionPolicy = {
   idleTimeoutMs: 1_000,
   absoluteLifetimeMs: 5_000,
@@ -20,7 +22,7 @@ const policy: SessionPolicy = {
 
 function setup() {
   let clock = 1_000_000;
-  const sessions = new InMemorySessions(new Map([[user.id, user]]));
+  const sessions = new InMemorySessions(users);
   const service = createSessionService({ sessions, policy, now: () => new Date(clock) });
   return {
     sessions,

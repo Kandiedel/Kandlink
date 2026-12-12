@@ -95,9 +95,16 @@ SHORT_LINK_ORIGIN=http://kandl.localhost:5176
 pnpm dev:web                  # http://app.kandlink.localhost:5173
 ```
 
-The web app needs Valkey for rate limiting (`VALKEY_URL`), so start it first with
-`docker compose up -d valkey`. When Valkey is down the app keeps working, logs a warning and
-skips the limits that allow it (see SECURITY.md, "Rate limiting").
+The web app needs PostgreSQL for accounts and sessions (`DATABASE_URL`, the least-privilege
+role) and Valkey for rate limiting (`VALKEY_URL`). Start both and prepare the database first,
+as described in "Local services" (`docker compose up -d`, `pnpm db:provision`,
+`pnpm db:migrate`, optionally `pnpm db:seed` for the demo accounts). When Valkey is down the
+app keeps working, logs a warning and skips the limits that allow it; sign-in and sign-up
+answer 503 until it is back (see SECURITY.md, "Rate limiting").
+
+Sign-up checks passwords against Have I Been Pwned, which needs outbound HTTPS to
+`api.pwnedpasswords.com`. Set `PASSWORD_BREACH_CHECK=off` only where the app has no internet
+access.
 
 The dev server refuses to start when `APP_ORIGIN` is not on `localhost` or `*.localhost`.
 Chrome, Edge and Firefox resolve `*.localhost` without any setup.

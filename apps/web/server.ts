@@ -7,6 +7,7 @@ import { parseArgs } from 'node:util';
 import { siteConfig } from './app/lib/config.server.ts';
 import { logger } from './app/lib/logger.server.ts';
 import { createAppRequestListener } from './server/app-server.ts';
+import { createAppAuthServices } from './server/auth-services.ts';
 import { isServerBuild } from './server/build.ts';
 import { loadServerConfig } from './server/config.ts';
 import { createAppRateLimiter } from './server/rate-limiter.ts';
@@ -20,6 +21,7 @@ const development = values.dev;
 const config = loadServerConfig(process.env, { development });
 const appRoot = fileURLToPath(new URL('.', import.meta.url));
 const { limiter: rateLimiter } = createAppRateLimiter(process.env, siteConfig.environment, logger);
+const { services: authServices } = createAppAuthServices(process.env, siteConfig, logger);
 
 const httpServer = createServer();
 const onError = (error: unknown) => {
@@ -40,6 +42,7 @@ if (development) {
     origin: config.origin,
     trustedHops: config.trustedHops,
     rateLimiter,
+    authServices,
     onError,
   });
   httpServer.on('request', (request: IncomingMessage, response: ServerResponse) => {
@@ -56,6 +59,7 @@ if (development) {
     origin: config.origin,
     trustedHops: config.trustedHops,
     rateLimiter,
+    authServices,
     staticFiles: createStaticFileHandler(`${appRoot}build/client`),
     onError,
   });

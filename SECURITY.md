@@ -52,7 +52,7 @@ finalized in the last project step. It will document, mapped to OWASP ASVS:
   as a last line of defense behind the domain layer. Deleting an account cascades to all
   of its data.
 
-### Accounts and sessions (in place, domain layer; the web app follows)
+### Accounts and sessions (in place)
 
 - **Passwords:** Argon2id from `node:crypto` (OpenSSL) with the OWASP parameters
   m = 19 MiB, t = 2, p = 1, a 16-byte random salt and a 32-byte hash, stored as a PHC
@@ -64,8 +64,9 @@ finalized in the last project step. It will document, mapped to OWASP ASVS:
   oversized inputs from wasting CPU time.
 - **Breached passwords:** checked at sign-up against Have I Been Pwned "Pwned Passwords"
   with k-anonymity: only the first 5 hex characters of the SHA-1 leave the server, and the
-  response is padded. The check can be switched off and fails open after 2 seconds, so an
-  outage of the service never blocks sign-ups.
+  response is padded. The check can be switched off (`PASSWORD_BREACH_CHECK=off`) and fails
+  open after 2 seconds with a logged warning, so an outage of the service never blocks
+  sign-ups.
 - **Usernames:** `^[a-z0-9_-]{3,30}$`, stored in lower case; reserved names (service paths,
   roles, mail names) and the configured brand names are refused. Email addresses are
   unique regardless of case (`citext`).
@@ -79,6 +80,19 @@ finalized in the last project step. It will document, mapped to OWASP ASVS:
   is recorded at most every 5 minutes. Signing in ends the session the visitor had before
   (no fixation). All sessions of a user can be ended at once, which password changes use.
   Expired sessions are deleted when they are presented.
+- **Session cookie (web app):** `__Host-session` over https (Secure, host-only, `Path=/`,
+  HttpOnly, SameSite=Lax), with the absolute expiry of the session. Unknown or expired
+  session cookies are removed. Signing out deletes the session on the server and the
+  cookie; it is a form submission (POST with CSRF token), never a link.
+- **Pages of signed-in users** are sent with `Cache-Control: no-store`, so neither shared
+  caches nor the browser history cache keep them after signing out.
+- **No automatic sign-in after sign-up:** the sign-up page always ends on the same
+  "check your inbox" page, so it reveals nothing about the address.
+- **Redirect after sign-in** only to paths of the app itself (`/…`, never `//…`, `/\…` or
+  absolute URLs).
+- **Logs:** sign-ins, sign-outs and created accounts are logged with the user ID; failed
+  sign-ins with the truncated client address only. Email addresses, usernames entered at
+  sign-in and passwords are never logged.
 
 ### Logging (in place)
 
@@ -106,7 +120,8 @@ finalized in the last project step. It will document, mapped to OWASP ASVS:
   (target URLs never see app paths), `Permissions-Policy` denying unused features,
   `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy: same-origin`.
 - Documents are sent with `Cache-Control: private, no-cache`: they depend on cookies and
-  carry a one-time nonce, so shared caches must not store them.
+  carry a one-time nonce, so shared caches must not store them. Pages of signed-in users
+  get `no-store`.
 
 ### HTTP server (in place, web app)
 
@@ -136,7 +151,9 @@ a root middleware, so no action can opt out:
   cookie (`__Host-csrf` over https: Secure, host-only, `Path=/`, HttpOnly, SameSite=Lax).
   Every form carries `HMAC-SHA256(CSRF_SECRET, seed)` in a hidden field, and the server
   compares it in constant time. Without the secret, a planted cookie cannot be paired with
-  a valid token. From step 9 the token is additionally bound to the login session.
+  a valid token. The token is additionally bound to the login session (the digest of the
+  session token is part of the signed value), so a token from before signing in, or from
+  another session, is refused.
 - Forms work without JavaScript; React Router's background submissions send the same field.
 - Rejections answer with the 403 error page and are logged as warnings with method, path
   and reason only, never the token or the cookie.
@@ -158,10 +175,16 @@ a root middleware, so no action can opt out:
   250 ms and are not queued while the connection is down, so an outage never blocks
   requests:
   - `allow` for general endpoints, so an outage does not take the site down.
-  - `deny` with 503 for endpoints where unlimited attempts are a security risk (login,
-    sign-up, password reset; added with those endpoints from step 9).
-- Current rules: all web app form submissions (`web-mutation`), 60 per minute per client
-  address, `allow` on outage. GET requests are not limited here.
+  - `deny` with 503 for endpoints where unlimited attempts are a security risk (sign-in,
+    sign-up, and later password reset).
+- Current rules:
+  - all web app form submissions (`web-mutation`): 60 per minute per client address,
+    `allow` on outage. GET requests are not limited here.
+  - sign-in per client address (`sign-in-ip`): 20 per 15 minutes, `deny` on outage.
+  - sign-in per entered account (`sign-in-account`, email address in lower case or
+    username): 10 per 15 minutes, `deny` on outage. Counted whether the account exists or
+    not, so the limit reveals nothing either. The subject is pseudonymized like addresses.
+  - sign-up per client address (`sign-up-ip`): 5 per hour, `deny` on outage.
 - Limited requests get 429, unavailable ones 503, both with `Retry-After` and the
   translated error page. They are logged as warnings with method, path, truncated address
   and rule; Valkey connection errors are logged at most once per minute.

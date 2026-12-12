@@ -253,6 +253,12 @@ importers:
 
   apps/web:
     dependencies:
+      '@kandlink/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@kandlink/db':
+        specifier: workspace:*
+        version: link:../../packages/db
       '@kandlink/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n

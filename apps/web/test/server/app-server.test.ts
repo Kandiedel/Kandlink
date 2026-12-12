@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRequestListener, createLoadContext } from '../../server/app-server.ts';
 import { appContextsOf } from '../../server/build.ts';
 import { createStaticFileHandler } from '../../server/static-files.ts';
+import { createTestAuth } from '../support/auth.ts';
 import { startTestApp, testAppOrigin } from '../support/test-app.ts';
 
 import type { AppServerOptions } from '../../server/app-server.ts';
@@ -46,6 +47,7 @@ beforeAll(async () => {
     origin: testAppOrigin,
     trustedHops: 1,
     rateLimiter,
+    authServices: createTestAuth().services,
     staticFiles: createStaticFileHandler(staticRoot),
     onError: (error) => errors.push(error),
   };
@@ -129,7 +131,7 @@ function expectBaseHeaders(headers: IncomingHttpHeaders): void {
 
 describe('app server', () => {
   it('renders the app with its own page policy', async () => {
-    const response = await send('/');
+    const response = await send('/login');
     expect(response.status).toBe(200);
     expect(response.headers['content-security-policy']).toContain("script-src 'self' 'nonce-");
     expectBaseHeaders(response.headers);
@@ -210,6 +212,42 @@ describe('rate limiting', () => {
     expect(rateLimitChecks).toEqual([]);
     await send('/preferences', form);
     expect(rateLimitChecks).toEqual(['web-mutation 203.0.113.7']);
+  });
+
+  /** Fetches the sign-in page like a browser and keeps the CSRF cookie and form token. */
+  async function csrfHeaders(): Promise<{ cookie: string; token: string }> {
+    const page = await send('/login');
+    const cookie = /^csrf=[^;]+/.exec(page.headers['set-cookie']?.[0] ?? '')?.[0];
+    const token = /name="csrf" value="([^"]+)"/.exec(page.body)?.[1];
+    if (cookie === undefined || token === undefined) {
+      throw new Error('The sign-in page did not issue a CSRF cookie and token');
+    }
+    return { cookie, token };
+  }
+
+  it('counts sign-in attempts per client address and per entered account', async () => {
+    const { cookie, token } = await csrfHeaders();
+    rateLimitChecks.length = 0;
+    const body = new URLSearchParams({ csrf: token, identifier: ' Finn ', password: 'wrong' });
+    const response = await send('/login', {
+      ...form,
+      headers: { ...form.headers, cookie },
+      body: body.toString(),
+    });
+    expect(response.status).toBe(400);
+    expect(rateLimitChecks).toEqual([
+      'web-mutation 203.0.113.7',
+      'sign-in-ip 203.0.113.7',
+      'sign-in-account finn',
+    ]);
+  });
+
+  it('counts sign-ups per client address', async () => {
+    const { cookie, token } = await csrfHeaders();
+    rateLimitChecks.length = 0;
+    const body = new URLSearchParams({ csrf: token, email: '', username: '', password: '' });
+    await send('/signup', { ...form, headers: { ...form.headers, cookie }, body: body.toString() });
+    expect(rateLimitChecks).toEqual(['web-mutation 203.0.113.7', 'sign-up-ip 203.0.113.7']);
   });
 
   it('refuses limited requests with the 429 page and Retry-After', async () => {

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import * as password from '../../src/accounts/password.ts';
 import { createAccountService, ValidationError } from '../../src/index.ts';
-import { fastArgon2, InMemoryUsers } from './support.ts';
+import { fastArgon2, InMemoryUsers } from '../../src/accounts/testing.ts';
 
 import type { BreachedPasswordCheck } from '../../src/index.ts';
 

@@ -1,3 +1,4 @@
+import type { AuthServices } from '../app/lib/session.server.ts';
 import type { RateLimiter } from '@kandlink/rate-limit';
 import type { RouterContext, ServerBuild } from 'react-router';
 
@@ -9,6 +10,7 @@ export function isServerBuild(module: object): module is ServerBuild {
 export interface AppContexts {
   readonly clientAddress: RouterContext<string | null>;
   readonly rateLimiter: RouterContext<RateLimiter | null>;
+  readonly authServices: RouterContext<AuthServices | null>;
 }
 
 /**
@@ -20,6 +22,7 @@ export function appContextsOf(build: ServerBuild): AppContexts {
   return {
     clientAddress: contextExport(build, 'clientAddressContext'),
     rateLimiter: contextExport(build, 'rateLimiterContext'),
+    authServices: contextExport(build, 'authServicesContext'),
   };
 }
 

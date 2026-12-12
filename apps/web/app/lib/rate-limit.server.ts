@@ -7,7 +7,7 @@ import { logger } from './logger.server.ts';
 import { requestError } from './request-error.server.ts';
 
 import type { RateLimiter, RateLimitRule } from '@kandlink/rate-limit';
-import type { MiddlewareFunction } from 'react-router';
+import type { MiddlewareFunction, RouterContextProvider } from 'react-router';
 
 /**
  * The rate limiter, provided by the app server (`server.ts`), which owns the Valkey
@@ -16,7 +16,7 @@ import type { MiddlewareFunction } from 'react-router';
  */
 export const rateLimiterContext = createContext<RateLimiter | null>(null);
 
-/** Limits of the web app. Endpoints with their own, stricter limits follow in later steps. */
+/** Limits of the web app. */
 export const rateLimitRules = {
   /**
    * Every form submission and other state change, per client address. Generous for people,
@@ -27,6 +27,31 @@ export const rateLimitRules = {
     limit: 60,
     windowSeconds: 60,
     whenUnavailable: 'allow',
+  }),
+  /**
+   * Sign-in attempts per client address and per account (email or username as entered,
+   * normalized). The account limit stops slow guessing spread over many addresses; it can
+   * lock an account for at most one window. Without Valkey sign-in is refused (503): an
+   * unlimited password guessing endpoint is worse than a short outage.
+   */
+  signInAddress: defineRateLimitRule({
+    name: 'sign-in-ip',
+    limit: 20,
+    windowSeconds: 15 * 60,
+    whenUnavailable: 'deny',
+  }),
+  signInAccount: defineRateLimitRule({
+    name: 'sign-in-account',
+    limit: 10,
+    windowSeconds: 15 * 60,
+    whenUnavailable: 'deny',
+  }),
+  /** New accounts per client address, against mass registration. */
+  signUpAddress: defineRateLimitRule({
+    name: 'sign-up-ip',
+    limit: 5,
+    windowSeconds: 60 * 60,
+    whenUnavailable: 'deny',
   }),
 } as const satisfies Record<string, RateLimitRule>;
 
@@ -44,22 +69,44 @@ const retryAfterContext = createContext<number | null>(null);
  * reads it. Refused requests get the 429 page (or 503 when a strict rule cannot be
  * checked) with `Retry-After`.
  */
-const checkRateLimit: MiddlewareFunction<Response> = async ({ request, context }, next) => {
-  const limiter = context.get(rateLimiterContext);
-  if (limiter === null || isSafeMethod(request.method)) {
-    return next();
+const checkRateLimit: MiddlewareFunction<Response> = async (args, next) => {
+  if (!isSafeMethod(args.request.method)) {
+    await enforceRateLimit(args, rateLimitRules.mutation, clientSubject(args.context));
   }
-  const clientAddress = context.get(clientAddressContext);
-  const rule = rateLimitRules.mutation;
-  const decision = await limiter.check(rule, clientAddress ?? unknownClient);
+  return next();
+};
+
+/** The client address as a rate limit subject. */
+export function clientSubject(context: Readonly<RouterContextProvider>): string {
+  return context.get(clientAddressContext) ?? unknownClient;
+}
+
+/**
+ * Counts one request for `subject` under `rule`, for actions with limits of their own.
+ * Throws the 429 or 503 error response when the request must not proceed; does nothing
+ * when the app runs without a rate limiter (tests).
+ */
+export async function enforceRateLimit(
+  {
+    request,
+    context,
+  }: { readonly request: Request; readonly context: Readonly<RouterContextProvider> },
+  rule: RateLimitRule,
+  subject: string,
+): Promise<void> {
+  const limiter = context.get(rateLimiterContext);
+  if (limiter === null) {
+    return;
+  }
+  const decision = await limiter.check(rule, subject);
   if (decision.allowed) {
-    return next();
+    return;
   }
   logger.warn(
     {
       method: request.method,
       path: new URL(request.url).pathname,
-      ip: clientAddress,
+      ip: context.get(clientAddressContext),
       rule: rule.name,
       reason: decision.reason,
     },
@@ -67,7 +114,7 @@ const checkRateLimit: MiddlewareFunction<Response> = async ({ request, context }
   );
   context.set(retryAfterContext, decision.retryAfterSeconds);
   throw requestError(request, decision.reason === 'limited' ? 429 : 503);
-};
+}
 
 /**
  * React Router renders the error page for the thrown response but drops its headers, so

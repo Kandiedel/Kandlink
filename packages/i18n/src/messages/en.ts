@@ -26,6 +26,64 @@ export const en = {
       body: 'An unexpected error occurred on our side. It has been logged. Please try again in a moment.',
     },
   },
+  auth: {
+    fields: {
+      email: 'Email address',
+      username: 'Username',
+      usernameHint: '3 to 30 characters: lowercase letters, digits, hyphen and underscore.',
+      password: 'Password',
+      newPasswordHint: 'At least 12 characters. A phrase of several words is easy to remember.',
+      identifier: 'Email address or username',
+    },
+    errors: {
+      email: {
+        invalid: 'Enter a valid email address, for example name@example.com.',
+      },
+      username: {
+        invalid: 'Use 3 to 30 lowercase letters, digits, hyphens or underscores.',
+        reserved: 'This username is reserved. Choose another one.',
+        taken: 'This username is already taken. Choose another one.',
+      },
+      identifier: {
+        required: 'Enter your email address or username.',
+      },
+      password: {
+        required: 'Enter your password.',
+        tooShort: 'Use at least 12 characters.',
+        tooLong: 'Use at most 256 characters.',
+        breached:
+          'This password appears in a known data breach, so attackers try it first. Choose another one.',
+      },
+    },
+    signIn: {
+      title: 'Sign in',
+      submit: 'Sign in',
+      busy: 'Signing in',
+      failed: 'The email address, username or password is not correct.',
+      noAccount: 'No account yet?',
+      signUpLink: 'Create an account',
+    },
+    signUp: {
+      title: 'Create an account',
+      submit: 'Create account',
+      busy: 'Creating account',
+      haveAccount: 'Already have an account?',
+      signInLink: 'Sign in',
+    },
+    signUpDone: {
+      title: 'Check your inbox',
+      body: 'If the address can be used for a new account, a confirmation link is on its way. You can sign in right away; confirming the address unlocks creating links.',
+      signInLink: 'Go to sign in',
+    },
+    signOut: 'Sign out',
+  },
+  home: {
+    title: 'Links',
+    signedInAs: 'Signed in as',
+    accountLabel: 'Account',
+    emptyTitle: 'No links yet',
+    emptyBody: 'The short links you create will appear here.',
+  },
   preferences: {
     title: 'Preferences',
     language: {

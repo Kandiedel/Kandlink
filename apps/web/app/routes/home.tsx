@@ -1,34 +1,52 @@
-import { Wordmark } from '@kandlink/ui';
+import { Button, EmptyState, Wordmark } from '@kandlink/ui';
+import { Form } from 'react-router';
 
+import { CsrfField } from '../components/CsrfField.tsx';
 import { PreferencesForm } from '../components/PreferencesForm.tsx';
 import { siteConfig } from '../lib/config.server.ts';
 import { useTranslator } from '../lib/i18n.ts';
+import { requireUser } from '../lib/session.server.ts';
 import styles from './home.module.css';
 
 import type { Route } from './+types/home';
 
-export function loader() {
-  return { brandName: siteConfig.brand.name };
+export function loader({ request, context }: Route.LoaderArgs) {
+  const user = requireUser(request, context);
+  return { brandName: siteConfig.brand.name, username: user.username };
 }
 
-export function meta({ loaderData }: Route.MetaArgs): Route.MetaDescriptors {
-  return [{ title: loaderData.brandName }];
-}
-
-/** Start page of the app. Sign-in and the dashboard replace its content in later steps. */
+/**
+ * Start page for signed-in users. The link list (step 11 and 13) and the app navigation
+ * with its sections (step 13) replace the empty state and the plain header.
+ */
 export default function Home({ loaderData }: Route.ComponentProps) {
   const { t } = useTranslator();
   return (
-    <main className={styles.page}>
-      <h1 className={styles.brand}>
-        <Wordmark name={loaderData.brandName} size="lg" />
-      </h1>
-      <section className={styles.panel} aria-labelledby="preferences-title">
-        <h2 id="preferences-title" className={styles.title}>
-          {t('preferences.title')}
-        </h2>
-        <PreferencesForm className={styles.forms} />
-      </section>
-    </main>
+    <div className={styles.shell}>
+      <title>{`${t('home.title')} · ${loaderData.brandName}`}</title>
+      <header className={styles.header}>
+        <a href="/" className={styles.brand}>
+          <Wordmark name={loaderData.brandName} size="md" />
+        </a>
+        <section className={styles.account} aria-label={t('home.accountLabel')}>
+          <p className={styles.user}>
+            {t('home.signedInAs')} <span className={styles.username}>{loaderData.username}</span>
+          </p>
+          <Form method="post" action="/logout">
+            <CsrfField />
+            <Button type="submit" variant="secondary">
+              {t('auth.signOut')}
+            </Button>
+          </Form>
+        </section>
+      </header>
+      <main className={styles.main}>
+        <h1 className={styles.title}>{t('home.title')}</h1>
+        <EmptyState title={t('home.emptyTitle')}>{t('home.emptyBody')}</EmptyState>
+      </main>
+      <footer className={styles.footer}>
+        <PreferencesForm className={styles.preferences} />
+      </footer>
+    </div>
   );
 }

@@ -6,7 +6,7 @@ import {
   verifyDummyPassword,
   verifyPassword,
 } from '../../src/index.ts';
-import { fastArgon2 } from './support.ts';
+import { fastArgon2 } from '../../src/accounts/testing.ts';
 
 const password = 'correct horse battery staple';
 

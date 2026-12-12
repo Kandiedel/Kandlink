@@ -5,9 +5,12 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { brandAssetPaths } from '@kandlink/site-config/brand-assets';
-import { createRequestHandler } from 'react-router';
+import { createRequestHandler, RouterContextProvider } from 'react-router';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { appContextsOf } from '../server/build.ts';
+
+import { createTestAuth } from './support/auth.ts';
 import { startTestApp, testAppOrigin as appOrigin } from './support/test-app.ts';
 
 import type { TestApp } from './support/test-app.ts';
@@ -21,7 +24,13 @@ let handle: (request: Request) => Promise<Response>;
 beforeAll(async () => {
   app = await startTestApp();
   const handler = createRequestHandler(app.loadBuild, 'development');
-  handle = (request) => handler(request);
+  const contexts = appContextsOf(await app.loadBuild());
+  const auth = createTestAuth();
+  handle = (request) => {
+    const context = new RouterContextProvider();
+    context.set(contexts.authServices, auth.services);
+    return handler(request, context);
+  };
 });
 
 afterAll(async () => {
@@ -39,13 +48,13 @@ interface CsrfPair {
   readonly token: string;
 }
 
-/** Visits the start page like a browser and keeps the CSRF cookie and the form token. */
+/** Visits the sign-in page like a browser and keeps the CSRF cookie and the form token. */
 async function fetchCsrfPair(): Promise<CsrfPair> {
-  const response = await get('/');
+  const response = await get('/login');
   const cookie = /^csrf=[^;]+/.exec(response.headers.get('set-cookie') ?? '')?.[0];
   const token = /name="csrf" value="([^"]+)"/.exec(await response.text())?.[1];
   if (cookie === undefined || token === undefined) {
-    throw new Error('The start page did not issue a CSRF cookie and token');
+    throw new Error('The sign-in page did not issue a CSRF cookie and token');
   }
   return { cookie, token };
 }
@@ -80,36 +89,39 @@ function htmlTag(html: string): string {
 
 describe('server-rendered language and theme', () => {
   it('renders English and the system theme without preferences', async () => {
-    const html = await (await get('/')).text();
+    const html = await (await get('/login')).text();
     expect(htmlTag(html)).toBe('<html lang="en" data-theme="system">');
     expect(html).toContain('<meta name="color-scheme" content="dark light"/>');
     expect(html).toContain('media="(prefers-color-scheme: dark)"');
     expect(html).toContain('media="(prefers-color-scheme: light)"');
-    expect(html).toContain('<title>Testbrand</title>');
-    expect(html).toContain('>Preferences</h2>');
+    expect(html).toContain('<title>Sign in · Testbrand</title>');
+    expect(html).toContain('aria-label="Preferences"');
   });
 
   it('renders language and theme from the cookies', async () => {
-    const html = await (await get('/', { cookie: 'lang=de; theme=light' })).text();
+    const html = await (await get('/login', { cookie: 'lang=de; theme=light' })).text();
     expect(htmlTag(html)).toBe('<html lang="de" data-theme="light">');
     expect(html).toContain('<meta name="color-scheme" content="light"/>');
-    expect(html).toContain('>Einstellungen</h2>');
+    expect(html).toContain('<title>Anmelden · Testbrand</title>');
+    expect(html).toContain('aria-label="Einstellungen"');
     expect(html).toMatch(/aria-pressed="true"[^>]*>Deutsch</);
     expect(html).toMatch(/aria-pressed="true"[^>]*>Hell</);
   });
 
   it('negotiates the language from Accept-Language without a cookie', async () => {
-    const html = await (await get('/', { 'accept-language': 'de-AT,de;q=0.9,en;q=0.5' })).text();
+    const html = await (
+      await get('/login', { 'accept-language': 'de-AT,de;q=0.9,en;q=0.5' })
+    ).text();
     expect(htmlTag(html)).toBe('<html lang="de" data-theme="system">');
   });
 
   it('ignores invalid cookie values', async () => {
-    const html = await (await get('/', { cookie: 'lang=xx; theme=neon' })).text();
+    const html = await (await get('/login', { cookie: 'lang=xx; theme=neon' })).text();
     expect(htmlTag(html)).toBe('<html lang="en" data-theme="system">');
   });
 
   it('links the icons and the manifest', async () => {
-    const html = await (await get('/')).text();
+    const html = await (await get('/login')).text();
     for (const path of [
       brandAssetPaths.faviconIco,
       brandAssetPaths.faviconSvg,
@@ -123,7 +135,7 @@ describe('server-rendered language and theme', () => {
   it('preloads no font the start page does not use', async () => {
     // The start page has no body text (only medium and bold weights), so a preload of the
     // body face would never be used and the browser would warn about it.
-    const html = await (await get('/')).text();
+    const html = await (await get('/login')).text();
     expect(html).not.toMatch(/<link[^>]*rel="preload"[^>]*as="font"/);
   });
 });
@@ -134,8 +146,8 @@ describe('security headers', () => {
   }
 
   it('puts the request nonce on every script and changes it per request', async () => {
-    const first = await get('/');
-    const second = await get('/');
+    const first = await get('/login');
+    const second = await get('/login');
     const nonce = nonceOf(first);
     expect(nonce).not.toBe('');
     expect(nonceOf(second)).not.toBe(nonce);
@@ -147,16 +159,16 @@ describe('security headers', () => {
   });
 
   it('renders no inline style attributes, which the policy would block', async () => {
-    const html = await (await get('/', { cookie: 'lang=de; theme=dark' })).text();
+    const html = await (await get('/login', { cookie: 'lang=de; theme=dark' })).text();
     expect(html).not.toMatch(/\sstyle=/);
   });
 
   it('keeps documents out of shared caches', async () => {
-    expect((await get('/')).headers.get('cache-control')).toBe('private, no-cache');
+    expect((await get('/login')).headers.get('cache-control')).toBe('private, no-cache');
   });
 
   it.each([
-    ['a document', () => get('/')],
+    ['a document', () => get('/login')],
     ['a redirect', () => post('/preferences', { theme: 'dark', returnTo: '/' })],
     ['a rejected form', () => post('/preferences', { theme: 'neon' })],
     ['a resource', () => get('/manifest.webmanifest')],
@@ -285,7 +297,7 @@ describe('CSRF protection', () => {
   const form = { theme: 'dark', returnTo: '/' };
 
   it('issues a host-only, script-proof cookie once and a signed token in every form', async () => {
-    const response = await get('/');
+    const response = await get('/login');
     expect(response.headers.get('set-cookie')).toMatch(
       /^csrf=[\w-]{43}; Path=\/; HttpOnly; SameSite=Lax$/,
     );
@@ -295,7 +307,7 @@ describe('CSRF protection', () => {
     expect(new Set(tokens).size).toBe(1);
 
     const { cookie } = await fetchCsrfPair();
-    const again = await get('/', { cookie });
+    const again = await get('/login', { cookie });
     expect(again.headers.get('set-cookie')).toBeNull();
     expect(cookie).not.toContain(tokens[0] ?? '');
   });

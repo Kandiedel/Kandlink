@@ -19,8 +19,19 @@ export type ErrorCode = (typeof errorCodes)[number];
 /** Field name → message keys. Keys are translated by the UI layer, never shown raw. */
 export type FieldErrors = Readonly<Record<string, readonly string[]>>;
 
+/**
+ * Marks domain errors independently of the module instance. The web app's server build can
+ * hold its own copy of this package next to the one the server process loaded (the Vite dev
+ * server, a bundled production build), and `instanceof` fails between two copies. The
+ * registered symbol is the same in all copies, so check with `isDomainError` and
+ * `isValidationError` instead.
+ */
+const domainErrorBrand = Symbol.for('@kandlink/core/DomainError');
+
 export abstract class DomainError extends Error {
   abstract readonly code: Exclude<ErrorCode, 'internal'>;
+
+  readonly [domainErrorBrand] = true;
 
   constructor(message: string, options?: ErrorOptions) {
     super(message, options);
@@ -115,18 +126,41 @@ export interface PublicError {
   readonly retryAfterSeconds?: number;
 }
 
+/** Whether `error` is a domain error, from whichever copy of this package (see above). */
+export function isDomainError(error: unknown): error is DomainError {
+  return error instanceof Error && domainErrorBrand in error;
+}
+
+/** The domain errors by code; every code belongs to exactly one class. */
+interface DomainErrorsByCode {
+  readonly validation_failed: ValidationError;
+  readonly conflict: ConflictError;
+  readonly rate_limited: RateLimitedError;
+}
+
+function hasCode<Code extends keyof DomainErrorsByCode>(
+  error: DomainError,
+  code: Code,
+): error is DomainError & DomainErrorsByCode[Code] {
+  return error.code === code;
+}
+
+export function isValidationError(error: unknown): error is ValidationError {
+  return isDomainError(error) && hasCode(error, 'validation_failed');
+}
+
 export function toPublicError(error: unknown): PublicError {
-  if (!(error instanceof DomainError)) {
+  if (!isDomainError(error)) {
     return { code: 'internal', status: httpStatusByCode.internal };
   }
   const base = { code: error.code, status: httpStatusByCode[error.code] };
-  if (error instanceof ValidationError) {
+  if (hasCode(error, 'validation_failed')) {
     return { ...base, fieldErrors: error.fieldErrors };
   }
-  if (error instanceof ConflictError) {
+  if (hasCode(error, 'conflict')) {
     return { ...base, conflictReason: error.reason };
   }
-  if (error instanceof RateLimitedError) {
+  if (hasCode(error, 'rate_limited')) {
     return { ...base, retryAfterSeconds: error.retryAfterSeconds };
   }
   return base;

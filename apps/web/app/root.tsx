@@ -13,6 +13,7 @@ import { csrfMiddleware, csrfTokenContext } from './lib/csrf.server.ts';
 import { usePreferences } from './lib/i18n.ts';
 import { rateLimitMiddleware } from './lib/rate-limit.server.ts';
 import { securityHeadersMiddleware } from './lib/security.server.ts';
+import { sessionMiddleware } from './lib/session.server.ts';
 
 import type { Route } from './+types/root';
 import type { Theme } from '@kandlink/i18n';
@@ -21,11 +22,13 @@ import type { ReactNode } from 'react';
 /**
  * Runs for every request, in this order: security headers and the CSP nonce (outermost, so
  * even rejected requests get them), the rate limit for state-changing requests (before
- * anything reads their body), then the CSRF check.
+ * anything reads their body), the session, then the CSRF check (its token is bound to the
+ * session).
  */
 export const middleware: Route.MiddlewareFunction[] = [
   securityHeadersMiddleware,
   ...rateLimitMiddleware,
+  sessionMiddleware,
   csrfMiddleware,
 ];
 

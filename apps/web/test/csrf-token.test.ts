@@ -32,21 +32,32 @@ describe('CSRF seeds and tokens', () => {
 
   it('derives a stable token that differs from the seed', () => {
     const seed = createCsrfSeed();
-    const token = createCsrfToken(secret, seed);
-    expect(createCsrfToken(secret, seed)).toBe(token);
+    const token = createCsrfToken(secret, seed, '');
+    expect(createCsrfToken(secret, seed, '')).toBe(token);
     expect(token).not.toBe(seed);
-    expect(verifyCsrfToken(secret, seed, token)).toBe(true);
+    expect(verifyCsrfToken(secret, seed, '', token)).toBe(true);
   });
 
   it('refuses tokens of other seeds, other keys and malformed input', () => {
     const seed = createCsrfSeed();
-    const token = createCsrfToken(secret, seed);
-    expect(verifyCsrfToken(secret, createCsrfSeed(), token)).toBe(false);
-    expect(verifyCsrfToken(`${secret}-rotated`, seed, token)).toBe(false);
-    expect(verifyCsrfToken(secret, seed, seed)).toBe(false);
-    expect(verifyCsrfToken(secret, seed, undefined)).toBe(false);
-    expect(verifyCsrfToken(secret, seed, `${token}x`)).toBe(false);
-    expect(verifyCsrfToken(secret, seed, token.slice(1))).toBe(false);
+    const token = createCsrfToken(secret, seed, '');
+    expect(verifyCsrfToken(secret, createCsrfSeed(), '', token)).toBe(false);
+    expect(verifyCsrfToken(`${secret}-rotated`, seed, '', token)).toBe(false);
+    expect(verifyCsrfToken(secret, seed, '', seed)).toBe(false);
+    expect(verifyCsrfToken(secret, seed, '', undefined)).toBe(false);
+    expect(verifyCsrfToken(secret, seed, '', `${token}x`)).toBe(false);
+    expect(verifyCsrfToken(secret, seed, '', token.slice(1))).toBe(false);
+  });
+
+  it('binds tokens to the session they were issued for', () => {
+    const seed = createCsrfSeed();
+    const signedOut = createCsrfToken(secret, seed, '');
+    const sessionA = createCsrfToken(secret, seed, 'session-a');
+    expect(sessionA).not.toBe(signedOut);
+    expect(verifyCsrfToken(secret, seed, 'session-a', sessionA)).toBe(true);
+    expect(verifyCsrfToken(secret, seed, 'session-a', signedOut)).toBe(false);
+    expect(verifyCsrfToken(secret, seed, 'session-b', sessionA)).toBe(false);
+    expect(verifyCsrfToken(secret, seed, '', sessionA)).toBe(false);
   });
 });
 

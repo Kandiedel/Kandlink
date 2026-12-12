@@ -6,7 +6,8 @@
   "description": "Domain logic shared by the web app, the API and the redirect service.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing": "./src/accounts/testing.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
