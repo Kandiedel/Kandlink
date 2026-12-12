@@ -4,10 +4,12 @@ import { createServer } from 'node:http';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
+import { siteConfig } from './app/lib/config.server.ts';
 import { logger } from './app/lib/logger.server.ts';
 import { createAppRequestListener } from './server/app-server.ts';
 import { isServerBuild } from './server/build.ts';
 import { loadServerConfig } from './server/config.ts';
+import { createAppRateLimiter } from './server/rate-limiter.ts';
 import { createStaticFileHandler } from './server/static-files.ts';
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -17,6 +19,7 @@ const { values } = parseArgs({ options: { dev: { type: 'boolean', default: false
 const development = values.dev;
 const config = loadServerConfig(process.env, { development });
 const appRoot = fileURLToPath(new URL('.', import.meta.url));
+const { limiter: rateLimiter } = createAppRateLimiter(process.env, siteConfig.environment, logger);
 
 const httpServer = createServer();
 const onError = (error: unknown) => {
@@ -36,6 +39,7 @@ if (development) {
     mode: 'development',
     origin: config.origin,
     trustedHops: config.trustedHops,
+    rateLimiter,
     onError,
   });
   httpServer.on('request', (request: IncomingMessage, response: ServerResponse) => {
@@ -51,6 +55,7 @@ if (development) {
     mode: 'production',
     origin: config.origin,
     trustedHops: config.trustedHops,
+    rateLimiter,
     staticFiles: createStaticFileHandler(`${appRoot}build/client`),
     onError,
   });

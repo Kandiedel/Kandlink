@@ -23,8 +23,10 @@ describe('errorView', () => {
     [404, 'Page not found'],
     [400, 'Request not processed'],
     [405, 'Request not processed'],
-    [429, 'Request not processed'],
-    [503, 'Something went wrong'],
+    [429, 'Too many requests'],
+    [500, 'Something went wrong'],
+    [502, 'Something went wrong'],
+    [503, 'Temporarily unavailable'],
   ] as const)('shows status %i as "%s"', async (status, title) => {
     const Stub = createRoutesStub([
       {

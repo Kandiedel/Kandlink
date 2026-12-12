@@ -213,6 +213,24 @@ describe('error pages', () => {
     expect(await response.text()).toContain('>Request not processed</h1>');
   });
 
+  it('renders refused submissions in the chosen language and theme, with the brand', async () => {
+    const { cookie, token } = await fetchCsrfPair();
+    const preferences = 'lang=de; theme=dark';
+    const invalid = await rawPost(
+      '/preferences',
+      { theme: 'neon', csrf: token },
+      { origin: appOrigin, cookie: `${cookie}; ${preferences}` },
+    );
+    const forged = await rawPost('/preferences', { theme: 'dark' }, { cookie: preferences });
+    for (const response of [invalid, forged]) {
+      const html = await response.text();
+      expect(htmlTag(html)).toBe('<html lang="de" data-theme="dark">');
+      expect(html).toContain('>Anfrage nicht verarbeitet</h1>');
+      expect(html).toContain('<title>Anfrage nicht verarbeitet · Testbrand</title>');
+    }
+    expect([invalid.status, forged.status]).toEqual([400, 403]);
+  });
+
   it('answers POST requests to pages without an action with 405', async () => {
     const response = await post('/', { anything: '1' });
     expect(response.status).toBe(405);

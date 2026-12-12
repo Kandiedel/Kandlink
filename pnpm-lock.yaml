@@ -259,6 +259,9 @@ importers:
       '@kandlink/logger':
         specifier: workspace:*
         version: link:../../packages/logger
+      '@kandlink/rate-limit':
+        specifier: workspace:*
+        version: link:../../packages/rate-limit
       '@kandlink/site-config':
         specifier: workspace:*
         version: link:../../packages/site-config
@@ -446,6 +449,34 @@ importers:
       '@kandlink/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.11)(happy-dom@21.0.4)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/rate-limit:
+    dependencies:
+      '@kandlink/site-config':
+        specifier: workspace:*
+        version: link:../site-config
+      '@redis/client':
+        specifier: 6.4.0
+        version: 6.4.0
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@kandlink/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      '@testcontainers/valkey':
+        specifier: 12.2.2
+        version: 12.2.2(bare-buffer@3.7.4)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
@@ -1355,6 +1386,18 @@ packages:
       typescript:
         optional: true
 
+  '@redis/client@6.4.0':
+    resolution: {integrity: sha512-XEFSX0W1BUVFwtWC41vk5P/U5CqvacBWypFbmYHdF1gJeIYWWmEzsM2R5mPb+65SdODFQk7xuuMPFP6s1t9nhw==}
+    engines: {node: '>= 20.0.0'}
+    peerDependencies:
+      '@node-rs/xxhash': ^1.1.0
+      '@opentelemetry/api': '>=1 <2'
+    peerDependenciesMeta:
+      '@node-rs/xxhash':
+        optional: true
+      '@opentelemetry/api':
+        optional: true
+
   '@remix-run/node-fetch-server@0.14.2':
     resolution: {integrity: sha512-1cpM/f5i1ka/9CUMBwZXZp7Bn92x8VQjzg+F4eEe88DlVdNHkAKrf/vvbZoYgdkfy2bWHtGC6LQGLmojEqOF4Q==}
 
@@ -1467,6 +1510,9 @@ packages:
 
   '@testcontainers/postgresql@12.2.2':
     resolution: {integrity: sha512-ePhFeUswU6aHJ1HETznfnVKuR0KYtGkMfqE1DTltgSt21WokXFby/I+c7g/fPXSE9sfxfE+GtyoUeohejpVcSA==}
+
+  '@testcontainers/valkey@12.2.2':
+    resolution: {integrity: sha512-pv6rc1JRtvLG4pCJxvkGdv3hz6LlOgqcKIadYbVgI1ZSDc2TUcDugUxE+Dx9Vx0Ipc9gr09JNPAGXYUBphe75g==}
 
   '@testing-library/dom@10.4.2':
     resolution: {integrity: sha512-yzr2S9HyAIdhz2/6qHgbs665Q7PKVcDF05vsOlHPxG1mo36gKVesdYVeDLnXgfjJ03CrKRk08knc6+E/9m8v2Q==}
@@ -4176,6 +4222,8 @@ snapshots:
     optionalDependencies:
       typescript: 6.0.3
 
+  '@redis/client@6.4.0': {}
+
   '@remix-run/node-fetch-server@0.14.2': {}
 
   '@remix-run/route-pattern@0.22.1': {}
@@ -4233,6 +4281,15 @@ snapshots:
   '@rolldown/pluginutils@1.1.2': {}
 
   '@testcontainers/postgresql@12.2.2(bare-buffer@3.7.4)':
+    dependencies:
+      testcontainers: 12.2.2(bare-buffer@3.7.4)
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - react-native-b4a
+      - supports-color
+
+  '@testcontainers/valkey@12.2.2(bare-buffer@3.7.4)':
     dependencies:
       testcontainers: 12.2.2(bare-buffer@3.7.4)
     transitivePeerDependencies:

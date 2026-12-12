@@ -92,6 +92,10 @@ SHORT_LINK_ORIGIN=http://kandl.localhost:5176
 pnpm dev:web                  # http://app.kandlink.localhost:5173
 ```
 
+The web app needs Valkey for rate limiting (`VALKEY_URL`), so start it first with
+`docker compose up -d valkey`. When Valkey is down the app keeps working, logs a warning and
+skips the limits that allow it (see SECURITY.md, "Rate limiting").
+
 The dev server refuses to start when `APP_ORIGIN` is not on `localhost` or `*.localhost`.
 Chrome, Edge and Firefox resolve `*.localhost` without any setup.
 
@@ -109,8 +113,9 @@ visitor's address is taken from the proxy's `X-Forwarded-For` entry instead of t
 own address. Never set it when the app is reachable without the proxy, because clients
 could then choose their address freely.
 
-The app also needs `CSRF_SECRET`, the key that signs the CSRF tokens of its forms. Generate
-one per environment and never reuse the placeholder:
+The app also needs two keys: `CSRF_SECRET`, which signs the CSRF tokens of its forms, and
+`RATE_LIMIT_KEY_SECRET`, which pseudonymizes client addresses in the rate limit counters.
+Generate each one separately per environment and never reuse the placeholders:
 
 ```sh
 openssl rand -base64 32
@@ -129,25 +134,27 @@ fails if a configured domain is written anywhere outside `.env.example`,
 
 ## Scripts
 
-| Command             | Description                                                                   |
-| ------------------- | ----------------------------------------------------------------------------- |
-| `pnpm lint`         | Generates React Router route types, then ESLint (strict, type-aware, a11y)    |
-| `pnpm format`       | Format all files with Prettier                                                |
-| `pnpm format:check` | Check formatting without writing                                              |
-| `pnpm typecheck`    | TypeScript type check of all packages                                         |
-| `pnpm test`         | Run all Vitest test projects once                                             |
-| `pnpm build`        | Build all packages that have a build step                                     |
-| `pnpm verify`       | Run all of the above checks in CI order                                       |
-| `pnpm dev:web`      | Web app dev server on `APP_ORIGIN` (needs `.env`, see "Web app")              |
-| `pnpm ui:preview`   | Component preview of `packages/ui` on localhost:5180 (needs `.env`)           |
-| `pnpm ui:tokens`    | Regenerate `packages/ui/src/styles/tokens.css` from the tokens                |
-| `pnpm brand:assets` | Regenerate favicons, app icons and the social image in `assets/brand/public/` |
+| Command                 | Description                                                                   |
+| ----------------------- | ----------------------------------------------------------------------------- |
+| `pnpm lint`             | Generates React Router route types, then ESLint (strict, type-aware, a11y)    |
+| `pnpm format`           | Format all files with Prettier                                                |
+| `pnpm format:check`     | Check formatting without writing                                              |
+| `pnpm typecheck`        | TypeScript type check of all packages                                         |
+| `pnpm test`             | Run all Vitest test projects once                                             |
+| `pnpm build`            | Build all packages that have a build step                                     |
+| `pnpm verify`           | Run all of the above checks in CI order                                       |
+| `pnpm test:integration` | Integration tests against real PostgreSQL and Valkey (needs Docker)           |
+| `pnpm dev:web`          | Web app dev server on `APP_ORIGIN` (needs `.env`, see "Web app")              |
+| `pnpm ui:preview`       | Component preview of `packages/ui` on localhost:5180 (needs `.env`)           |
+| `pnpm ui:tokens`        | Regenerate `packages/ui/src/styles/tokens.css` from the tokens                |
+| `pnpm brand:assets`     | Regenerate favicons, app icons and the social image in `assets/brand/public/` |
 
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs on every push and pull request:
 
-- **verify:** formatting, lint, typecheck, tests and build (same order as `pnpm verify`)
+- **verify:** the `pnpm verify` checks, plus the integration tests against PostgreSQL and
+  Valkey containers before the build
 - **windows:** typecheck, unit tests and build on Windows, checked out into a path with a
   space, so POSIX-only path handling fails in CI instead of on a local machine
 - **audit:** `pnpm audit` fails on advisories of moderate severity or higher

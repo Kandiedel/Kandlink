@@ -6,11 +6,12 @@ import { colors } from '@kandlink/ui';
 import { Links, Meta, Outlet, Scripts, ScrollRestoration, useRouteLoaderData } from 'react-router';
 
 import { ErrorPage } from './components/ErrorPage.tsx';
-import { errorView } from './lib/errors.ts';
+import { errorBrandName, errorView } from './lib/errors.ts';
 
 import { siteConfig } from './lib/config.server.ts';
 import { csrfMiddleware, csrfTokenContext } from './lib/csrf.server.ts';
 import { usePreferences } from './lib/i18n.ts';
+import { rateLimitMiddleware } from './lib/rate-limit.server.ts';
 import { securityHeadersMiddleware } from './lib/security.server.ts';
 
 import type { Route } from './+types/root';
@@ -19,9 +20,14 @@ import type { ReactNode } from 'react';
 
 /**
  * Runs for every request, in this order: security headers and the CSP nonce (outermost, so
- * even rejected requests get them), then the CSRF check for every state-changing request.
+ * even rejected requests get them), the rate limit for state-changing requests (before
+ * anything reads their body), then the CSRF check.
  */
-export const middleware: Route.MiddlewareFunction[] = [securityHeadersMiddleware, csrfMiddleware];
+export const middleware: Route.MiddlewareFunction[] = [
+  securityHeadersMiddleware,
+  ...rateLimitMiddleware,
+  csrfMiddleware,
+];
 
 export function loader({ request, context }: Route.LoaderArgs) {
   return {
@@ -96,6 +102,6 @@ export default function App() {
  * errors are logged by `handleError` in entry.server.tsx.
  */
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  const brandName = useRouteLoaderData<typeof loader>('root')?.brandName;
+  const brandName = useRouteLoaderData<typeof loader>('root')?.brandName ?? errorBrandName(error);
   return <ErrorPage {...errorView(error)} brandName={brandName} />;
 }

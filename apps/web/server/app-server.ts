@@ -6,11 +6,12 @@ import {
   resourceContentSecurityPolicy,
 } from '../app/lib/security-headers.server.ts';
 
-import { clientAddressContextOf } from './build.ts';
+import { appContextsOf } from './build.ts';
 import { resolveClientAddress } from './client-address.ts';
 import { plainResponse, rejectOversizedBody } from './request-limits.ts';
 
 import type { StaticFileHandler } from './static-files.ts';
+import type { RateLimiter } from '@kandlink/rate-limit';
 import type { ClientAddress } from '@remix-run/node-fetch-server';
 import type { RequestListener } from 'node:http';
 import type { ServerBuild } from 'react-router';
@@ -27,6 +28,8 @@ export interface AppServerOptions {
   readonly origin: string;
   /** `TRUST_PROXY_HOPS`, see `resolveClientAddress`. */
   readonly trustedHops: number;
+  /** Counts requests against the app's rate limits (Valkey). */
+  readonly rateLimiter: RateLimiter;
   /** Serves the client build; omitted in development, where Vite serves it. */
   readonly staticFiles?: StaticFileHandler | undefined;
   /** Called with errors no layer below handled; the visitor gets a plain 500. */
@@ -34,9 +37,9 @@ export interface AppServerOptions {
 }
 
 /**
- * The app's HTTP entry point: body size limit, static files, client address, then React
- * Router. Every response, including the plain ones produced below React Router, leaves
- * with the security headers.
+ * The app's HTTP entry point: body size limit, static files, client address and rate
+ * limiter, then React Router. Every response, including the plain ones produced below
+ * React Router, leaves with the security headers.
  */
 export function createAppRequestListener(options: AppServerOptions): RequestListener {
   const { host, protocol } = new URL(options.origin);
@@ -73,7 +76,9 @@ export async function createLoadContext(
     forwardedFor: request.headers.get('x-forwarded-for'),
     trustedHops: options.trustedHops,
   });
-  context.set(clientAddressContextOf(await options.loadBuild()), clientAddress);
+  const contexts = appContextsOf(await options.loadBuild());
+  context.set(contexts.clientAddress, clientAddress);
+  context.set(contexts.rateLimiter, options.rateLimiter);
   return context;
 }
 

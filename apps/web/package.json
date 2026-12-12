@@ -15,6 +15,7 @@
   "dependencies": {
     "@kandlink/i18n": "workspace:*",
     "@kandlink/logger": "workspace:*",
+    "@kandlink/rate-limit": "workspace:*",
     "@kandlink/site-config": "workspace:*",
     "@kandlink/ui": "workspace:*",
     "@react-router/node": "8.5.4",

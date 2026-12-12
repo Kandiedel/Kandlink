@@ -12,8 +12,9 @@ import { logger } from './lib/logger.server.ts';
 import type { RenderToPipeableStreamOptions } from 'react-dom/server';
 import type { EntryContext, HandleErrorFunction, RouterContextProvider } from 'react-router';
 
-/** Read by the app server (server/build.ts), which fills it in for every request. */
+/** Read by the app server (server/build.ts), which fills them in for every request. */
 export { clientAddressContext } from './lib/client-address.ts';
+export { rateLimiterContext } from './lib/rate-limit.server.ts';
 
 /** Rendering is aborted after this time so that pending boundaries can still flush. */
 export const streamTimeout = 5_000;

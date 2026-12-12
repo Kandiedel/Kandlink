@@ -1,0 +1,27 @@
+{
+  "name": "@kandlink/rate-limit",
+  "version": "0.0.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "description": "Rate limiting with a sliding window in Valkey, shared by all apps.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@kandlink/site-config": "workspace:*",
+    "@redis/client": "6.4.0",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@kandlink/tsconfig": "workspace:*",
+    "@testcontainers/valkey": "12.2.2",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

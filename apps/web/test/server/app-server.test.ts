@@ -8,11 +8,12 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createAppRequestListener, createLoadContext } from '../../server/app-server.ts';
-import { clientAddressContextOf } from '../../server/build.ts';
+import { appContextsOf } from '../../server/build.ts';
 import { createStaticFileHandler } from '../../server/static-files.ts';
 import { startTestApp, testAppOrigin } from '../support/test-app.ts';
 
 import type { AppServerOptions } from '../../server/app-server.ts';
+import type { RateLimitDecision, RateLimiter } from '@kandlink/rate-limit';
 import type { TestApp } from '../support/test-app.ts';
 import type { IncomingHttpHeaders, Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -24,6 +25,16 @@ let staticRoot: string;
 let options: AppServerOptions;
 const errors: unknown[] = [];
 
+/** Records which rule was checked for which subject, and answers with `nextDecision`. */
+const rateLimitChecks: string[] = [];
+let nextDecision: RateLimitDecision = { allowed: true, remaining: 59 };
+const rateLimiter: RateLimiter = {
+  check(rule, subject) {
+    rateLimitChecks.push(`${rule.name} ${subject}`);
+    return Promise.resolve(nextDecision);
+  },
+};
+
 beforeAll(async () => {
   app = await startTestApp();
   staticRoot = mkdtempSync(join(tmpdir(), 'web-server-'));
@@ -34,6 +45,7 @@ beforeAll(async () => {
     mode: 'development',
     origin: testAppOrigin,
     trustedHops: 1,
+    rateLimiter,
     staticFiles: createStaticFileHandler(staticRoot),
     onError: (error) => errors.push(error),
   };
@@ -181,6 +193,62 @@ describe('app server', () => {
   });
 });
 
+describe('rate limiting', () => {
+  const form = {
+    method: 'POST',
+    headers: {
+      origin: testAppOrigin,
+      'content-type': 'application/x-www-form-urlencoded',
+      'x-forwarded-for': '198.51.100.1, 203.0.113.7',
+    },
+    body: 'theme=dark',
+  };
+
+  it('counts state-changing requests per client address, not page views', async () => {
+    rateLimitChecks.length = 0;
+    await send('/');
+    expect(rateLimitChecks).toEqual([]);
+    await send('/preferences', form);
+    expect(rateLimitChecks).toEqual(['web-mutation 203.0.113.7']);
+  });
+
+  it('refuses limited requests with the 429 page and Retry-After', async () => {
+    nextDecision = { allowed: false, reason: 'limited', retryAfterSeconds: 42 };
+    try {
+      const response = await send('/preferences', form);
+      expect(response.status).toBe(429);
+      expect(response.headers['retry-after']).toBe('42');
+      expect(response.body).toContain('>Too many requests</h1>');
+      expect(response.headers['content-security-policy']).toContain("script-src 'self' 'nonce-");
+      // Background submissions of JavaScript-enabled forms are refused the same way.
+      const dataRequest = await send('/preferences.data', form);
+      expect(dataRequest.status).toBe(429);
+      expect(dataRequest.headers['retry-after']).toBe('42');
+      // The root loader does not run, yet the page keeps the visitor's language and theme.
+      const german = await send('/preferences', {
+        ...form,
+        headers: { ...form.headers, cookie: 'lang=de; theme=light' },
+      });
+      expect(german.body).toContain('<html lang="de" data-theme="light">');
+      expect(german.body).toContain('>Zu viele Anfragen</h1>');
+    } finally {
+      nextDecision = { allowed: true, remaining: 59 };
+    }
+  });
+
+  it('answers 503 when a strict rule cannot be checked', async () => {
+    nextDecision = { allowed: false, reason: 'unavailable', retryAfterSeconds: 30 };
+    try {
+      const response = await send('/preferences', form);
+      expect(response.status).toBe(503);
+      expect(response.headers['retry-after']).toBe('30');
+      expect(response.body).toContain('>Temporarily unavailable</h1>');
+    } finally {
+      nextDecision = { allowed: true, remaining: 59 };
+    }
+  });
+});
+
 describe('createLoadContext', () => {
   it('hands the client address from the trusted proxy to the app', async () => {
     const build = await app.loadBuild();
@@ -188,6 +256,8 @@ describe('createLoadContext', () => {
       headers: { 'x-forwarded-for': '198.51.100.1, 203.0.113.7' },
     });
     const context = await createLoadContext(options, request, '10.0.0.2');
-    expect(context.get(clientAddressContextOf(build))).toBe('203.0.113.7');
+    const contexts = appContextsOf(build);
+    expect(context.get(contexts.clientAddress)).toBe('203.0.113.7');
+    expect(context.get(contexts.rateLimiter)).toBe(rateLimiter);
   });
 });

@@ -1,6 +1,7 @@
-import { data, redirect } from 'react-router';
+import { redirect } from 'react-router';
 
 import { parsePreferenceChange } from '../lib/preferences.server.ts';
+import { requestError } from '../lib/request-error.server.ts';
 
 import type { Route } from './+types/preferences';
 
@@ -17,7 +18,7 @@ export function loader() {
 export async function action({ request }: Route.ActionArgs) {
   const change = parsePreferenceChange(await request.formData());
   if (change === undefined) {
-    throw data(null, { status: 400 });
+    throw requestError(request, 400);
   }
   return redirect(change.returnTo, { status: 303, headers: { 'Set-Cookie': change.setCookie } });
 }

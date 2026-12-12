@@ -1,6 +1,6 @@
 import { readCookie } from '@kandlink/i18n';
 import { InvalidEnvironmentError, parseEnv, requiredString } from '@kandlink/site-config';
-import { createContext, data } from 'react-router';
+import { createContext } from 'react-router';
 import { z } from 'zod';
 
 import { clientAddressContext } from './client-address.ts';
@@ -17,6 +17,7 @@ import {
   verifyCsrfToken,
 } from './csrf-token.server.ts';
 import { logger } from './logger.server.ts';
+import { requestError } from './request-error.server.ts';
 
 import type { EnvSource, NodeEnvironment } from '@kandlink/site-config';
 import type { MiddlewareFunction, RouterContextProvider } from 'react-router';
@@ -72,7 +73,7 @@ export const csrfMiddleware: MiddlewareFunction<Response> = async ({ request, co
     const failure = await findFailure(request, hasSeed ? seed : undefined);
     if (failure !== undefined) {
       logCsrfFailure(request, context, failure);
-      throw data(null, { status: 403 });
+      throw requestError(request, 403);
     }
   }
 

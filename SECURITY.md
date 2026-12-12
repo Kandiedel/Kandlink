@@ -116,13 +116,38 @@ a root middleware, so no action can opt out:
 - `CSRF_SECRET` is validated at startup (at least 32 characters; production refuses the
   `change-me` placeholder).
 
+### Rate limiting (in place, web app)
+
+- Counters live in Valkey (`@kandlink/rate-limit`), so limits hold across app instances and
+  restarts. A sliding window (current and previous fixed window, weighted) is checked and
+  incremented atomically in one Lua script; refused requests are not counted.
+- Keys contain the rule name and an HMAC-SHA256 of the subject (the client address) under
+  `RATE_LIMIT_KEY_SECRET`, never the address itself, and expire after two windows. A plain
+  hash would not protect IPv4 addresses, because all of them can be hashed in seconds;
+  without the key, a copy of the Valkey data cannot be mapped back to addresses. The key is
+  validated at startup (at least 32 characters; production refuses the `change-me`
+  placeholder).
+- Every rule declares what happens when Valkey is unreachable. Commands time out after
+  250 ms and are not queued while the connection is down, so an outage never blocks
+  requests:
+  - `allow` for general endpoints, so an outage does not take the site down.
+  - `deny` with 503 for endpoints where unlimited attempts are a security risk (login,
+    sign-up, password reset; added with those endpoints from step 9).
+- Current rules: all web app form submissions (`web-mutation`), 60 per minute per client
+  address, `allow` on outage. GET requests are not limited here.
+- Limited requests get 429, unavailable ones 503, both with `Retry-After` and the
+  translated error page. They are logged as warnings with method, path, truncated address
+  and rule; Valkey connection errors are logged at most once per minute.
+
 ### Error handling (in place)
 
 - Business logic throws typed domain errors (`@kandlink/core`). `toPublicError` exposes
   only an error code, status and safe details; unexpected errors become a generic
   `internal` error without message, stack or cause.
-- Web app: a root error boundary renders designed, translated error pages (404, other
-  4xx, 500). They never show messages, stacks or other internals of the error.
+- Web app: a root error boundary renders designed, translated error pages (404, 429,
+  503, other 4xx, 500). They never show messages, stacks or other internals of the error.
+  Requests refused before the page loader runs (CSRF, rate limit, invalid forms) carry only
+  the visitor's language, theme and the brand name, so the page stays in their language.
 - Unexpected errors during loaders, actions and rendering are logged once through the
   redacting logger with the request method and path only; query strings are never logged
   because they can carry user input. Expected responses (404, 400, 405) and requests
