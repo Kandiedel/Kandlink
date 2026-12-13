@@ -44,7 +44,7 @@ export type MailEvent =
   | (MailEventBase & { readonly type: 'sent' })
   | (MailEventBase & {
       readonly type: 'skipped';
-      readonly reason: 'recipientLimit' | 'accountDeleted';
+      readonly reason: 'recipientLimit' | 'accountDeleted' | 'notNeeded';
     })
   | (MailEventBase & {
       readonly type: 'retry';
@@ -114,7 +114,12 @@ export function createMailOutbox({
         }
         await outbox.admit(mail.id);
       }
-      const content = await prepare[mail.kind](user);
+      const content = await prepare[mail.kind](user, mail.id);
+      if (content === null) {
+        await outbox.remove(mail.id);
+        onEvent({ ...base, type: 'skipped', reason: 'notNeeded' });
+        return;
+      }
       await mailer.send({
         to: user.email,
         idempotencyKey: mail.id,

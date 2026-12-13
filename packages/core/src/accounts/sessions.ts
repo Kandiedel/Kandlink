@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createSecretToken, digestSecretToken, isSecretToken } from './secret-tokens.ts';
 
 import type { AccountUser, SessionRepository } from './ports.ts';
 
@@ -27,9 +27,6 @@ export const defaultSessionPolicy: SessionPolicy = {
   absoluteLifetimeMs: 30 * dayMs,
   touchIntervalMs: 5 * minuteMs,
 };
-
-const tokenBytes = 32;
-const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
 
 export interface NewSession {
   /** Goes into the cookie and nowhere else. */
@@ -78,11 +75,11 @@ export function createSessionService({
       if (replaces !== undefined && isSessionToken(replaces)) {
         await sessions.delete(digestToken(replaces));
       }
-      const token = randomBytes(tokenBytes).toString('base64url');
+      const { token, digest } = createSecretToken();
       const createdAt = now();
       const expiresAt = new Date(createdAt.getTime() + policy.absoluteLifetimeMs);
       await sessions.create({
-        id: digestToken(token),
+        id: digest,
         userId,
         createdAt,
         lastSeenAt: createdAt,
@@ -132,9 +129,9 @@ export function createSessionService({
 
 /** Cheap shape check before hashing and asking the database. */
 export function isSessionToken(value: string): boolean {
-  return tokenPattern.test(value);
+  return isSecretToken(value);
 }
 
 function digestToken(token: string): Buffer {
-  return createHash('sha256').update(token).digest();
+  return digestSecretToken(token);
 }

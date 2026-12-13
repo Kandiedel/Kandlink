@@ -1,0 +1,34 @@
+/* A quiet, bordered block: it asks for something, but nothing is wrong. */
+.notice {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: var(--border-control) solid var(--color-line);
+  border-inline-start: var(--space-1) solid var(--color-accent);
+  border-radius: var(--radius-ctrl);
+  background: var(--color-surface);
+}
+
+.title {
+  font-size: var(--text-h3-size);
+  line-height: var(--text-h3-line-height);
+}
+
+.body {
+  color: var(--color-text-2);
+  overflow-wrap: anywhere;
+}
+
+.sent {
+  color: var(--color-text);
+}
+
+.form {
+  display: flex;
+}
+
+@media (width < 30rem) {
+  .form > button {
+    flex: 1;
+  }
+}

@@ -48,7 +48,10 @@ describe('signUp', () => {
     expect(result.outcome === 'created' && 'passwordHash' in result.user).toBe(false);
     expect(users.rows[0]?.passwordHash).toMatch(/^\$argon2id\$/);
     expect(users.rows[0]?.passwordHash).not.toContain(validInput.password);
-    expect(mail.requests).toEqual([]);
+    // The confirmation link goes out in the language of the form.
+    expect(mail.requests).toEqual([
+      { kind: 'email_verification', userId: users.rows[0]?.id, locale: 'en' },
+    ]);
   });
 
   it('reports every invalid field at once', async () => {
@@ -90,7 +93,7 @@ describe('signUp', () => {
         accounts.signUp({ ...validInput, email: 'other@example.com', username: 'FINN' }),
       ),
     ).toEqual({ username: ['username.taken'] });
-    expect(mail.requests).toEqual([]);
+    expect(mail.requests.map((request) => request.kind)).toEqual(['email_verification']);
   });
 
   it('answers a taken email address like a new one and hashes in both cases', async () => {
@@ -111,7 +114,7 @@ describe('signUp', () => {
     }
     expect(users.rows).toHaveLength(1);
     // The owner learns about it, in the language of the person who tried.
-    expect(mail.requests).toEqual([
+    expect(mail.requests.slice(1)).toEqual([
       { kind: 'account_exists', userId: users.rows[0]?.id, locale: 'de' },
     ]);
   });
@@ -122,7 +125,7 @@ describe('signUp', () => {
     expect(
       await fieldErrorsOf(accounts.signUp({ ...validInput, email: 'FINN@example.com' })),
     ).toEqual({ username: ['username.taken'] });
-    expect(mail.requests).toEqual([]);
+    expect(mail.requests.map((request) => request.kind)).toEqual(['email_verification']);
   });
 });
 

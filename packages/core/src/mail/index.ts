@@ -3,6 +3,7 @@ export type { MailDeliveryPolicy, MailEvent, MailOutbox, MailOutboxOptions } fro
 export { MailDeliveryError, mailKinds } from './ports.ts';
 export type {
   AccountExistsMail,
+  EmailVerificationMail,
   Mailer,
   MailContent,
   MailKind,

@@ -15,7 +15,10 @@ const policy = {
 
 const render: MailRenderer = (content, locale) => ({
   subject: `${content.kind} ${locale}`,
-  html: `<p>${content.username}</p>`,
+  html:
+    content.kind === 'email_verification'
+      ? `<a href="${content.verifyUrl}">${content.username}</a>`
+      : `<p>${content.username}</p>`,
   text: content.username,
 });
 
@@ -42,6 +45,15 @@ async function setup(limit: RecipientLimit = () => Promise.resolve('allowed')) {
         username: account.username,
         signInUrl: 'https://app.example.com/login',
       }),
+      email_verification: (account, mailId) =>
+        account.emailVerifiedAt === null
+          ? {
+              kind: 'email_verification',
+              username: account.username,
+              verifyUrl: `https://app.example.com/verify-email?token=${mailId}`,
+              validForHours: 24,
+            }
+          : null,
     },
     recipientLimit,
     onEvent: (event) => events.push(event),
@@ -112,6 +124,20 @@ describe('mail outbox', () => {
     await outbox.deliverDue();
     expect(mailer.sent).toHaveLength(1);
     expect(recipientLimit).toHaveBeenCalledOnce();
+  });
+
+  it('hands the mail ID to the preparer and drops mails that are no longer needed', async () => {
+    const { user, users, store, mailer, events, outbox } = await setup();
+    await outbox.enqueue({ kind: 'email_verification', userId: user.id, locale: 'en' });
+    const [mailId] = store.rows.keys();
+    await outbox.deliverDue();
+    expect(mailer.sent[0]?.html).toContain(`token=${String(mailId)}`);
+
+    users.confirmEmail(user.id, new Date());
+    await outbox.enqueue({ kind: 'email_verification', userId: user.id, locale: 'en' });
+    await outbox.deliverDue();
+    expect(mailer.sent).toHaveLength(1);
+    expect(events.at(-1)).toMatchObject({ type: 'skipped', reason: 'notNeeded' });
   });
 
   it('skips mails of deleted accounts', async () => {

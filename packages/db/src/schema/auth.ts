@@ -49,6 +49,11 @@ export const userTokens = pgTable(
     tokenHash: bytea().notNull().unique('user_tokens_token_hash_unique'),
     /** The requested new address; set only for `email_change`. */
     newEmail: citext(),
+    /**
+     * The outbox mail that carries the token. Retries of the same mail keep each other's
+     * tokens valid; a newer mail removes them. No foreign key: sent mails leave the outbox.
+     */
+    mailId: uuid(),
     createdAt: createdAt(),
     expiresAt: timestamp({ withTimezone: true }).notNull(),
     usedAt: timestamp({ withTimezone: true }),

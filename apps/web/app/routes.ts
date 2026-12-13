@@ -8,6 +8,8 @@ export default [
   route('signup', 'routes/signup.tsx'),
   route('signup/done', 'routes/signup-done.tsx'),
   route('logout', 'routes/logout.tsx'),
+  route('verify-email', 'routes/verify-email.tsx'),
+  route('verify-email/resend', 'routes/verify-email-resend.ts'),
   route('preferences', 'routes/preferences.tsx'),
   route('manifest.webmanifest', 'routes/manifest.ts'),
   route('*', 'routes/not-found.tsx'),

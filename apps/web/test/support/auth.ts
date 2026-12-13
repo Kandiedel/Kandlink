@@ -1,5 +1,6 @@
 import {
   createAccountService,
+  createEmailVerificationService,
   createSessionService,
   noBreachedPasswordCheck,
 } from '@kandlink/core';
@@ -7,6 +8,7 @@ import {
   fastArgon2,
   InMemorySessions,
   InMemoryUsers,
+  InMemoryUserTokens,
   RecordingMailQueue,
 } from '@kandlink/core/testing';
 
@@ -18,6 +20,7 @@ export interface TestAuth {
   readonly users: InMemoryUsers;
   readonly sessions: InMemorySessions;
   readonly mail: RecordingMailQueue;
+  readonly tokens: InMemoryUserTokens;
 }
 
 /** The real account and session services on in-memory storage, with fast hashing. */
@@ -27,10 +30,12 @@ export function createTestAuth(
   const users = new InMemoryUsers();
   const sessions = new InMemorySessions(users);
   const mail = new RecordingMailQueue();
+  const tokens = new InMemoryUserTokens(users);
   return {
     users,
     sessions,
     mail,
+    tokens,
     services: {
       accounts: createAccountService({
         users,
@@ -40,6 +45,7 @@ export function createTestAuth(
         argon2Parameters: fastArgon2,
       }),
       sessions: createSessionService({ sessions }),
+      emailVerification: createEmailVerificationService({ tokens, mail }),
     },
   };
 }

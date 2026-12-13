@@ -40,6 +40,40 @@ export interface UserRepository {
   updatePasswordHash(userId: string, passwordHash: string): Promise<void>;
 }
 
+export type UserTokenPurpose = 'email_verification' | 'password_reset';
+
+/** A token sent by mail. Only its digest is stored; the token itself is only in the mail. */
+export interface UserTokenRecord {
+  readonly userId: string;
+  readonly purpose: UserTokenPurpose;
+  /** SHA-256 digest of the token. */
+  readonly tokenHash: Buffer;
+  /** The outbox mail that carries the token (see `UserTokenRepository.issue`). */
+  readonly mailId: string;
+  readonly createdAt: Date;
+  readonly expiresAt: Date;
+}
+
+export interface UserTokenRepository {
+  /**
+   * Stores a new token and removes the user's open tokens of the same purpose, so only the
+   * newest mail works. Tokens issued for the same mail are kept: a delivery attempt may have
+   * reached the inbox even though the provider's answer got lost, and its link must work.
+   */
+  issue(token: UserTokenRecord): Promise<void>;
+  /**
+   * In one transaction: marks the token as used if it is an unused, unexpired
+   * `email_verification` token, removes the user's other verification tokens and confirms
+   * the address. Returns the user's ID, or `null` when the token does not qualify.
+   */
+  verifyEmail(tokenHash: Buffer, now: Date): Promise<string | null>;
+  /**
+   * Whether `verifyEmail` would accept the token right now, without changing anything: for
+   * showing an expired or replaced link as such before the visitor presses the button.
+   */
+  isEmailVerificationTokenOpen(tokenHash: Buffer, now: Date): Promise<boolean>;
+}
+
 export interface SessionRecord {
   /** SHA-256 digest of the session token. */
   readonly id: Buffer;

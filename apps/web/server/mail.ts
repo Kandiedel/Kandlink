@@ -1,10 +1,17 @@
-import { createMailOutbox, startMailWorker } from '@kandlink/core';
-import { createMailOutboxRepository } from '@kandlink/db';
+import { createEmailVerificationMail, createMailOutbox, startMailWorker } from '@kandlink/core';
+import { connectionErrorHint, createMailOutboxRepository } from '@kandlink/db';
 import { createMailerFromEnv, createMailRenderer } from '@kandlink/mail';
 import { defineRateLimitRule } from '@kandlink/rate-limit';
 import { absoluteUrl } from '@kandlink/site-config';
 
-import type { MailEvent, MailKind, MailQueue, MailWorker, UserRepository } from '@kandlink/core';
+import type {
+  MailEvent,
+  MailKind,
+  MailQueue,
+  MailWorker,
+  UserRepository,
+  UserTokenRepository,
+} from '@kandlink/core';
 import type { Database } from '@kandlink/db';
 import type { Logger } from '@kandlink/logger';
 import type { RateLimiter, RateLimitRule } from '@kandlink/rate-limit';
@@ -22,6 +29,12 @@ export const recipientLimits = {
     windowSeconds: 6 * 60 * 60,
     whenUnavailable: 'deny',
   }),
+  email_verification: defineRateLimitRule({
+    name: 'mail-email-verification',
+    limit: 3,
+    windowSeconds: 60 * 60,
+    whenUnavailable: 'deny',
+  }),
 } as const satisfies Record<MailKind, RateLimitRule>;
 
 export interface AppMail {
@@ -35,6 +48,7 @@ export interface AppMailOptions {
   readonly site: SiteConfig;
   readonly db: Database;
   readonly users: Pick<UserRepository, 'findById'>;
+  readonly tokens: Pick<UserTokenRepository, 'issue'>;
   readonly rateLimiter: RateLimiter;
   readonly logger: Pick<Logger, 'info' | 'warn' | 'error'>;
 }
@@ -48,6 +62,7 @@ export function createAppMail({
   site,
   db,
   users,
+  tokens,
   rateLimiter,
   logger,
 }: AppMailOptions): AppMail {
@@ -62,6 +77,10 @@ export function createAppMail({
         username: user.username,
         signInUrl: absoluteUrl(site.origins.app, '/login'),
       }),
+      email_verification: createEmailVerificationMail({
+        tokens,
+        verifyUrl: (token) => absoluteUrl(site.origins.app, `/verify-email?token=${token}`),
+      }),
     },
     recipientLimit: async (kind, recipient) => {
       // Case does not make a different inbox. The limiter stores only an HMAC of it.
@@ -74,7 +93,10 @@ export function createAppMail({
   });
   const worker = startMailWorker(outbox, {
     onError: (error) => {
-      logger.error({ err: error }, 'Mail delivery round failed');
+      logger.error(
+        { err: error, hint: connectionErrorHint(error, 'app') },
+        'Mail delivery round failed',
+      );
     },
   });
   return {

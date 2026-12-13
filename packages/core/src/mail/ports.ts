@@ -13,12 +13,23 @@ export interface AccountExistsMail {
   readonly signInUrl: string;
 }
 
+/** Sent after sign-up and on request: the link that confirms the address. */
+export interface EmailVerificationMail {
+  readonly kind: 'email_verification';
+  readonly username: string;
+  readonly verifyUrl: string;
+  readonly validForHours: number;
+}
+
 /** Everything a template needs, by kind. Links are absolute URLs. */
-export type MailContent = AccountExistsMail;
+export type MailContent = AccountExistsMail | EmailVerificationMail;
 
 export type MailKind = MailContent['kind'];
 
-export const mailKinds = ['account_exists'] as const satisfies readonly MailKind[];
+export const mailKinds = [
+  'account_exists',
+  'email_verification',
+] as const satisfies readonly MailKind[];
 
 export interface RenderedMail {
   readonly subject: string;
@@ -97,11 +108,18 @@ export interface MailOutboxRepository {
   admit(id: string): Promise<void>;
 }
 
-/** Turns a queued mail into the content of its template, e.g. by creating a token link. */
+/**
+ * Turns a queued mail into the content of its template, e.g. by creating a token link.
+ * `null` means the mail is no longer needed (e.g. the address was confirmed meanwhile).
+ */
 export type MailPreparers = {
   readonly [Kind in MailKind]: (
     user: AccountUser,
-  ) => Promise<Extract<MailContent, { kind: Kind }>> | Extract<MailContent, { kind: Kind }>;
+    mailId: string,
+  ) =>
+    | Promise<Extract<MailContent, { kind: Kind }> | null>
+    | Extract<MailContent, { kind: Kind }>
+    | null;
 };
 
 /**

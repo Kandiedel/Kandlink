@@ -74,6 +74,15 @@ docker compose down -v
 docker compose up -d
 ```
 
+**`password authentication failed for user "kandlink_app"`** (for example from the web
+app's mail worker): the app role does not exist or has another password than the one in
+`DATABASE_URL`. This happens after `docker compose down -v` or a change of `DATABASE_URL`.
+`pnpm db:provision` creates the role or resets its password from `DATABASE_URL`:
+
+```sh
+pnpm db:provision
+```
+
 `POSTGRES_PASSWORD` must always match the password in `DATABASE_MIGRATION_URL`. Inside the
 container, local socket connections are trusted, so `docker compose exec` works without
 the password.

@@ -1,5 +1,6 @@
 // Sign-up, sign-in and sign-out through the real server build, with the real account and
 // session services on in-memory storage.
+import { createEmailVerificationMail } from '@kandlink/core';
 import { preferenceCookieNames } from '@kandlink/i18n';
 import { createRequestHandler, RouterContextProvider } from 'react-router';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -134,7 +135,7 @@ describe('sign-up', () => {
     expect(response.status).toBe(303);
     expect(response.headers.get('location')).toBe('/signup/done');
     expect(auth.users.rows).toMatchObject([{ email: 'Finn@Example.com', username: 'finn' }]);
-    expect(auth.mail.requests).toEqual([]);
+    expect(auth.mail.requests.map((request) => request.kind)).toEqual(['email_verification']);
     // No automatic sign-in.
     expect(response.headers.get('set-cookie')).toBeNull();
 
@@ -153,7 +154,7 @@ describe('sign-up', () => {
     expect(response.headers.get('location')).toBe('/signup/done');
     expect(auth.users.rows).toHaveLength(1);
     // Only the owner of the address learns about it, by mail.
-    expect(auth.mail.requests).toEqual([
+    expect(auth.mail.requests.slice(1)).toEqual([
       { kind: 'account_exists', userId: auth.users.rows[0]?.id, locale: 'en' },
     ]);
   });
@@ -163,7 +164,7 @@ describe('sign-up', () => {
     const browser = new Browser();
     browser.cookies.set(preferenceCookieNames.locale, 'de');
     await signUp(browser, { email: 'finn@example.com', username: 'someone', password });
-    expect(auth.mail.requests).toMatchObject([{ kind: 'account_exists', locale: 'de' }]);
+    expect(auth.mail.requests.slice(1)).toMatchObject([{ kind: 'account_exists', locale: 'de' }]);
   });
 
   it('reports invalid fields next to them and keeps the entries', async () => {
@@ -379,5 +380,115 @@ describe('sign-out', () => {
     );
     expect(forged.status).toBe(403);
     expect(auth.sessions.rows.size).toBe(1);
+  });
+});
+
+describe('email verification', () => {
+  /** Issues a link like the mail worker does and returns its token. */
+  async function issueLink(mailId = 'mail-1'): Promise<string> {
+    const prepare = createEmailVerificationMail({
+      tokens: auth.tokens,
+      verifyUrl: (token) => `${appOrigin}/verify-email?token=${token}`,
+    });
+    const user = auth.users.byId(auth.users.rows[0]?.id ?? '');
+    if (user === undefined) {
+      throw new Error('no account');
+    }
+    const content = await prepare(user, mailId);
+    return new URL(content?.verifyUrl ?? appOrigin).searchParams.get('token') ?? '';
+  }
+
+  it('queues the link at sign-up, in the language of the form', async () => {
+    const browser = new Browser();
+    browser.cookies.set(preferenceCookieNames.locale, 'de');
+    await signUp(browser, { email: 'finn@example.com', username: 'finn', password });
+    expect(auth.mail.requests).toEqual([
+      { kind: 'email_verification', userId: auth.users.rows[0]?.id, locale: 'de' },
+    ]);
+  });
+
+  it('only shows a button when the link is opened, so scanners cannot use it up', async () => {
+    await signUp(new Browser(), { email: 'finn@example.com', username: 'finn', password });
+    const token = await issueLink();
+    const browser = new Browser();
+    const page = await (await browser.get(`/verify-email?token=${token}`)).text();
+    expect(page).toContain('>Confirm your email address</h1>');
+    expect(page).toContain(`name="token" value="${token}"`);
+    expect(page).toMatch(/<form[^>]*action="\/verify-email"/);
+    expect(auth.users.rows[0]?.emailVerifiedAt).toBeNull();
+
+    const confirmed = await browser.post('/verify-email', { token });
+    expect(confirmed.status).toBe(200);
+    expect(await confirmed.text()).toContain('>Email address confirmed</h1>');
+    expect(auth.users.rows[0]?.emailVerifiedAt).toBeInstanceOf(Date);
+
+    const again = await browser.post('/verify-email', { token });
+    expect(again.status).toBe(400);
+    expect(await again.text()).toContain('>This link no longer works</h1>');
+  });
+
+  it('says at once when a link is malformed', async () => {
+    const page = await (await new Browser().get('/verify-email?token=nope')).text();
+    expect(page).toContain('>This link no longer works</h1>');
+    expect(page).not.toContain('name="token"');
+  });
+
+  it('says at once when a link is used, replaced or unknown, without a button', async () => {
+    await signUp(new Browser(), { email: 'finn@example.com', username: 'finn', password });
+    const replaced = await issueLink('mail-1');
+    const token = await issueLink('mail-2');
+    const browser = new Browser();
+    await browser.get(`/verify-email?token=${token}`);
+    await browser.post('/verify-email', { token });
+    const unknown = 'A'.repeat(43);
+
+    for (const link of [token, replaced, unknown]) {
+      const page = await (await browser.get(`/verify-email?token=${link}`)).text();
+      expect(page).toContain('>This link no longer works</h1>');
+      expect(page).not.toContain('name="token"');
+      // The page reads the same whatever the reason.
+      expect(page).not.toMatch(/expired|replaced|already/i);
+    }
+  });
+
+  it('asks signed-in users to confirm and sends a new link on request', async () => {
+    const browser = await signedInBrowser();
+    const home = await (await browser.get('/')).text();
+    expect(home).toContain('>Confirm your email address</h2>');
+    expect(home).toContain('finn@example.com');
+    auth.mail.requests.length = 0;
+
+    browser.cookies.set(preferenceCookieNames.locale, 'de');
+    const response = await browser.post('/verify-email/resend', {});
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe('/?verification=sent');
+    expect(auth.mail.requests).toEqual([
+      { kind: 'email_verification', userId: auth.users.rows[0]?.id, locale: 'de' },
+    ]);
+    const sent = await (await browser.get('/?verification=sent')).text();
+    expect(sent).toContain('Ein neuer Link ist unterwegs.');
+  });
+
+  it('hides the request once the address is confirmed', async () => {
+    const browser = await signedInBrowser();
+    const token = await issueLink();
+    await browser.get(`/verify-email?token=${token}`);
+    const confirmed = await (await browser.post('/verify-email', { token })).text();
+    expect(confirmed).toContain('href="/"');
+    const home = await (await browser.get('/')).text();
+    expect(home).not.toContain('Confirm your email address');
+
+    auth.mail.requests.length = 0;
+    await browser.post('/verify-email/resend', {});
+    expect(auth.mail.requests).toEqual([]);
+  });
+
+  it('accepts link requests only from signed-in users', async () => {
+    const browser = new Browser();
+    await browser.get('/login');
+    const response = await browser.post('/verify-email/resend', {});
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toMatch(/^\/login/);
+    expect(auth.mail.requests).toEqual([]);
   });
 });

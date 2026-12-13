@@ -3,6 +3,7 @@ import { Form } from 'react-router';
 
 import { CsrfField } from '../components/CsrfField.tsx';
 import { PreferencesForm } from '../components/PreferencesForm.tsx';
+import { VerificationNotice } from '../components/VerificationNotice.tsx';
 import { siteConfig } from '../lib/config.server.ts';
 import { useTranslator } from '../lib/i18n.ts';
 import { requireUser } from '../lib/session.server.ts';
@@ -12,7 +13,13 @@ import type { Route } from './+types/home';
 
 export function loader({ request, context }: Route.LoaderArgs) {
   const user = requireUser(request, context);
-  return { brandName: siteConfig.brand.name, username: user.username };
+  return {
+    brandName: siteConfig.brand.name,
+    username: user.username,
+    // The address is shown to its owner only, so they can spot a typo.
+    unverifiedEmail: user.emailVerifiedAt === null ? user.email : null,
+    verificationSent: new URL(request.url).searchParams.get('verification') === 'sent',
+  };
 }
 
 /**
@@ -41,6 +48,12 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         </section>
       </header>
       <main className={styles.main}>
+        {loaderData.unverifiedEmail === null ? null : (
+          <VerificationNotice
+            email={loaderData.unverifiedEmail}
+            sent={loaderData.verificationSent}
+          />
+        )}
         <h1 className={styles.title}>{t('home.title')}</h1>
         <EmptyState title={t('home.emptyTitle')}>{t('home.emptyBody')}</EmptyState>
       </main>

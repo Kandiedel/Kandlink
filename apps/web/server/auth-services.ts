@@ -1,5 +1,6 @@
 import {
   createAccountService,
+  createEmailVerificationService,
   createPwnedPasswordsCheck,
   createSessionService,
   noBreachedPasswordCheck,
@@ -8,6 +9,7 @@ import {
   createDatabase,
   createSessionRepository,
   createUserRepository,
+  createUserTokenRepository,
   loadDatabaseUrl,
 } from '@kandlink/db';
 import { parseEnv } from '@kandlink/site-config';
@@ -63,7 +65,8 @@ export function createAppAuthServices({
         })
       : noBreachedPasswordCheck;
   const users = createUserRepository(connection.db);
-  const mail = createAppMail({ env, site, db: connection.db, users, rateLimiter, logger });
+  const tokens = createUserTokenRepository(connection.db);
+  const mail = createAppMail({ env, site, db: connection.db, users, tokens, rateLimiter, logger });
   const accounts = createAccountService({
     users,
     breachedPasswords,
@@ -71,8 +74,9 @@ export function createAppAuthServices({
     extraReservedUsernames: brandUsernames(site.brand),
   });
   const sessions = createSessionService({ sessions: createSessionRepository(connection.db) });
+  const emailVerification = createEmailVerificationService({ tokens, mail: mail.queue });
   return {
-    services: { accounts, sessions },
+    services: { accounts, sessions, emailVerification },
     mailWorker: mail.worker,
     close: () => connection.close(),
   };

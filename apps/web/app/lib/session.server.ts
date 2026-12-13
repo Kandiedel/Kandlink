@@ -6,13 +6,19 @@ import { createContext, redirect } from 'react-router';
 import { siteConfig } from './config.server.ts';
 import { requestError } from './request-error.server.ts';
 
-import type { AccountService, AccountUser, SessionService } from '@kandlink/core';
+import type {
+  AccountService,
+  AccountUser,
+  EmailVerificationService,
+  SessionService,
+} from '@kandlink/core';
 import type { MiddlewareFunction, RouterContextProvider } from 'react-router';
 
-/** The account and session services, provided by the app server, which owns the database. */
+/** The account services, provided by the app server, which owns the database. */
 export interface AuthServices {
   readonly accounts: AccountService;
   readonly sessions: SessionService;
+  readonly emailVerification: EmailVerificationService;
 }
 
 /** `null` when the app runs without its server, e.g. in tests without a database. */

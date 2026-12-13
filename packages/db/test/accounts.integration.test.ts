@@ -59,7 +59,6 @@ describe('sign-up with PostgreSQL', () => {
   it('stores the account and answers a taken address (any case) without a second row', async () => {
     const { input, user } = await signUpNew();
     expect(user).toMatchObject({ username: input.username, role: 'user', emailVerifiedAt: null });
-    expect(await db.$count(mailOutbox, eq(mailOutbox.userId, user.id))).toBe(0);
 
     const again = await accounts.signUp({
       ...uniqueInput(),
@@ -68,13 +67,16 @@ describe('sign-up with PostgreSQL', () => {
     });
     expect(again).toEqual({ outcome: 'emailTaken', email: input.email.toUpperCase() });
     expect(await db.$count(users, eq(users.email, input.email))).toBe(1);
-    // The notice for the owner is queued, without address or content.
-    expect(
-      await db
-        .select({ kind: mailOutbox.kind, locale: mailOutbox.locale })
-        .from(mailOutbox)
-        .where(eq(mailOutbox.userId, user.id)),
-    ).toEqual([{ kind: 'account_exists', locale: 'de' }]);
+    // The confirmation link for the new account and the notice for the owner are queued,
+    // without address or content.
+    const queued = await db
+      .select({ kind: mailOutbox.kind, locale: mailOutbox.locale })
+      .from(mailOutbox)
+      .where(eq(mailOutbox.userId, user.id));
+    expect(queued.sort((a, b) => a.kind.localeCompare(b.kind))).toEqual([
+      { kind: 'account_exists', locale: 'de' },
+      { kind: 'email_verification', locale: 'en' },
+    ]);
   });
 
   it('resolves concurrent sign-ups for the same name or address through the constraints', async () => {

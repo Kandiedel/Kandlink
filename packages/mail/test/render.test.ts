@@ -51,3 +51,29 @@ describe('account exists mail', () => {
     expect(() => render({ ...content, signInUrl: 'javascript:alert(1)' }, 'en')).toThrow(TypeError);
   });
 });
+
+describe('email verification mail', () => {
+  const verification = {
+    kind: 'email_verification',
+    username: 'finn',
+    verifyUrl: 'https://app.example.com/verify-email?token=abc_DEF-123',
+    validForHours: 24,
+  } as const;
+
+  it('renders the link and its validity in English', () => {
+    const mail = render(verification, 'en');
+    expect(mail.subject).toBe('Confirm your email address for Testbrand');
+    expect(mail.html).toContain('href="https://app.example.com/verify-email?token=abc_DEF-123"');
+    expect(mail.text).toContain(
+      'Confirm email address: https://app.example.com/verify-email?token=abc_DEF-123',
+    );
+    expect(mail.text).toContain('The link works once and for 24 hours.');
+  });
+
+  it('renders the German mail with the singular for one hour', () => {
+    const mail = render({ ...verification, validForHours: 1 }, 'de');
+    expect(mail.subject).toBe('Bestätige deine E-Mail-Adresse für Testbrand');
+    expect(mail.text).toContain('Hallo finn,');
+    expect(mail.text).toContain('Der Link funktioniert einmal und 1 Stunde lang.');
+  });
+});

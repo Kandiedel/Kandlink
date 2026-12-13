@@ -1,3 +1,5 @@
+import { plural } from '../plural.ts';
+
 /**
  * English texts: the source catalog. Every key and every `{placeholder}` defined here must
  * exist in each translation. Messages are plain text, never HTML.
@@ -76,6 +78,19 @@ export const en = {
       signInLink: 'Go to sign in',
     },
     signOut: 'Sign out',
+    verifyEmail: {
+      title: 'Confirm your email address',
+      body: 'Confirm the address of your account with the button below.',
+      submit: 'Confirm email address',
+      busy: 'Confirming',
+      doneTitle: 'Email address confirmed',
+      doneBody: 'Thank you. You can now create short links.',
+      invalidTitle: 'This link no longer works',
+      invalidBody:
+        'Each link works only once and expires after a day, and a newer email replaces older links. Sign in to request a new link.',
+      continueLink: 'Go to your links',
+      signInLink: 'Go to sign in',
+    },
   },
   home: {
     title: 'Links',
@@ -83,6 +98,13 @@ export const en = {
     accountLabel: 'Account',
     emptyTitle: 'No links yet',
     emptyBody: 'The short links you create will appear here.',
+    verification: {
+      title: 'Confirm your email address',
+      body: 'We sent a link to {email}. Confirm the address to create short links.',
+      resend: 'Send a new link',
+      busy: 'Sending',
+      sent: 'A new link is on its way. Check your inbox and your spam folder.',
+    },
   },
   mail: {
     footer: {
@@ -98,6 +120,19 @@ export const en = {
       ifNotYou:
         'If it was not you, you can ignore this email. Nobody gets access to your account this way.',
       action: 'Sign in',
+    },
+    emailVerification: {
+      subject: 'Confirm your email address for {brand}',
+      preview: 'One click confirms this address for your {brand} account.',
+      greeting: 'Hi {username},',
+      body: 'Please confirm that this email address belongs to your {brand} account. Once it is confirmed, you can create short links.',
+      validity: plural({
+        one: 'The link works once and for {count} hour.',
+        other: 'The link works once and for {count} hours.',
+      }),
+      ifNotYou:
+        'If you did not create an account, you can ignore this email. Without confirmation, the address stays unconfirmed.',
+      action: 'Confirm email address',
     },
   },
   preferences: {

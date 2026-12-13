@@ -89,6 +89,19 @@ finalized in the last project step. It will document, mapped to OWASP ASVS:
 - **No automatic sign-in after sign-up:** the sign-up page always ends on the same
   "check your inbox" page, so it reveals nothing about the address. Instead, the owner of
   a taken address gets a notice by mail (at most one per 6 hours, see "Email").
+- **Email confirmation:** every new account gets a link that confirms its address. The
+  token (256 random bits) is created only when the mail is sent, so it exists nowhere but
+  in the mail; the database keeps its SHA-256 digest. A link works once and for 24 hours;
+  a newer mail removes the links of older ones (retries of the same mail keep theirs, in
+  case an earlier attempt was delivered). Using a link confirms the address and removes the
+  other links in one statement, so two concurrent uses cannot both succeed. Opening the
+  link only shows a button, so mail scanners and link previews cannot use it up; the token
+  is sent in the form body, never in a URL the app requests. Opening the link looks the
+  token up read-only, so a link that no longer works says so at once; the form submission
+  checks it again when using it. Unknown, used, replaced and expired links get the same
+  answer, on opening and on submitting. Signed-in users with an unconfirmed address can
+  request a new link (limited per recipient, see "Rate limiting"); the answer is always
+  the same.
 - **Redirect after sign-in** only to paths of the app itself (`/…`, never `//…`, `/\…` or
   absolute URLs).
 - **Logs:** sign-ins, sign-outs and created accounts are logged with the user ID; failed
@@ -186,9 +199,10 @@ a root middleware, so no action can opt out:
     username): 10 per 15 minutes, `deny` on outage. Counted whether the account exists or
     not, so the limit reveals nothing either. The subject is pseudonymized like addresses.
   - sign-up per client address (`sign-up-ip`): 5 per hour, `deny` on outage.
-  - account mails per recipient address (`mail-account-exists`): 1 "account already exists"
-    notice per 6 hours, whoever triggers it and from wherever. Checked by the mail worker,
-    not the request (see "Email").
+  - account mails per recipient address, whoever triggers them and from wherever, checked
+    by the mail worker, not the request (see "Email"): 1 "account already exists" notice
+    per 6 hours (`mail-account-exists`) and 3 confirmation links per hour
+    (`mail-email-verification`).
 - Limited requests get 429, unavailable ones 503, both with `Retry-After` and the
   translated error page. They are logged as warnings with method, path, truncated address
   and rule; Valkey connection errors are logged at most once per minute.
@@ -202,8 +216,9 @@ a root middleware, so no action can opt out:
   side, because rows are claimed with `FOR UPDATE SKIP LOCKED` and a lease.
 - **Nothing sensitive in the outbox:** rows hold the kind of mail, the user ID and the
   language. The address is read from the account when the mail is sent, and links with
-  tokens (from step 10b) are created at that moment, so no address, content or token is
-  ever stored there. Sent and abandoned rows are deleted; deleting an account deletes its
+  tokens are created at that moment, so no address, content or token is ever stored there.
+  Mails that are no longer needed (e.g. a confirmation link for an address that was
+  confirmed meanwhile) are dropped. Sent and abandoned rows are deleted; deleting an account deletes its
   rows.
 - **Per-recipient limits:** account mails are limited per recipient address,
   independently of the client address, so nobody can flood an inbox through the forms.

@@ -25,6 +25,18 @@ export {
 } from './credentials.ts';
 export type { EmailError, PasswordError, UsernameError } from './credentials.ts';
 export {
+  createEmailVerificationMail,
+  createEmailVerificationService,
+  defaultEmailVerificationPolicy,
+} from './email-verification.ts';
+export type {
+  EmailVerificationMailOptions,
+  EmailVerificationPolicy,
+  EmailVerificationService,
+  EmailVerificationServiceOptions,
+  VerifyEmailResult,
+} from './email-verification.ts';
+export {
   defaultArgon2Parameters,
   hashPassword,
   normalizePassword,
@@ -41,7 +53,12 @@ export type {
   StoredUser,
   UserRepository,
   UserRole,
+  UserTokenPurpose,
+  UserTokenRecord,
+  UserTokenRepository,
 } from './ports.ts';
+export { createSecretToken, digestSecretToken, isSecretToken } from './secret-tokens.ts';
+export type { SecretToken } from './secret-tokens.ts';
 export { createSessionService, defaultSessionPolicy, isSessionToken } from './sessions.ts';
 export type {
   ActiveSession,

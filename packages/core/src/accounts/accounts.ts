@@ -31,8 +31,9 @@ export interface SignUpInput {
 
 /**
  * Both outcomes must look identical to the visitor ("check your inbox"), so that sign-up
- * does not reveal which addresses have accounts. Only the queued mail differs: the owner of
- * an existing address gets a notice instead.
+ * does not reveal which addresses have accounts. Only the queued mail differs: a new
+ * account gets the link that confirms its address, the owner of an existing address gets a
+ * notice instead.
  */
 export type SignUpResult =
   | { readonly outcome: 'created'; readonly user: AccountUser }
@@ -99,6 +100,11 @@ export function createAccountService({
       const passwordHash = await hashPassword(input.password, argon2Parameters);
       const result = await users.create({ email, username, passwordHash });
       if (result.created) {
+        await mail.enqueue({
+          kind: 'email_verification',
+          userId: result.user.id,
+          locale: input.locale,
+        });
         return { outcome: 'created', user: result.user };
       }
       if (result.conflict === 'username') {

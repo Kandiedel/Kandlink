@@ -11,6 +11,8 @@ import type {
   SessionRepository,
   StoredUser,
   UserRepository,
+  UserTokenRecord,
+  UserTokenRepository,
 } from './ports.ts';
 
 /** Small parameters keep tests fast; production always uses the defaults. */
@@ -59,6 +61,15 @@ export class InMemoryUsers implements UserRepository {
     }
     const { passwordHash: _hidden, ...user } = row;
     return user;
+  }
+
+  /** Sets the confirmation time unless the address is already confirmed. */
+  confirmEmail(userId: string, at: Date): void {
+    const index = this.rows.findIndex((row) => row.id === userId);
+    const row = this.rows[index];
+    if (row !== undefined) {
+      this.rows[index] = { ...row, emailVerifiedAt: row.emailVerifiedAt ?? at };
+    }
   }
 
   updatePasswordHash(userId: string, passwordHash: string) {
@@ -114,5 +125,63 @@ export class InMemorySessions implements SessionRepository {
       }
     }
     return Promise.resolve();
+  }
+}
+
+interface StoredToken extends UserTokenRecord {
+  readonly usedAt: Date | null;
+}
+
+/** Email tokens in memory, with the same rules as the PostgreSQL version. */
+export class InMemoryUserTokens implements UserTokenRepository {
+  rows: StoredToken[] = [];
+
+  private readonly users: InMemoryUsers;
+
+  constructor(users: InMemoryUsers) {
+    this.users = users;
+  }
+
+  issue(token: UserTokenRecord) {
+    this.rows = this.rows.filter(
+      (row) =>
+        !(
+          row.userId === token.userId &&
+          row.purpose === token.purpose &&
+          row.usedAt === null &&
+          row.mailId !== token.mailId
+        ),
+    );
+    this.rows.push({ ...token, usedAt: null });
+    return Promise.resolve();
+  }
+
+  isEmailVerificationTokenOpen(tokenHash: Buffer, now: Date) {
+    return Promise.resolve(this.openEmailVerificationToken(tokenHash, now) !== undefined);
+  }
+
+  verifyEmail(tokenHash: Buffer, now: Date) {
+    const token = this.openEmailVerificationToken(tokenHash, now);
+    if (token === undefined) {
+      return Promise.resolve(null);
+    }
+    this.rows = this.rows
+      .filter(
+        (row) =>
+          row === token || row.userId !== token.userId || row.purpose !== 'email_verification',
+      )
+      .map((row) => (row === token ? { ...row, usedAt: now } : row));
+    this.users.confirmEmail(token.userId, now);
+    return Promise.resolve(token.userId);
+  }
+
+  private openEmailVerificationToken(tokenHash: Buffer, now: Date) {
+    return this.rows.find(
+      (row) =>
+        row.tokenHash.equals(tokenHash) &&
+        row.purpose === 'email_verification' &&
+        row.usedAt === null &&
+        row.expiresAt > now,
+    );
   }
 }

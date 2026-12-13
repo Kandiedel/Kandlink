@@ -1,3 +1,5 @@
+import { plural } from '../plural.ts';
+
 import type { CatalogShape } from '../types.ts';
 import type { en } from './en.ts';
 
@@ -76,6 +78,19 @@ export const de = {
       signInLink: 'Zur Anmeldung',
     },
     signOut: 'Abmelden',
+    verifyEmail: {
+      title: 'Bestätige deine E-Mail-Adresse',
+      body: 'Bestätige die Adresse deines Kontos mit dem Button unten.',
+      submit: 'E-Mail-Adresse bestätigen',
+      busy: 'Wird bestätigt',
+      doneTitle: 'E-Mail-Adresse bestätigt',
+      doneBody: 'Danke. Du kannst jetzt Kurzlinks erstellen.',
+      invalidTitle: 'Dieser Link funktioniert nicht mehr',
+      invalidBody:
+        'Jeder Link funktioniert nur einmal und läuft nach einem Tag ab, und eine neuere E-Mail ersetzt ältere Links. Melde dich an, um einen neuen Link anzufordern.',
+      continueLink: 'Zu deinen Links',
+      signInLink: 'Zur Anmeldung',
+    },
   },
   home: {
     title: 'Links',
@@ -83,6 +98,13 @@ export const de = {
     accountLabel: 'Konto',
     emptyTitle: 'Noch keine Links',
     emptyBody: 'Die Kurzlinks, die du erstellst, erscheinen hier.',
+    verification: {
+      title: 'Bestätige deine E-Mail-Adresse',
+      body: 'Wir haben einen Link an {email} geschickt. Bestätige die Adresse, um Kurzlinks zu erstellen.',
+      resend: 'Neuen Link senden',
+      busy: 'Wird gesendet',
+      sent: 'Ein neuer Link ist unterwegs. Schau in dein Postfach und in den Spam-Ordner.',
+    },
   },
   mail: {
     footer: {
@@ -98,6 +120,19 @@ export const de = {
       ifNotYou:
         'Wenn du es nicht warst, kannst du diese E-Mail ignorieren. Auf diesem Weg bekommt niemand Zugriff auf dein Konto.',
       action: 'Anmelden',
+    },
+    emailVerification: {
+      subject: 'Bestätige deine E-Mail-Adresse für {brand}',
+      preview: 'Ein Klick bestätigt diese Adresse für dein {brand}-Konto.',
+      greeting: 'Hallo {username},',
+      body: 'Bitte bestätige, dass diese E-Mail-Adresse zu deinem {brand}-Konto gehört. Danach kannst du Kurzlinks erstellen.',
+      validity: plural({
+        one: 'Der Link funktioniert einmal und {count} Stunde lang.',
+        other: 'Der Link funktioniert einmal und {count} Stunden lang.',
+      }),
+      ifNotYou:
+        'Wenn du kein Konto angelegt hast, kannst du diese E-Mail ignorieren. Ohne Bestätigung bleibt die Adresse unbestätigt.',
+      action: 'E-Mail-Adresse bestätigen',
     },
   },
   preferences: {

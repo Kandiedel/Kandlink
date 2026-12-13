@@ -1,8 +1,8 @@
 # Email
 
-The web app sends account mails: today the notice to the owner of an address that someone
-tried to sign up with again, and with the next steps email verification and password
-reset. This page covers how mails are sent, how to work with them locally and how to set
+The web app sends account mails: the link that confirms the address of a new account, the
+notice to the owner of an address that someone tried to sign up with again, and with the
+next step the password reset. This page covers how mails are sent, how to work with them locally and how to set
 up the sending domain.
 
 ## How mails are sent
@@ -24,9 +24,10 @@ request ──insert──▶ mail_outbox (PostgreSQL) ◀──claim── work
 
 Before the first attempt, the worker checks the per-recipient limit in Valkey:
 
-| Mail                   | Limit per recipient address |
-| ---------------------- | --------------------------- |
-| Account already exists | 1 per 6 hours               |
+| Mail                    | Limit per recipient address |
+| ----------------------- | --------------------------- |
+| Account already exists  | 1 per 6 hours               |
+| Email confirmation link | 3 per hour                  |
 
 Mails over the limit are dropped silently, so a form can never be used to flood an inbox,
 and its answer does not change. While Valkey is unreachable, mails wait in the outbox.
@@ -41,6 +42,20 @@ The code is split by responsibility:
 Templates are built with a small escaping HTML helper (`packages/mail/src/html.ts`) and
 inline styles from the design tokens, because mail apps ignore most CSS. Texts live in
 `packages/i18n` under `mail`.
+
+## Email confirmation
+
+1. Sign-up queues an `email_verification` mail in the language of the form.
+2. When the worker sends it, it creates a random token, stores its SHA-256 digest in
+   `user_tokens` (24 hours, single use) and puts the link
+   `APP_ORIGIN/verify-email?token=…` into the mail. A newer mail removes the open tokens of
+   older ones; retries of the same mail keep theirs.
+3. The link opens a page with a button. Only submitting it uses the token, so mail scanners
+   that follow links cannot confirm the address or use up the link. Opening the page looks
+   the token up without changing it: a used, replaced or expired link shows "This link no
+   longer works" right away instead of a button.
+4. Signed-in users with an unconfirmed address see a notice on the start page with a
+   button that sends a new link.
 
 ## Configuration
 
