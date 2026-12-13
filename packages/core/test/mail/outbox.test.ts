@@ -54,6 +54,17 @@ async function setup(limit: RecipientLimit = () => Promise.resolve('allowed')) {
               validForHours: 24,
             }
           : null,
+      password_reset: (account, mailId) => ({
+        kind: 'password_reset',
+        username: account.username,
+        resetUrl: `https://app.example.com/reset-password?token=${mailId}`,
+        validForMinutes: 30,
+      }),
+      password_changed: (account) => ({
+        kind: 'password_changed',
+        username: account.username,
+        resetUrl: 'https://app.example.com/forgot-password',
+      }),
     },
     recipientLimit,
     onEvent: (event) => events.push(event),

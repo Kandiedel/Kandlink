@@ -1,8 +1,8 @@
 # Email
 
 The web app sends account mails: the link that confirms the address of a new account, the
-notice to the owner of an address that someone tried to sign up with again, and with the
-next step the password reset. This page covers how mails are sent, how to work with them locally and how to set
+notice to the owner of an address that someone tried to sign up with again, the link that
+resets a forgotten password and the notice that the password was changed. This page covers how mails are sent, how to work with them locally and how to set
 up the sending domain.
 
 ## How mails are sent
@@ -28,6 +28,8 @@ Before the first attempt, the worker checks the per-recipient limit in Valkey:
 | ----------------------- | --------------------------- |
 | Account already exists  | 1 per 6 hours               |
 | Email confirmation link | 3 per hour                  |
+| Password reset link     | 3 per hour                  |
+| Password changed notice | 3 per hour                  |
 
 Mails over the limit are dropped silently, so a form can never be used to flood an inbox,
 and its answer does not change. While Valkey is unreachable, mails wait in the outbox.
@@ -56,6 +58,22 @@ inline styles from the design tokens, because mail apps ignore most CSS. Texts l
    longer works" right away instead of a button.
 4. Signed-in users with an unconfirmed address see a notice on the start page with a
    button that sends a new link.
+
+## Password reset
+
+1. "Forgot your password?" on the sign-in page leads to `/forgot-password`, which asks only
+   for the email address. Every valid address gets the same "check your inbox" page; a
+   `password_reset` mail is queued only if an account uses it. Requests are limited to 5
+   per hour per client address (503 while Valkey is down).
+2. When the worker sends the mail, it creates a token like the confirmation link (stored
+   as a SHA-256 digest, single use) that works for 30 minutes, and puts the link
+   `APP_ORIGIN/reset-password?token=…` into the mail. A newer mail removes older links.
+3. The link opens a form for the new password; opening it changes nothing, and a dead link
+   says so right away. Submitting a valid password sets it, confirms the address, ends
+   every session of the account and leads to the sign-in page. Nobody is signed in
+   automatically.
+4. A `password_changed` notice tells the owner about the change, with a link to reset the
+   password again if it was not them.
 
 ## Configuration
 

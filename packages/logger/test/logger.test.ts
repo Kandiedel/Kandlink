@@ -60,8 +60,18 @@ describe('createLogger', () => {
       session_id: 's-1',
     });
 
-    const output = JSON.stringify(lines[0]);
-    for (const secret of ['jane@', 'hunter2', 'Bearer abc', 'xyz', 'kl_live_123', 's-1', '.77']) {
+    // The timestamp is dropped so that its milliseconds (e.g. "…00.773Z") cannot collide
+    // with the substrings below; the full IP is checked instead of only its last octet.
+    const output = JSON.stringify({ ...lines[0], time: undefined });
+    for (const secret of [
+      'jane@',
+      'hunter2',
+      'Bearer abc',
+      'xyz',
+      'kl_live_123',
+      's-1',
+      '203.0.113.77',
+    ]) {
       expect(output).not.toContain(secret);
     }
     expect(lines[0]).toMatchObject({

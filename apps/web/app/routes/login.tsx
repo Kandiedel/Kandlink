@@ -30,8 +30,12 @@ const requiredMessages = {
 
 export function loader({ request, context }: Route.LoaderArgs) {
   redirectSignedIn(context);
-  const redirectTo = new URL(request.url).searchParams.get('redirectTo') ?? undefined;
-  return { redirectTo: safeReturnPath(redirectTo) };
+  const { searchParams } = new URL(request.url);
+  return {
+    redirectTo: safeReturnPath(searchParams.get('redirectTo') ?? undefined),
+    // Set by the password reset, which ends every session and sends the visitor here.
+    passwordChanged: searchParams.get('reset') === 'done',
+  };
 }
 
 /**
@@ -113,6 +117,11 @@ export default function Login({ loaderData, actionData }: Route.ComponentProps) 
         </>
       }
     >
+      {loaderData.passwordChanged && actionData === undefined ? (
+        <p role="status" className={styles.status}>
+          {t('auth.signIn.passwordChanged')}
+        </p>
+      ) : null}
       {actionData?.failed === true ? (
         <p role="alert" className={styles.alert}>
           {t('auth.signIn.failed')}
@@ -145,6 +154,9 @@ export default function Login({ loaderData, actionData }: Route.ComponentProps) 
           {t('auth.signIn.submit')}
         </Button>
       </Form>
+      <Link to="/forgot-password" className={styles.aside}>
+        {t('auth.signIn.forgotPasswordLink')}
+      </Link>
     </AuthPage>
   );
 }

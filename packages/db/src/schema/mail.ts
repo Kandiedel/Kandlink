@@ -14,7 +14,12 @@ import {
 import { createdAt, primaryId } from './types.ts';
 import { users } from './users.ts';
 
-export const mailKind = pgEnum('mail_kind', ['account_exists', 'email_verification']);
+export const mailKind = pgEnum('mail_kind', [
+  'account_exists',
+  'email_verification',
+  'password_reset',
+  'password_changed',
+]);
 
 /**
  * Account mails waiting for delivery (transactional outbox). Rows hold no address, content

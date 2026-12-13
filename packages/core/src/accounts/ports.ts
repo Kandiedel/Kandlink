@@ -68,10 +68,19 @@ export interface UserTokenRepository {
    */
   verifyEmail(tokenHash: Buffer, now: Date): Promise<string | null>;
   /**
-   * Whether `verifyEmail` would accept the token right now, without changing anything: for
-   * showing an expired or replaced link as such before the visitor presses the button.
+   * Whether the token is an unused, unexpired token of `purpose`, so `verifyEmail` or
+   * `resetPassword` would accept it right now. Changes nothing: for showing an expired or
+   * replaced link as such before the visitor submits the form.
    */
-  isEmailVerificationTokenOpen(tokenHash: Buffer, now: Date): Promise<boolean>;
+  isTokenOpen(tokenHash: Buffer, purpose: UserTokenPurpose, now: Date): Promise<boolean>;
+  /**
+   * In one transaction: marks the token as used if it is an unused, unexpired
+   * `password_reset` token, sets the new password hash, confirms the address (the link
+   * reached its inbox), removes the user's other reset and verification tokens and ends all
+   * of the user's sessions. Returns the user's ID, or `null` when the token does not
+   * qualify; then nothing changes.
+   */
+  resetPassword(tokenHash: Buffer, passwordHash: string, now: Date): Promise<string | null>;
 }
 
 export interface SessionRecord {

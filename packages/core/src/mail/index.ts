@@ -13,6 +13,8 @@ export type {
   MailRenderer,
   MailRequest,
   OutgoingMail,
+  PasswordChangedMail,
+  PasswordResetMail,
   QueuedMail,
   RecipientLimit,
   RenderedMail,

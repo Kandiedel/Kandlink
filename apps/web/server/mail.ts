@@ -1,4 +1,9 @@
-import { createEmailVerificationMail, createMailOutbox, startMailWorker } from '@kandlink/core';
+import {
+  createEmailVerificationMail,
+  createMailOutbox,
+  createPasswordResetMail,
+  startMailWorker,
+} from '@kandlink/core';
 import { connectionErrorHint, createMailOutboxRepository } from '@kandlink/db';
 import { createMailerFromEnv, createMailRenderer } from '@kandlink/mail';
 import { defineRateLimitRule } from '@kandlink/rate-limit';
@@ -31,6 +36,19 @@ export const recipientLimits = {
   }),
   email_verification: defineRateLimitRule({
     name: 'mail-email-verification',
+    limit: 3,
+    windowSeconds: 60 * 60,
+    whenUnavailable: 'deny',
+  }),
+  password_reset: defineRateLimitRule({
+    name: 'mail-password-reset',
+    limit: 3,
+    windowSeconds: 60 * 60,
+    whenUnavailable: 'deny',
+  }),
+  /** Follows a used reset link, so the reset limit already bounds it; this is a backstop. */
+  password_changed: defineRateLimitRule({
+    name: 'mail-password-changed',
     limit: 3,
     windowSeconds: 60 * 60,
     whenUnavailable: 'deny',
@@ -80,6 +98,15 @@ export function createAppMail({
       email_verification: createEmailVerificationMail({
         tokens,
         verifyUrl: (token) => absoluteUrl(site.origins.app, `/verify-email?token=${token}`),
+      }),
+      password_reset: createPasswordResetMail({
+        tokens,
+        resetUrl: (token) => absoluteUrl(site.origins.app, `/reset-password?token=${token}`),
+      }),
+      password_changed: (user) => ({
+        kind: 'password_changed',
+        username: user.username,
+        resetUrl: absoluteUrl(site.origins.app, '/forgot-password'),
       }),
     },
     recipientLimit: async (kind, recipient) => {

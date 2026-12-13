@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { mailKinds } from '@kandlink/core';
 import { eq } from 'drizzle-orm';
 import { afterAll, describe, expect, inject, it } from 'vitest';
 
@@ -40,6 +41,20 @@ async function rowsOf(userId: string) {
 }
 
 describe('mail outbox with PostgreSQL', () => {
+  it('stores every kind of mail the domain knows', async () => {
+    // Due far in the future, so no other test claims them.
+    const at = timeline(2990);
+    const userId = await createUser();
+    for (const kind of mailKinds) {
+      await outbox.add({ kind, userId, locale: 'en' }, at(0));
+    }
+    const rows = await rowsOf(userId);
+    expect(rows.map((row) => row.kind).sort()).toEqual([...mailKinds].sort());
+    for (const row of rows) {
+      await outbox.remove(row.id);
+    }
+  });
+
   it('claims due mails once, counts the attempt and hides them until the lease ends', async () => {
     const at = timeline(1991);
     const userId = await createUser();

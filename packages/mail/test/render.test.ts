@@ -77,3 +77,49 @@ describe('email verification mail', () => {
     expect(mail.text).toContain('Der Link funktioniert einmal und 1 Stunde lang.');
   });
 });
+
+describe('password reset mail', () => {
+  const reset = {
+    kind: 'password_reset',
+    username: 'finn',
+    resetUrl: 'https://app.example.com/reset-password?token=abc_DEF-123',
+    validForMinutes: 30,
+  } as const;
+
+  it('renders the link and its validity in English', () => {
+    const mail = render(reset, 'en');
+    expect(mail.subject).toBe('Reset your Testbrand password');
+    expect(mail.html).toContain('href="https://app.example.com/reset-password?token=abc_DEF-123"');
+    expect(mail.text).toContain(
+      'Choose a new password: https://app.example.com/reset-password?token=abc_DEF-123',
+    );
+    expect(mail.text).toContain('The link works once and for 30 minutes.');
+    expect(mail.text).toContain('Your password stays the same.');
+  });
+
+  it('renders the German mail', () => {
+    const mail = render(reset, 'de');
+    expect(mail.subject).toBe('Setze dein Testbrand-Passwort zurück');
+    expect(mail.text).toContain('Hallo finn,');
+    expect(mail.text).toContain('Der Link funktioniert einmal und 30 Minuten lang.');
+  });
+});
+
+describe('password changed mail', () => {
+  const changed = {
+    kind: 'password_changed',
+    username: 'finn',
+    resetUrl: 'https://app.example.com/forgot-password',
+  } as const;
+
+  it('tells the owner and links to a new reset, in English and German', () => {
+    const english = render(changed, 'en');
+    expect(english.subject).toBe('Your Testbrand password was changed');
+    expect(english.text).toContain('every device was signed out');
+    expect(english.text).toContain('Reset password: https://app.example.com/forgot-password');
+
+    const german = render(changed, 'de');
+    expect(german.subject).toBe('Dein Testbrand-Passwort wurde geändert');
+    expect(german.text).toContain('Passwort zurücksetzen: https://app.example.com/forgot-password');
+  });
+});

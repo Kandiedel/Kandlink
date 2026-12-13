@@ -39,6 +39,7 @@ export const de = {
     },
     errors: {
       email: {
+        required: 'Gib deine E-Mail-Adresse ein.',
         invalid: 'Gib eine gültige E-Mail-Adresse ein, zum Beispiel name@example.com.',
       },
       username: {
@@ -64,6 +65,9 @@ export const de = {
       failed: 'E-Mail-Adresse, Benutzername oder Passwort stimmen nicht.',
       noAccount: 'Noch kein Konto?',
       signUpLink: 'Konto erstellen',
+      forgotPasswordLink: 'Passwort vergessen?',
+      passwordChanged:
+        'Dein Passwort wurde geändert, und alle Geräte wurden abgemeldet. Melde dich mit dem neuen Passwort an.',
     },
     signUp: {
       title: 'Konto erstellen',
@@ -90,6 +94,37 @@ export const de = {
         'Jeder Link funktioniert nur einmal und läuft nach einem Tag ab, und eine neuere E-Mail ersetzt ältere Links. Melde dich an, um einen neuen Link anzufordern.',
       continueLink: 'Zu deinen Links',
       signInLink: 'Zur Anmeldung',
+    },
+    forgotPassword: {
+      title: 'Passwort zurücksetzen',
+      body: 'Gib die E-Mail-Adresse deines Kontos ein. Wir schicken dir einen Link, mit dem du ein neues Passwort wählst.',
+      submit: 'Link senden',
+      busy: 'Wird gesendet',
+      remembered: 'Doch wieder eingefallen?',
+      signInLink: 'Anmelden',
+    },
+    forgotPasswordSent: {
+      title: 'Schau in dein Postfach',
+      body: plural({
+        one: 'Wenn ein Konto diese Adresse verwendet, ist ein Link für ein neues Passwort unterwegs. Er funktioniert einmal und {count} Minute lang. Schau auch in den Spam-Ordner.',
+        other:
+          'Wenn ein Konto diese Adresse verwendet, ist ein Link für ein neues Passwort unterwegs. Er funktioniert einmal und {count} Minuten lang. Schau auch in den Spam-Ordner.',
+      }),
+      signInLink: 'Zur Anmeldung',
+    },
+    resetPassword: {
+      title: 'Wähle ein neues Passwort',
+      body: 'Nach der Änderung werden alle Geräte abgemeldet, die bei deinem Konto angemeldet sind.',
+      newPassword: 'Neues Passwort',
+      submit: 'Neues Passwort speichern',
+      busy: 'Wird gespeichert',
+      invalidTitle: 'Dieser Link funktioniert nicht mehr',
+      invalidBody: plural({
+        one: 'Jeder Link funktioniert nur einmal und {count} Minute lang, und eine neuere E-Mail ersetzt ältere Links. Fordere einen neuen Link an, wenn du noch einen brauchst.',
+        other:
+          'Jeder Link funktioniert nur einmal und {count} Minuten lang, und eine neuere E-Mail ersetzt ältere Links. Fordere einen neuen Link an, wenn du noch einen brauchst.',
+      }),
+      requestLink: 'Neuen Link anfordern',
     },
   },
   home: {
@@ -133,6 +168,29 @@ export const de = {
       ifNotYou:
         'Wenn du kein Konto angelegt hast, kannst du diese E-Mail ignorieren. Ohne Bestätigung bleibt die Adresse unbestätigt.',
       action: 'E-Mail-Adresse bestätigen',
+    },
+    passwordReset: {
+      subject: 'Setze dein {brand}-Passwort zurück',
+      preview: 'Wähle ein neues Passwort für dein {brand}-Konto.',
+      greeting: 'Hallo {username},',
+      body: 'Jemand möchte das Passwort deines {brand}-Kontos zurücksetzen. Mit dem Button unten wählst du ein neues.',
+      validity: plural({
+        one: 'Der Link funktioniert einmal und {count} Minute lang.',
+        other: 'Der Link funktioniert einmal und {count} Minuten lang.',
+      }),
+      ifNotYou:
+        'Wenn du das nicht angefordert hast, kannst du diese E-Mail ignorieren. Dein Passwort bleibt unverändert.',
+      action: 'Neues Passwort wählen',
+    },
+    passwordChanged: {
+      subject: 'Dein {brand}-Passwort wurde geändert',
+      preview: 'Alle Geräte wurden von deinem Konto abgemeldet.',
+      greeting: 'Hallo {username},',
+      body: 'Das Passwort deines {brand}-Kontos wurde gerade über einen Link zum Zurücksetzen geändert, und alle Geräte wurden abgemeldet.',
+      ifYou: 'Wenn du das warst, musst du nichts weiter tun.',
+      ifNotYou:
+        'Wenn du es nicht warst, setze dein Passwort sofort zurück und prüfe, wer Zugriff auf dein E-Mail-Postfach hat.',
+      action: 'Passwort zurücksetzen',
     },
   },
   preferences: {

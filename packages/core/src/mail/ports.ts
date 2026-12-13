@@ -21,14 +21,33 @@ export interface EmailVerificationMail {
   readonly validForHours: number;
 }
 
+/** Sent on request from the "forgot password" page: the link to choose a new password. */
+export interface PasswordResetMail {
+  readonly kind: 'password_reset';
+  readonly username: string;
+  readonly resetUrl: string;
+  readonly validForMinutes: number;
+}
+
+/** Sent after a password reset, so the owner notices a reset they did not make. */
+export interface PasswordChangedMail {
+  readonly kind: 'password_changed';
+  readonly username: string;
+  /** The "forgot password" page, to take the account back. */
+  readonly resetUrl: string;
+}
+
 /** Everything a template needs, by kind. Links are absolute URLs. */
-export type MailContent = AccountExistsMail | EmailVerificationMail;
+export type MailContent =
+  AccountExistsMail | EmailVerificationMail | PasswordResetMail | PasswordChangedMail;
 
 export type MailKind = MailContent['kind'];
 
 export const mailKinds = [
   'account_exists',
   'email_verification',
+  'password_reset',
+  'password_changed',
 ] as const satisfies readonly MailKind[];
 
 export interface RenderedMail {

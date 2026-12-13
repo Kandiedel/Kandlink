@@ -113,7 +113,7 @@ test.describe('without JavaScript', () => {
 test.describe('layout', () => {
   test.use({ viewport: { width: 320, height: 640 } });
 
-  for (const path of ['/login', '/signup']) {
+  for (const path of ['/login', '/signup', '/forgot-password']) {
     test(`${path} fits 320 px and keeps touch targets at least 44 px`, async ({ page }) => {
       await page.goto(path);
       const overflow = await page.evaluate(

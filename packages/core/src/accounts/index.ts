@@ -44,6 +44,21 @@ export {
   verifyPassword,
 } from './password.ts';
 export type { Argon2Parameters, PasswordVerification } from './password.ts';
+export {
+  createPasswordResetMail,
+  createPasswordResetService,
+  defaultPasswordResetPolicy,
+  passwordResetMinutes,
+} from './password-reset.ts';
+export type {
+  PasswordResetMailOptions,
+  PasswordResetPolicy,
+  PasswordResetService,
+  PasswordResetServiceOptions,
+  ResetPasswordFieldErrors,
+  ResetPasswordInput,
+  ResetPasswordResult,
+} from './password-reset.ts';
 export type {
   AccountUser,
   CreateUserResult,

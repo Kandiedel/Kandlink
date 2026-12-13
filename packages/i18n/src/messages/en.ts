@@ -39,6 +39,7 @@ export const en = {
     },
     errors: {
       email: {
+        required: 'Enter your email address.',
         invalid: 'Enter a valid email address, for example name@example.com.',
       },
       username: {
@@ -64,6 +65,9 @@ export const en = {
       failed: 'The email address, username or password is not correct.',
       noAccount: 'No account yet?',
       signUpLink: 'Create an account',
+      forgotPasswordLink: 'Forgot your password?',
+      passwordChanged:
+        'Your password has been changed, and every device was signed out. Sign in with the new password.',
     },
     signUp: {
       title: 'Create an account',
@@ -90,6 +94,37 @@ export const en = {
         'Each link works only once and expires after a day, and a newer email replaces older links. Sign in to request a new link.',
       continueLink: 'Go to your links',
       signInLink: 'Go to sign in',
+    },
+    forgotPassword: {
+      title: 'Reset your password',
+      body: 'Enter the email address of your account. We will send you a link to choose a new password.',
+      submit: 'Send link',
+      busy: 'Sending',
+      remembered: 'Remembered it?',
+      signInLink: 'Sign in',
+    },
+    forgotPasswordSent: {
+      title: 'Check your inbox',
+      body: plural({
+        one: 'If an account uses this address, a link to choose a new password is on its way. It works once and for {count} minute. Check your spam folder too.',
+        other:
+          'If an account uses this address, a link to choose a new password is on its way. It works once and for {count} minutes. Check your spam folder too.',
+      }),
+      signInLink: 'Go to sign in',
+    },
+    resetPassword: {
+      title: 'Choose a new password',
+      body: 'After the change, every device that is signed in to your account is signed out.',
+      newPassword: 'New password',
+      submit: 'Save new password',
+      busy: 'Saving',
+      invalidTitle: 'This link no longer works',
+      invalidBody: plural({
+        one: 'Each link works only once and for {count} minute, and a newer email replaces older links. Request a new link if you still need one.',
+        other:
+          'Each link works only once and for {count} minutes, and a newer email replaces older links. Request a new link if you still need one.',
+      }),
+      requestLink: 'Request a new link',
     },
   },
   home: {
@@ -133,6 +168,29 @@ export const en = {
       ifNotYou:
         'If you did not create an account, you can ignore this email. Without confirmation, the address stays unconfirmed.',
       action: 'Confirm email address',
+    },
+    passwordReset: {
+      subject: 'Reset your {brand} password',
+      preview: 'Choose a new password for your {brand} account.',
+      greeting: 'Hi {username},',
+      body: 'Someone asked to reset the password of your {brand} account. Choose a new password with the button below.',
+      validity: plural({
+        one: 'The link works once and for {count} minute.',
+        other: 'The link works once and for {count} minutes.',
+      }),
+      ifNotYou:
+        'If you did not ask for this, you can ignore this email. Your password stays the same.',
+      action: 'Choose a new password',
+    },
+    passwordChanged: {
+      subject: 'Your {brand} password was changed',
+      preview: 'Every device was signed out of your account.',
+      greeting: 'Hi {username},',
+      body: 'The password of your {brand} account was just changed with a reset link, and every device was signed out.',
+      ifYou: 'If that was you, there is nothing else to do.',
+      ifNotYou:
+        'If it was not you, reset your password right away and check who has access to your email inbox.',
+      action: 'Reset password',
     },
   },
   preferences: {

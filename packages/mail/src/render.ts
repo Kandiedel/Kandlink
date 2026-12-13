@@ -3,6 +3,8 @@ import { getTranslator } from '@kandlink/i18n';
 import { accountExistsLayout } from './templates/account-exists.ts';
 import { emailVerificationLayout } from './templates/email-verification.ts';
 import { renderLayout } from './templates/layout.ts';
+import { passwordChangedLayout } from './templates/password-changed.ts';
+import { passwordResetLayout } from './templates/password-reset.ts';
 
 import type { MailBrand } from './templates/brand.ts';
 import type { MailLayout } from './templates/layout.ts';
@@ -20,6 +22,10 @@ function layoutOf(
       return accountExistsLayout(content, translator, brand);
     case 'email_verification':
       return emailVerificationLayout(content, translator, brand);
+    case 'password_reset':
+      return passwordResetLayout(content, translator, brand);
+    case 'password_changed':
+      return passwordChangedLayout(content, translator, brand);
   }
 }
 

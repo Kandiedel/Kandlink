@@ -11,6 +11,7 @@ import type {
   SessionRepository,
   StoredUser,
   UserRepository,
+  UserTokenPurpose,
   UserTokenRecord,
   UserTokenRepository,
 } from './ports.ts';
@@ -137,9 +138,12 @@ export class InMemoryUserTokens implements UserTokenRepository {
   rows: StoredToken[] = [];
 
   private readonly users: InMemoryUsers;
+  private readonly sessions: InMemorySessions;
 
-  constructor(users: InMemoryUsers) {
+  /** A password reset changes the user and ends the sessions in the given storage. */
+  constructor(users: InMemoryUsers, sessions: InMemorySessions) {
     this.users = users;
+    this.sessions = sessions;
   }
 
   issue(token: UserTokenRecord) {
@@ -156,30 +160,46 @@ export class InMemoryUserTokens implements UserTokenRepository {
     return Promise.resolve();
   }
 
-  isEmailVerificationTokenOpen(tokenHash: Buffer, now: Date) {
-    return Promise.resolve(this.openEmailVerificationToken(tokenHash, now) !== undefined);
+  isTokenOpen(tokenHash: Buffer, purpose: UserTokenPurpose, now: Date) {
+    return Promise.resolve(this.openToken(tokenHash, purpose, now) !== undefined);
   }
 
   verifyEmail(tokenHash: Buffer, now: Date) {
-    const token = this.openEmailVerificationToken(tokenHash, now);
+    const token = this.openToken(tokenHash, 'email_verification', now);
     if (token === undefined) {
       return Promise.resolve(null);
     }
-    this.rows = this.rows
-      .filter(
-        (row) =>
-          row === token || row.userId !== token.userId || row.purpose !== 'email_verification',
-      )
-      .map((row) => (row === token ? { ...row, usedAt: now } : row));
+    this.useToken(token, ['email_verification'], now);
     this.users.confirmEmail(token.userId, now);
     return Promise.resolve(token.userId);
   }
 
-  private openEmailVerificationToken(tokenHash: Buffer, now: Date) {
+  async resetPassword(tokenHash: Buffer, passwordHash: string, now: Date) {
+    const token = this.openToken(tokenHash, 'password_reset', now);
+    if (token === undefined) {
+      return null;
+    }
+    this.useToken(token, ['password_reset', 'email_verification'], now);
+    await this.users.updatePasswordHash(token.userId, passwordHash);
+    this.users.confirmEmail(token.userId, now);
+    await this.sessions.deleteAllForUser(token.userId);
+    return token.userId;
+  }
+
+  /** Marks `token` as used and removes the user's other tokens of the given purposes. */
+  private useToken(token: StoredToken, removed: readonly UserTokenPurpose[], now: Date) {
+    this.rows = this.rows
+      .filter(
+        (row) => row === token || row.userId !== token.userId || !removed.includes(row.purpose),
+      )
+      .map((row) => (row === token ? { ...row, usedAt: now } : row));
+  }
+
+  private openToken(tokenHash: Buffer, purpose: UserTokenPurpose, now: Date) {
     return this.rows.find(
       (row) =>
         row.tokenHash.equals(tokenHash) &&
-        row.purpose === 'email_verification' &&
+        row.purpose === purpose &&
         row.usedAt === null &&
         row.expiresAt > now,
     );

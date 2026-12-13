@@ -102,10 +102,23 @@ finalized in the last project step. It will document, mapped to OWASP ASVS:
   answer, on opening and on submitting. Signed-in users with an unconfirmed address can
   request a new link (limited per recipient, see "Rate limiting"); the answer is always
   the same.
+- **Password reset:** the "forgot password" form takes only an email address and answers
+  every valid address with the same page after the same work (one lookup, and a row in
+  the outbox only when an account exists), so it reveals nothing about accounts. Requests
+  are limited per client address (5 per hour, 503 while Valkey is down) and the links per
+  recipient (3 per hour). The link works like the confirmation link: token created when
+  the mail is sent, only its SHA-256 digest stored, single use, 30 minutes, a newer mail
+  replaces older links, opening it changes nothing and the token travels in the form body.
+  A dead link fails before the new password is checked or hashed. Submitting a valid new
+  password (same rules as sign-up, including the breach check) uses the token, sets the
+  password, confirms the address (the link could only come from that inbox), removes the
+  other reset and confirmation links and ends every session of the account, in one
+  statement. Nobody is signed in by the reset: the visitor signs in again with the new
+  password. The owner then gets a "password changed" notice with a link to reset again.
 - **Redirect after sign-in** only to paths of the app itself (`/…`, never `//…`, `/\…` or
   absolute URLs).
-- **Logs:** sign-ins, sign-outs and created accounts are logged with the user ID; failed
-  sign-ins with the truncated client address only. Email addresses, usernames entered at
+- **Logs:** sign-ins, sign-outs, created accounts and password resets are logged with the
+  user ID; failed sign-ins and reset requests with the truncated client address only. Email addresses, usernames entered at
   sign-in and passwords are never logged.
 
 ### Logging (in place)
@@ -190,7 +203,7 @@ a root middleware, so no action can opt out:
   requests:
   - `allow` for general endpoints, so an outage does not take the site down.
   - `deny` with 503 for endpoints where unlimited attempts are a security risk (sign-in,
-    sign-up, and later password reset).
+    sign-up, password reset requests).
 - Current rules:
   - all web app form submissions (`web-mutation`): 60 per minute per client address,
     `allow` on outage. GET requests are not limited here.
@@ -199,10 +212,13 @@ a root middleware, so no action can opt out:
     username): 10 per 15 minutes, `deny` on outage. Counted whether the account exists or
     not, so the limit reveals nothing either. The subject is pseudonymized like addresses.
   - sign-up per client address (`sign-up-ip`): 5 per hour, `deny` on outage.
+  - password reset requests per client address (`password-reset-ip`): 5 per hour, `deny`
+    on outage. Counted for every request with a valid address, known or not.
   - account mails per recipient address, whoever triggers them and from wherever, checked
     by the mail worker, not the request (see "Email"): 1 "account already exists" notice
-    per 6 hours (`mail-account-exists`) and 3 confirmation links per hour
-    (`mail-email-verification`).
+    per 6 hours (`mail-account-exists`), 3 confirmation links per hour
+    (`mail-email-verification`), 3 reset links per hour (`mail-password-reset`) and 3
+    "password changed" notices per hour (`mail-password-changed`).
 - Limited requests get 429, unavailable ones 503, both with `Retry-After` and the
   translated error page. They are logged as warnings with method, path, truncated address
   and rule; Valkey connection errors are logged at most once per minute.

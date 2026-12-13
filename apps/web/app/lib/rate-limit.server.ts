@@ -46,6 +46,16 @@ export const rateLimitRules = {
     windowSeconds: 15 * 60,
     whenUnavailable: 'deny',
   }),
+  /**
+   * Reset links requested per client address. Each request may look up an account and send
+   * a mail, so without Valkey the form is refused (503).
+   */
+  passwordResetAddress: defineRateLimitRule({
+    name: 'password-reset-ip',
+    limit: 5,
+    windowSeconds: 60 * 60,
+    whenUnavailable: 'deny',
+  }),
   /** New accounts per client address, against mass registration. */
   signUpAddress: defineRateLimitRule({
     name: 'sign-up-ip',

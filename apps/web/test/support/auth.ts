@@ -1,6 +1,7 @@
 import {
   createAccountService,
   createEmailVerificationService,
+  createPasswordResetService,
   createSessionService,
   noBreachedPasswordCheck,
 } from '@kandlink/core';
@@ -30,7 +31,7 @@ export function createTestAuth(
   const users = new InMemoryUsers();
   const sessions = new InMemorySessions(users);
   const mail = new RecordingMailQueue();
-  const tokens = new InMemoryUserTokens(users);
+  const tokens = new InMemoryUserTokens(users, sessions);
   return {
     users,
     sessions,
@@ -46,6 +47,13 @@ export function createTestAuth(
       }),
       sessions: createSessionService({ sessions }),
       emailVerification: createEmailVerificationService({ tokens, mail }),
+      passwordReset: createPasswordResetService({
+        users,
+        tokens,
+        breachedPasswords,
+        mail,
+        argon2Parameters: fastArgon2,
+      }),
     },
   };
 }

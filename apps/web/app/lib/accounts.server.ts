@@ -3,8 +3,11 @@
 // to bundle a `.server` module into client code, so a mistake fails loudly at build time
 // instead of breaking the page in the browser.
 export {
+  checkEmail,
+  defaultPasswordResetPolicy,
   isSecretToken,
   isValidationError,
   parseLoginIdentifier,
   passwordMinLength,
+  passwordResetMinutes,
 } from '@kandlink/core';

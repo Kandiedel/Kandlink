@@ -1,6 +1,7 @@
 import {
   createAccountService,
   createEmailVerificationService,
+  createPasswordResetService,
   createPwnedPasswordsCheck,
   createSessionService,
   noBreachedPasswordCheck,
@@ -75,8 +76,14 @@ export function createAppAuthServices({
   });
   const sessions = createSessionService({ sessions: createSessionRepository(connection.db) });
   const emailVerification = createEmailVerificationService({ tokens, mail: mail.queue });
+  const passwordReset = createPasswordResetService({
+    users,
+    tokens,
+    breachedPasswords,
+    mail: mail.queue,
+  });
   return {
-    services: { accounts, sessions, emailVerification },
+    services: { accounts, sessions, emailVerification, passwordReset },
     mailWorker: mail.worker,
     close: () => connection.close(),
   };

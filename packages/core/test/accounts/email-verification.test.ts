@@ -5,7 +5,12 @@ import {
   createEmailVerificationService,
   digestSecretToken,
 } from '../../src/index.ts';
-import { InMemoryUsers, InMemoryUserTokens, RecordingMailQueue } from '../../src/testing.ts';
+import {
+  InMemorySessions,
+  InMemoryUsers,
+  InMemoryUserTokens,
+  RecordingMailQueue,
+} from '../../src/testing.ts';
 
 const hourMs = 3_600_000;
 
@@ -14,7 +19,7 @@ async function setup() {
   const now = () => new Date(clock);
   const users = new InMemoryUsers();
   await users.create({ email: 'finn@example.com', username: 'finn', passwordHash: '!' });
-  const tokens = new InMemoryUserTokens(users);
+  const tokens = new InMemoryUserTokens(users, new InMemorySessions(users));
   const mail = new RecordingMailQueue();
   const prepare = createEmailVerificationMail({
     tokens,

@@ -80,7 +80,7 @@ export interface EmailVerificationService {
 }
 
 export interface EmailVerificationServiceOptions {
-  readonly tokens: Pick<UserTokenRepository, 'verifyEmail' | 'isEmailVerificationTokenOpen'>;
+  readonly tokens: Pick<UserTokenRepository, 'verifyEmail' | 'isTokenOpen'>;
   readonly mail: MailQueue;
   readonly now?: () => Date;
 }
@@ -108,7 +108,7 @@ export function createEmailVerificationService({
     async isOpen(token) {
       return (
         isSecretToken(token) &&
-        (await tokens.isEmailVerificationTokenOpen(digestSecretToken(token), now()))
+        (await tokens.isTokenOpen(digestSecretToken(token), 'email_verification', now()))
       );
     },
   };

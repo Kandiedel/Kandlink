@@ -10,6 +10,7 @@ import type {
   AccountService,
   AccountUser,
   EmailVerificationService,
+  PasswordResetService,
   SessionService,
 } from '@kandlink/core';
 import type { MiddlewareFunction, RouterContextProvider } from 'react-router';
@@ -19,6 +20,7 @@ export interface AuthServices {
   readonly accounts: AccountService;
   readonly sessions: SessionService;
   readonly emailVerification: EmailVerificationService;
+  readonly passwordReset: PasswordResetService;
 }
 
 /** `null` when the app runs without its server, e.g. in tests without a database. */

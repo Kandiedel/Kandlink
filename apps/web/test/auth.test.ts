@@ -1,6 +1,11 @@
 // Sign-up, sign-in and sign-out through the real server build, with the real account and
 // session services on in-memory storage.
-import { createEmailVerificationMail } from '@kandlink/core';
+import {
+  createEmailVerificationMail,
+  createPasswordResetMail,
+  verifyPassword,
+} from '@kandlink/core';
+import { fastArgon2 } from '@kandlink/core/testing';
 import { preferenceCookieNames } from '@kandlink/i18n';
 import { createRequestHandler, RouterContextProvider } from 'react-router';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -116,7 +121,7 @@ async function signedInBrowser(): Promise<Browser> {
 }
 
 describe('form checks', () => {
-  it.each(['/signup', '/login'])(
+  it.each(['/signup', '/login', '/forgot-password'])(
     'leaves them to the server on %s, so the browser shows none of its own messages',
     async (path) => {
       const html = await (await new Browser().get(path)).text();
@@ -312,7 +317,7 @@ describe('signed-in pages', () => {
     expect(html).toContain('<title>Links · Testbrand</title>');
   });
 
-  it.each(['/login', '/signup', '/signup/done'])(
+  it.each(['/login', '/signup', '/signup/done', '/forgot-password', '/forgot-password/sent'])(
     'sends signed-in users from %s home',
     async (path) => {
       const browser = await signedInBrowser();
@@ -490,5 +495,165 @@ describe('email verification', () => {
     expect(response.status).toBe(302);
     expect(response.headers.get('location')).toMatch(/^\/login/);
     expect(auth.mail.requests).toEqual([]);
+  });
+});
+
+describe('password reset', () => {
+  const newPassword = 'a brand new passphrase';
+
+  async function createAccount() {
+    await signUp(new Browser(), { email: 'finn@example.com', username: 'finn', password });
+    auth.mail.requests.length = 0;
+  }
+
+  /** Issues a link like the mail worker does and returns its token. */
+  async function issueLink(mailId = 'mail-1'): Promise<string> {
+    const prepare = createPasswordResetMail({
+      tokens: auth.tokens,
+      resetUrl: (token) => `${appOrigin}/reset-password?token=${token}`,
+    });
+    const user = auth.users.byId(auth.users.rows[0]?.id ?? '');
+    if (user === undefined) {
+      throw new Error('no account');
+    }
+    const content = await prepare(user, mailId);
+    return new URL(content.resetUrl).searchParams.get('token') ?? '';
+  }
+
+  async function passwordWorks(secret: string): Promise<boolean> {
+    const hash = auth.users.rows[0]?.passwordHash ?? '';
+    return (await verifyPassword(hash, secret, fastArgon2)).valid;
+  }
+
+  it('is linked from the sign-in page', async () => {
+    const html = await (await new Browser().get('/login')).text();
+    expect(html).toMatch(/<a[^>]*href="\/forgot-password"[^>]*>Forgot your password\?<\/a>/);
+  });
+
+  it('answers known and unknown addresses alike, and sends a link only to an account', async () => {
+    await createAccount();
+    const browser = new Browser();
+    browser.cookies.set(preferenceCookieNames.locale, 'de');
+    for (const email of [' FINN@example.com ', 'nobody@example.com']) {
+      await browser.get('/forgot-password');
+      const response = await browser.post('/forgot-password', { email });
+      expect(response.status).toBe(303);
+      expect(response.headers.get('location')).toBe('/forgot-password/sent');
+    }
+    expect(auth.mail.requests).toEqual([
+      { kind: 'password_reset', userId: auth.users.rows[0]?.id, locale: 'de' },
+    ]);
+    const sent = await (await browser.get('/forgot-password/sent')).text();
+    expect(sent).toContain('>Schau in dein Postfach</h1>');
+    expect(sent).toContain('30 Minuten');
+  });
+
+  it('reports a missing or malformed address next to the field', async () => {
+    const browser = new Browser();
+    await browser.get('/forgot-password');
+    const empty = await browser.post('/forgot-password', { email: ' ' });
+    expect(empty.status).toBe(400);
+    expect(await empty.text()).toContain('Enter your email address.');
+    const malformed = await browser.post('/forgot-password', { email: 'finn@' });
+    expect(malformed.status).toBe(400);
+    const html = await malformed.text();
+    expect(html).toContain('Enter a valid email address');
+    expect(html).toContain('value="finn@"');
+    expect(auth.mail.requests).toEqual([]);
+  });
+
+  it('sets the new password, signs nobody in and tells the owner', async () => {
+    await createAccount();
+    const token = await issueLink();
+    const browser = new Browser();
+    const page = await (await browser.get(`/reset-password?token=${token}`)).text();
+    expect(page).toContain('>Choose a new password</h1>');
+    expect(page).toContain(`name="token" value="${token}"`);
+    expect(page).toMatch(/<form[^>]*action="\/reset-password"/);
+    expect(page).toMatch(/autocomplete="new-password"/i);
+
+    browser.cookies.set(preferenceCookieNames.locale, 'de');
+    const response = await browser.post('/reset-password', { token, password: newPassword });
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe('/login?reset=done');
+    expect(await passwordWorks(newPassword)).toBe(true);
+    expect(await passwordWorks(password)).toBe(false);
+    expect(auth.users.rows[0]?.emailVerifiedAt).toBeInstanceOf(Date);
+    expect(auth.mail.requests).toEqual([
+      { kind: 'password_changed', userId: auth.users.rows[0]?.id, locale: 'de' },
+    ]);
+    expect(browser.cookies.has('session')).toBe(false);
+
+    const login = await (await browser.get('/login?reset=done')).text();
+    expect(login).toMatch(/<p role="status"[^>]*>Dein Passwort wurde geändert/);
+    expect((await signIn(browser, 'finn', password)).status).toBe(400);
+    expect((await signIn(browser, 'finn', newPassword)).status).toBe(303);
+  });
+
+  it('ends every session of the account, the own one included', async () => {
+    const browser = await signedInBrowser();
+    const other = new Browser();
+    await signIn(other, 'finn');
+    const token = await issueLink();
+
+    await browser.get(`/reset-password?token=${token}`);
+    const response = await browser.post('/reset-password', { token, password: newPassword });
+    expect(response.headers.getSetCookie()).toContain(
+      'session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax',
+    );
+    expect(auth.sessions.rows.size).toBe(0);
+    for (const visitor of [browser, other]) {
+      const home = await visitor.get('/');
+      expect(home.status).toBe(302);
+      expect(home.headers.get('location')).toBe('/login');
+    }
+  });
+
+  it('refuses a weak password, keeps the link and works without JavaScript', async () => {
+    await createAccount();
+    breached.add(newPassword);
+    const token = await issueLink();
+    const browser = new Browser();
+    await browser.get(`/reset-password?token=${token}`);
+
+    for (const [secret, message] of [
+      ['short', 'Use at least 12 characters.'],
+      [newPassword, 'This password appears in a known data breach'],
+    ] as const) {
+      const response = await browser.post('/reset-password', { token, password: secret });
+      expect(response.status).toBe(400);
+      const html = await response.text();
+      expect(html).toContain(message);
+      // The page of the answer carries the token, so the visitor can try again.
+      expect(html).toContain(`name="token" value="${token}"`);
+    }
+    expect(await passwordWorks(password)).toBe(true);
+    expect(auth.mail.requests).toEqual([]);
+
+    const retried = await browser.post('/reset-password', { token, password: `${newPassword}!` });
+    expect(retried.status).toBe(303);
+  });
+
+  it('says at once when a link is used, replaced, unknown or malformed, without a form', async () => {
+    await createAccount();
+    const replaced = await issueLink('mail-1');
+    const token = await issueLink('mail-2');
+    const browser = new Browser();
+    await browser.get(`/reset-password?token=${token}`);
+    await browser.post('/reset-password', { token, password: newPassword });
+
+    for (const link of [token, replaced, 'A'.repeat(43), 'nope']) {
+      const page = await (await browser.get(`/reset-password?token=${link}`)).text();
+      expect(page).toContain('>This link no longer works</h1>');
+      expect(page).toContain('href="/forgot-password"');
+      expect(page).not.toContain('name="password"');
+      // The page reads the same whatever the reason.
+      expect(page).not.toMatch(/expired|replaced|already/i);
+    }
+
+    const again = await browser.post('/reset-password', { token, password: `${newPassword}!` });
+    expect(again.status).toBe(400);
+    expect(await again.text()).toContain('>This link no longer works</h1>');
+    expect(await passwordWorks(newPassword)).toBe(true);
   });
 });

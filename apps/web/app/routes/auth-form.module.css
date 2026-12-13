@@ -14,3 +14,21 @@
   border-radius: var(--radius-ctrl);
   color: var(--color-text);
 }
+
+/* A form-level confirmation: something worked, nothing needs fixing. */
+.status {
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-control) solid var(--color-line);
+  border-inline-start: var(--space-1) solid var(--color-accent);
+  border-radius: var(--radius-ctrl);
+  color: var(--color-text);
+}
+
+/* A secondary link next to a form, e.g. "Forgot your password?", with a full touch target. */
+.aside {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  min-height: var(--touch-target);
+  font-weight: var(--font-weight-semibold);
+}
