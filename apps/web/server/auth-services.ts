@@ -13,8 +13,12 @@ import {
 import { parseEnv } from '@kandlink/site-config';
 import { z } from 'zod';
 
+import { createAppMail } from './mail.ts';
+
 import type { AuthServices } from '../app/lib/session.server.ts';
+import type { MailWorker } from '@kandlink/core';
 import type { Logger } from '@kandlink/logger';
+import type { RateLimiter } from '@kandlink/rate-limit';
 import type { EnvSource, SiteConfig } from '@kandlink/site-config';
 
 const authEnvSchema = z.object({
@@ -23,20 +27,31 @@ const authEnvSchema = z.object({
 
 export interface AppAuthServices {
   readonly services: AuthServices;
-  /** Closes the database pool (graceful shutdown). */
+  /** The background worker that delivers account mails. */
+  readonly mailWorker: MailWorker;
+  /** Closes the database pool (graceful shutdown, after stopping the mail worker). */
   readonly close: () => Promise<void>;
+}
+
+export interface AppAuthServicesOptions {
+  readonly env: EnvSource;
+  readonly site: SiteConfig;
+  readonly rateLimiter: RateLimiter;
+  readonly logger: Pick<Logger, 'info' | 'warn' | 'error'>;
 }
 
 /**
  * Connects to PostgreSQL with the least-privilege app role (`DATABASE_URL`) and builds the
- * account and session services. The pool connects lazily, so the app starts even while the
- * database is still coming up; requests that need it fail until it is reachable.
+ * account and session services and the account mails. The pool connects lazily, so the app
+ * starts even while the database is still coming up; requests that need it fail until it is
+ * reachable.
  */
-export function createAppAuthServices(
-  env: EnvSource,
-  site: Pick<SiteConfig, 'brand'>,
-  logger: Pick<Logger, 'warn'>,
-): AppAuthServices {
+export function createAppAuthServices({
+  env,
+  site,
+  rateLimiter,
+  logger,
+}: AppAuthServicesOptions): AppAuthServices {
   const { PASSWORD_BREACH_CHECK } = parseEnv(authEnvSchema, env);
   const connection = createDatabase({ url: loadDatabaseUrl(env), applicationName: 'web' });
   const breachedPasswords =
@@ -47,13 +62,20 @@ export function createAppAuthServices(
           },
         })
       : noBreachedPasswordCheck;
+  const users = createUserRepository(connection.db);
+  const mail = createAppMail({ env, site, db: connection.db, users, rateLimiter, logger });
   const accounts = createAccountService({
-    users: createUserRepository(connection.db),
+    users,
     breachedPasswords,
+    mail: mail.queue,
     extraReservedUsernames: brandUsernames(site.brand),
   });
   const sessions = createSessionService({ sessions: createSessionRepository(connection.db) });
-  return { services: { accounts, sessions }, close: () => connection.close() };
+  return {
+    services: { accounts, sessions },
+    mailWorker: mail.worker,
+    close: () => connection.close(),
+  };
 }
 
 /** The product and parent brand must not be taken as usernames by anyone. */

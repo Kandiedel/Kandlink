@@ -3,7 +3,11 @@ import { z } from 'zod';
 import { requiredString } from './env.ts';
 
 export const nodeEnvironments = ['development', 'test', 'production'] as const;
-export const mailProviders = ['resend'] as const;
+/**
+ * `resend` sends through Resend. `file` writes each mail to a local directory instead, for
+ * development and tests; production refuses it.
+ */
+export const mailProviders = ['resend', 'file'] as const;
 
 /**
  * An origin such as `https://app.example.com`: scheme, host and optional port only.

@@ -84,6 +84,22 @@ export const de = {
     emptyTitle: 'Noch keine Links',
     emptyBody: 'Die Kurzlinks, die du erstellst, erscheinen hier.',
   },
+  mail: {
+    footer: {
+      reason: 'Du bekommst diese E-Mail, weil ein {brand}-Konto diese Adresse verwendet.',
+      product: '{brand} · ein Produkt von {parent}',
+    },
+    accountExists: {
+      subject: 'Dein {brand}-Konto gibt es schon',
+      preview: 'Jemand wollte sich mit dieser Adresse erneut registrieren.',
+      greeting: 'Hallo {username},',
+      body: 'Gerade hat jemand versucht, mit dieser E-Mail-Adresse ein neues {brand}-Konto anzulegen. Dein bestehendes Konto bleibt unverändert, ein neues wurde nicht angelegt.',
+      ifYou: 'Wenn du das warst, melde dich einfach mit deinem bestehenden Konto an.',
+      ifNotYou:
+        'Wenn du es nicht warst, kannst du diese E-Mail ignorieren. Auf diesem Weg bekommt niemand Zugriff auf dein Konto.',
+      action: 'Anmelden',
+    },
+  },
   preferences: {
     title: 'Einstellungen',
     language: {

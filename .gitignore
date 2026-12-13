@@ -18,6 +18,9 @@ playwright-report/
 test-results/
 blob-report/
 
+# Mails written by MAIL_PROVIDER=file (local development and end-to-end tests)
+.mail/
+
 # Environment files: only the documented template is committed.
 .env
 .env.*

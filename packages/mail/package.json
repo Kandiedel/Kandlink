@@ -1,0 +1,28 @@
+{
+  "name": "@kandlink/mail",
+  "version": "0.0.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "description": "Mail templates (EN/DE) and the delivery adapters: Resend, and files for development.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@kandlink/core": "workspace:*",
+    "@kandlink/i18n": "workspace:*",
+    "@kandlink/site-config": "workspace:*",
+    "@kandlink/ui": "workspace:*",
+    "resend": "6.44.0",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@kandlink/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

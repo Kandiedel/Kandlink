@@ -1,0 +1,123 @@
+import { randomUUID } from 'node:crypto';
+
+import { eq } from 'drizzle-orm';
+import { afterAll, describe, expect, inject, it } from 'vitest';
+
+import { createDatabase } from '../src/client.ts';
+import { createMailOutboxRepository } from '../src/repositories/mail-outbox.ts';
+import { mailOutbox, users } from '../src/schema/index.ts';
+
+// Runs as the least-privilege app role, like the web app's mail worker.
+const connection = createDatabase({ url: inject('databaseUrls').appUrl, applicationName: 'test' });
+const { db } = connection;
+const outbox = createMailOutboxRepository(db);
+
+afterAll(() => connection.close());
+
+async function createUser() {
+  const suffix = randomUUID().slice(0, 8);
+  const [user] = await db
+    .insert(users)
+    .values({ email: `mail-${suffix}@example.com`, username: `mail_${suffix}`, passwordHash: '!' })
+    .returning({ id: users.id });
+  if (user === undefined) {
+    throw new Error('insert returned no row');
+  }
+  return user.id;
+}
+
+/**
+ * Each test queues its mails in a year of its own in the past and claims at that time, so
+ * it only ever sees its own mails, never those of other tests (which are due now).
+ */
+function timeline(year: number) {
+  const start = new Date(Date.UTC(year, 0, 1));
+  return (ms: number) => new Date(start.getTime() + ms);
+}
+
+async function rowsOf(userId: string) {
+  return db.select().from(mailOutbox).where(eq(mailOutbox.userId, userId));
+}
+
+describe('mail outbox with PostgreSQL', () => {
+  it('claims due mails once, counts the attempt and hides them until the lease ends', async () => {
+    const at = timeline(1991);
+    const userId = await createUser();
+    await outbox.add({ kind: 'account_exists', userId, locale: 'de' }, at(0));
+
+    const claimed = await outbox.claimDue({ now: at(0), leaseUntil: at(60_000), limit: 100 });
+    expect(claimed).toHaveLength(1);
+    expect(claimed).toMatchObject([
+      {
+        kind: 'account_exists',
+        userId,
+        locale: 'de',
+        attempts: 1,
+        admitted: false,
+      },
+    ]);
+    const again = await outbox.claimDue({ now: at(59_999), leaseUntil: at(120_000), limit: 100 });
+    expect(again).toEqual([]);
+
+    const afterLease = await outbox.claimDue({ now: at(60_000), leaseUntil: at(1e6), limit: 100 });
+    expect(afterLease).toMatchObject([{ id: claimed[0]?.id, attempts: 2 }]);
+  });
+
+  it('never hands the same mail to two workers claiming at the same time', async () => {
+    const at = timeline(1992);
+    const userId = await createUser();
+    for (let index = 0; index < 6; index += 1) {
+      await outbox.add({ kind: 'account_exists', userId, locale: 'en' }, at(index));
+    }
+    const claims = await Promise.all(
+      [1, 2, 3].map(() => outbox.claimDue({ now: at(10), leaseUntil: at(60_000), limit: 2 })),
+    );
+    // Every worker gets its full batch, and no mail appears twice.
+    expect(claims.map((claim) => claim.length)).toEqual([2, 2, 2]);
+    expect(new Set(claims.flat().map((mail) => mail.id)).size).toBe(6);
+  });
+
+  it('reschedules, admits and removes mails', async () => {
+    const at = timeline(1993);
+    const userId = await createUser();
+    await outbox.add({ kind: 'account_exists', userId, locale: 'en' }, at(0));
+    const [row] = await rowsOf(userId);
+    if (row === undefined) {
+      throw new Error('mail was not queued');
+    }
+
+    await outbox.reschedule(row.id, at(5_000));
+    await outbox.admit(row.id);
+    expect(await rowsOf(userId)).toMatchObject([{ nextAttemptAt: at(5_000), admitted: true }]);
+
+    await outbox.remove(row.id);
+    expect(await rowsOf(userId)).toEqual([]);
+  });
+
+  it('stores no address or content and disappears with the account', async () => {
+    const at = timeline(1994);
+    const userId = await createUser();
+    await outbox.add({ kind: 'account_exists', userId, locale: 'en' }, at(0));
+    const [row] = await rowsOf(userId);
+    expect(Object.keys(row ?? {}).sort()).toEqual([
+      'admitted',
+      'attempts',
+      'createdAt',
+      'id',
+      'kind',
+      'locale',
+      'nextAttemptAt',
+      'userId',
+    ]);
+
+    await db.delete(users).where(eq(users.id, userId));
+    expect(await rowsOf(userId)).toEqual([]);
+  });
+
+  it('accepts only supported languages', async () => {
+    const userId = await createUser();
+    await expect(
+      db.insert(mailOutbox).values({ kind: 'account_exists', userId, locale: 'fr' }),
+    ).rejects.toThrow();
+  });
+});

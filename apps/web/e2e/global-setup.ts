@@ -4,13 +4,14 @@
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 import { startTestDatabase } from '@kandlink/db/testing';
 import { startTestValkey } from '@kandlink/rate-limit/testing';
 
-import { appEnvironment, e2ePort } from './support/environment.ts';
+import { appEnvironment, e2ePort, mailDirectory } from './support/environment.ts';
 
 import type { ChildProcess } from 'node:child_process';
 
@@ -21,6 +22,8 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   if (!existsSync(`${appRoot}build/server/index.js`)) {
     throw new Error('The web app is not built. Run the tests with `pnpm test:e2e`.');
   }
+  // Mails of earlier runs must not satisfy the assertions of this one.
+  await rm(mailDirectory, { recursive: true, force: true });
   const [database, valkey] = await Promise.all([startTestDatabase(), startTestValkey()]);
   const server = spawn(process.execPath, ['server.ts'], {
     cwd: appRoot,

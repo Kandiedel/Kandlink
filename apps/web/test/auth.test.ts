@@ -1,5 +1,6 @@
 // Sign-up, sign-in and sign-out through the real server build, with the real account and
 // session services on in-memory storage.
+import { preferenceCookieNames } from '@kandlink/i18n';
 import { createRequestHandler, RouterContextProvider } from 'react-router';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -133,6 +134,7 @@ describe('sign-up', () => {
     expect(response.status).toBe(303);
     expect(response.headers.get('location')).toBe('/signup/done');
     expect(auth.users.rows).toMatchObject([{ email: 'Finn@Example.com', username: 'finn' }]);
+    expect(auth.mail.requests).toEqual([]);
     // No automatic sign-in.
     expect(response.headers.get('set-cookie')).toBeNull();
 
@@ -150,6 +152,18 @@ describe('sign-up', () => {
     expect(response.status).toBe(303);
     expect(response.headers.get('location')).toBe('/signup/done');
     expect(auth.users.rows).toHaveLength(1);
+    // Only the owner of the address learns about it, by mail.
+    expect(auth.mail.requests).toEqual([
+      { kind: 'account_exists', userId: auth.users.rows[0]?.id, locale: 'en' },
+    ]);
+  });
+
+  it('writes the notice for a taken address in the language of the form', async () => {
+    await signUp(new Browser(), { email: 'finn@example.com', username: 'finn', password });
+    const browser = new Browser();
+    browser.cookies.set(preferenceCookieNames.locale, 'de');
+    await signUp(browser, { email: 'finn@example.com', username: 'someone', password });
+    expect(auth.mail.requests).toMatchObject([{ kind: 'account_exists', locale: 'de' }]);
   });
 
   it('reports invalid fields next to them and keeps the entries', async () => {

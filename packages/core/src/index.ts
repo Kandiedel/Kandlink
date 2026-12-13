@@ -15,3 +15,4 @@ export {
 export type { ErrorCode, FieldErrors, PublicError } from './errors.ts';
 
 export * from './accounts/index.ts';
+export * from './mail/index.ts';

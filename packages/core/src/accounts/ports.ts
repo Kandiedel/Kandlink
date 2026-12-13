@@ -30,6 +30,7 @@ export type CreateUserResult =
   | { readonly created: false; readonly conflict: 'email' | 'username' };
 
 export interface UserRepository {
+  findById(id: string): Promise<AccountUser | null>;
   /** Case-insensitive. */
   findByEmail(email: string): Promise<StoredUser | null>;
   /** Expects a normalized (lower-case) username. */

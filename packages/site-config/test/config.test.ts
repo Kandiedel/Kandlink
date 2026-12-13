@@ -147,6 +147,18 @@ describe('loadSiteConfig', () => {
     ]);
   });
 
+  it('writes mails to disk only outside production', () => {
+    expect(issuesFor({ ...validEnv, MAIL_PROVIDER: 'file' })).toEqual([
+      'MAIL_PROVIDER: "file" only writes mails to disk and is not allowed in production',
+    ]);
+    const development = {
+      ...validEnv,
+      NODE_ENV: 'development',
+      MAIL_PROVIDER: 'file',
+    } satisfies EnvSource;
+    expect(loadSiteConfig(development).mail.provider).toBe('file');
+  });
+
   it('requires distinct hosts', () => {
     expect(issuesFor({ ...validEnv, API_ORIGIN: 'https://app.example.com' })).toEqual([
       'SITE_ORIGIN, APP_ORIGIN, API_ORIGIN and SHORT_LINK_ORIGIN must use different hosts',

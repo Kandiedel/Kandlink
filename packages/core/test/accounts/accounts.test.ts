@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import * as password from '../../src/accounts/password.ts';
 import { createAccountService, ValidationError } from '../../src/index.ts';
-import { fastArgon2, InMemoryUsers } from '../../src/accounts/testing.ts';
+import { fastArgon2, InMemoryUsers, RecordingMailQueue } from '../../src/testing.ts';
 
 import type { BreachedPasswordCheck } from '../../src/index.ts';
 
@@ -10,19 +10,22 @@ const validInput = {
   email: 'finn@example.com',
   username: 'finn',
   password: 'correct horse battery staple',
-};
+  locale: 'en',
+} as const;
 
 function setup(breached = false) {
   const users = new InMemoryUsers();
   const isBreached = vi.fn(() => Promise.resolve(breached));
   const breachedPasswords: BreachedPasswordCheck = { isBreached };
+  const mail = new RecordingMailQueue();
   const accounts = createAccountService({
     users,
     breachedPasswords,
+    mail,
     extraReservedUsernames: new Set(['testbrand']),
     argon2Parameters: fastArgon2,
   });
-  return { users, accounts, isBreached };
+  return { users, accounts, isBreached, mail };
 }
 
 async function fieldErrorsOf(promise: Promise<unknown>) {
@@ -36,7 +39,7 @@ async function fieldErrorsOf(promise: Promise<unknown>) {
 
 describe('signUp', () => {
   it('creates an unverified user with a normalized username and a hashed password', async () => {
-    const { users, accounts } = setup();
+    const { users, accounts, mail } = setup();
     const result = await accounts.signUp({ ...validInput, username: ' Finn ' });
     expect(result).toMatchObject({
       outcome: 'created',
@@ -45,12 +48,15 @@ describe('signUp', () => {
     expect(result.outcome === 'created' && 'passwordHash' in result.user).toBe(false);
     expect(users.rows[0]?.passwordHash).toMatch(/^\$argon2id\$/);
     expect(users.rows[0]?.passwordHash).not.toContain(validInput.password);
+    expect(mail.requests).toEqual([]);
   });
 
   it('reports every invalid field at once', async () => {
     const { accounts } = setup();
     expect(
-      await fieldErrorsOf(accounts.signUp({ email: 'nope', username: 'a', password: 'short' })),
+      await fieldErrorsOf(
+        accounts.signUp({ email: 'nope', username: 'a', password: 'short', locale: 'en' }),
+      ),
     ).toEqual({
       email: ['email.invalid'],
       username: ['username.invalid'],
@@ -76,18 +82,19 @@ describe('signUp', () => {
     expect(isBreached).toHaveBeenCalledTimes(1);
   });
 
-  it('says openly that a username is taken, in any case', async () => {
-    const { accounts } = setup();
+  it('says openly that a username is taken, in any case, and sends no mail', async () => {
+    const { accounts, mail } = setup();
     await accounts.signUp(validInput);
     expect(
       await fieldErrorsOf(
         accounts.signUp({ ...validInput, email: 'other@example.com', username: 'FINN' }),
       ),
     ).toEqual({ username: ['username.taken'] });
+    expect(mail.requests).toEqual([]);
   });
 
   it('answers a taken email address like a new one and hashes in both cases', async () => {
-    const { users, accounts } = setup();
+    const { users, accounts, mail } = setup();
     await accounts.signUp(validInput);
     const hash = vi.spyOn(password, 'hashPassword');
     try {
@@ -95,6 +102,7 @@ describe('signUp', () => {
         ...validInput,
         email: 'FINN@example.com',
         username: 'someone_else',
+        locale: 'de',
       });
       expect(result).toEqual({ outcome: 'emailTaken', email: 'FINN@example.com' });
       expect(hash).toHaveBeenCalledOnce();
@@ -102,6 +110,19 @@ describe('signUp', () => {
       hash.mockRestore();
     }
     expect(users.rows).toHaveLength(1);
+    // The owner learns about it, in the language of the person who tried.
+    expect(mail.requests).toEqual([
+      { kind: 'account_exists', userId: users.rows[0]?.id, locale: 'de' },
+    ]);
+  });
+
+  it('sends no notice when a taken username is the only conflict reported', async () => {
+    const { accounts, mail } = setup();
+    await accounts.signUp(validInput);
+    expect(
+      await fieldErrorsOf(accounts.signUp({ ...validInput, email: 'FINN@example.com' })),
+    ).toEqual({ username: ['username.taken'] });
+    expect(mail.requests).toEqual([]);
   });
 });
 

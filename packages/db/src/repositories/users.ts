@@ -24,6 +24,11 @@ const storedUserColumns = {
 /** PostgreSQL implementation of the account services' user storage. */
 export function createUserRepository(db: Database): UserRepository {
   return {
+    async findById(id) {
+      const [row] = await db.select(storedUserColumns).from(users).where(eq(users.id, id));
+      return row === undefined ? null : toAccountUser(row);
+    },
+
     async findByEmail(email) {
       // `email` is citext, so this comparison ignores case.
       const [row] = await db.select(storedUserColumns).from(users).where(eq(users.email, email));

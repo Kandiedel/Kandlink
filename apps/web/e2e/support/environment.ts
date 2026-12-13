@@ -1,5 +1,6 @@
 // The fixed public side of the end-to-end environment, shared by the Playwright config, the
 // global setup and the tests. Everything secret is generated per run in global-setup.ts.
+import { fileURLToPath } from 'node:url';
 
 /** Where the app server listens during the run. Browsers reach it through `appOrigin`. */
 export const e2ePort = 5190;
@@ -12,6 +13,9 @@ export const appOrigin = `http://app.e2e.localhost:${String(e2ePort)}`;
 
 export const brandName = 'Testbrand';
 
+/** Where the server writes its mails (`MAIL_PROVIDER=file`); emptied before every run. */
+export const mailDirectory = fileURLToPath(new URL('../.mail/', import.meta.url));
+
 /** Configuration of the app server, apart from the generated secrets and service URLs. */
 export const appEnvironment = {
   NODE_ENV: 'test',
@@ -23,7 +27,8 @@ export const appEnvironment = {
   APP_ORIGIN: appOrigin,
   API_ORIGIN: `http://api.e2e.localhost:${String(e2ePort + 2)}`,
   SHORT_LINK_ORIGIN: `http://short.localhost:${String(e2ePort + 3)}`,
-  MAIL_PROVIDER: 'resend',
+  MAIL_PROVIDER: 'file',
+  MAIL_FILE_DIRECTORY: mailDirectory,
   MAIL_FROM_ADDRESS: 'no-reply@mail.e2e.localhost',
   MAIL_FROM_NAME: brandName,
   HOST: '127.0.0.1',

@@ -20,6 +20,10 @@ export const fastArgon2: Argon2Parameters = { memory: 1024, passes: 1, paralleli
 export class InMemoryUsers implements UserRepository {
   readonly rows: StoredUser[] = [];
 
+  findById(id: string) {
+    return Promise.resolve(this.byId(id) ?? null);
+  }
+
   findByEmail(email: string) {
     const lower = email.toLowerCase();
     return Promise.resolve(this.rows.find((row) => row.email.toLowerCase() === lower) ?? null);

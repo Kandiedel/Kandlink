@@ -1,3 +1,4 @@
+import { resolvePreferences } from '@kandlink/i18n';
 import { Button, TextField } from '@kandlink/ui';
 import { data, Form, Link, redirect, useNavigation } from 'react-router';
 
@@ -37,6 +38,8 @@ export async function action({ request, context }: Route.ActionArgs) {
     email: formValue(form, 'email') ?? '',
     username: formValue(form, 'username') ?? '',
     password: formValue(form, 'password') ?? '',
+    // The language of the page the form was sent from; a taken address gets its notice in it.
+    locale: resolvePreferences(request.headers).locale,
   };
 
   await enforceRateLimit(
@@ -50,7 +53,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     if (result.outcome === 'created') {
       logger.info({ userId: result.user.id }, 'Account created');
     } else {
-      // Never the address itself; step 10 notifies its owner.
+      // Never the address itself. Its owner gets a notice by mail instead.
       logger.info('Sign-up with an address that already has an account');
     }
   } catch (error) {

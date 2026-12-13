@@ -13,6 +13,7 @@ A production-grade, privacy-friendly URL shortener.
 | `packages/core`          | Domain logic shared by all apps                |
 | `packages/db`            | Database schema, migrations and client         |
 | `packages/logger`        | Structured logging with redaction              |
+| `packages/mail`          | Mail templates (EN/DE), Resend and file sender |
 | `packages/ui`            | Design tokens and shared UI components         |
 | `packages/i18n`          | Typed translations (EN/DE), preference cookies |
 | `packages/tsconfig`      | Shared TypeScript configurations               |
@@ -131,6 +132,14 @@ Generate each one separately per environment and never reuse the placeholders:
 openssl rand -base64 32
 ```
 
+## Email
+
+The web app sends account mails through an outbox in PostgreSQL and a background worker
+(see [docs/email.md](docs/email.md), also for the Resend and DNS setup). For local
+development set `MAIL_PROVIDER=file`, as in `.env.example`: mails are then written to
+`apps/web/.mail/` instead of being sent. Open the `.html` files in a browser to see them.
+`MAIL_PROVIDER=resend` needs `RESEND_API_KEY`; without it the app does not start.
+
 ## Configuration
 
 All domains, origins, brand names and email sender settings come from environment
@@ -163,7 +172,7 @@ fails if a configured domain is written anywhere outside `.env.example`,
 ## End-to-end tests
 
 Playwright drives real browsers through the web app: sign-up, sign-in and sign-out, error
-states, a run without JavaScript, the layout at 320 px and touch targets. Every test runs on
+states, account mails, a run without JavaScript, the layout at 320 px and touch targets. Every test runs on
 three devices: an iPhone (WebKit), a Pixel (Chromium) and a desktop (Chromium). Each test
 fails on Content Security Policy violations and uncaught errors in the page.
 
@@ -171,6 +180,7 @@ The tests start their own environment and never touch `.env` or the local databa
 PostgreSQL and Valkey in containers (Testcontainers, so Docker must be running) and the
 production build of the app on `http://app.e2e.localhost:5190`. Each test sends its own
 `X-Forwarded-For` address, so the rate limits stay active without tests blocking each other.
+Mails are written to `apps/web/e2e/.mail/` (`MAIL_PROVIDER=file`), where the tests read them.
 
 ```sh
 pnpm --filter @kandlink/web exec playwright install chromium webkit   # once per version

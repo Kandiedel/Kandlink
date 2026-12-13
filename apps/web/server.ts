@@ -21,7 +21,12 @@ const development = values.dev;
 const config = loadServerConfig(process.env, { development });
 const appRoot = fileURLToPath(new URL('.', import.meta.url));
 const { limiter: rateLimiter } = createAppRateLimiter(process.env, siteConfig.environment, logger);
-const { services: authServices } = createAppAuthServices(process.env, siteConfig, logger);
+const { services: authServices } = createAppAuthServices({
+  env: process.env,
+  site: siteConfig,
+  rateLimiter,
+  logger,
+});
 
 const httpServer = createServer();
 const onError = (error: unknown) => {

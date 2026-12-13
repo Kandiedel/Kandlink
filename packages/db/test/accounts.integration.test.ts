@@ -11,9 +11,10 @@ import { eq } from 'drizzle-orm';
 import { afterAll, describe, expect, inject, it } from 'vitest';
 
 import { createDatabase } from '../src/client.ts';
+import { createMailOutboxRepository } from '../src/repositories/mail-outbox.ts';
 import { createSessionRepository } from '../src/repositories/sessions.ts';
 import { createUserRepository } from '../src/repositories/users.ts';
-import { sessions, users } from '../src/schema/index.ts';
+import { mailOutbox, sessions, users } from '../src/schema/index.ts';
 import { SEED_PASSWORD, SEED_USERS, seedDevelopmentData } from '../src/seed.ts';
 
 import type { Argon2Parameters } from '@kandlink/core';
@@ -27,15 +28,22 @@ afterAll(() => connection.close());
 const fastArgon2: Argon2Parameters = { memory: 1024, passes: 1, parallelism: 1 };
 const password = 'correct horse battery staple';
 const userRepository = createUserRepository(db);
+const outbox = createMailOutboxRepository(db);
 const accounts = createAccountService({
   users: userRepository,
   breachedPasswords: noBreachedPasswordCheck,
+  mail: { enqueue: (request) => outbox.add(request, new Date()) },
   argon2Parameters: fastArgon2,
 });
 
 function uniqueInput() {
   const suffix = randomUUID().slice(0, 8);
-  return { email: `user-${suffix}@example.com`, username: `user_${suffix}`, password };
+  return {
+    email: `user-${suffix}@example.com`,
+    username: `user_${suffix}`,
+    password,
+    locale: 'en',
+  } as const;
 }
 
 async function signUpNew() {
@@ -51,13 +59,22 @@ describe('sign-up with PostgreSQL', () => {
   it('stores the account and answers a taken address (any case) without a second row', async () => {
     const { input, user } = await signUpNew();
     expect(user).toMatchObject({ username: input.username, role: 'user', emailVerifiedAt: null });
+    expect(await db.$count(mailOutbox, eq(mailOutbox.userId, user.id))).toBe(0);
 
     const again = await accounts.signUp({
       ...uniqueInput(),
       email: input.email.toUpperCase(),
+      locale: 'de',
     });
     expect(again).toEqual({ outcome: 'emailTaken', email: input.email.toUpperCase() });
     expect(await db.$count(users, eq(users.email, input.email))).toBe(1);
+    // The notice for the owner is queued, without address or content.
+    expect(
+      await db
+        .select({ kind: mailOutbox.kind, locale: mailOutbox.locale })
+        .from(mailOutbox)
+        .where(eq(mailOutbox.userId, user.id)),
+    ).toEqual([{ kind: 'account_exists', locale: 'de' }]);
   });
 
   it('resolves concurrent sign-ups for the same name or address through the constraints', async () => {

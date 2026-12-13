@@ -14,21 +14,25 @@ import {
   verifyPassword,
 } from './password.ts';
 
+import type { MailQueue } from '../mail/ports.ts';
 import type { BreachedPasswordCheck } from './breached-passwords.ts';
 import type { EmailError, PasswordError, UsernameError } from './credentials.ts';
 import type { Argon2Parameters } from './password.ts';
 import type { AccountUser, StoredUser, UserRepository } from './ports.ts';
+import type { Locale } from '@kandlink/i18n';
 
 export interface SignUpInput {
   readonly email: string;
   readonly username: string;
   readonly password: string;
+  /** Language of the mails that sign-up sends. */
+  readonly locale: Locale;
 }
 
 /**
  * Both outcomes must look identical to the visitor ("check your inbox"), so that sign-up
- * does not reveal which addresses have accounts. Only the caller's follow-up differs: a
- * verification email for a new account, a notice to the owner of an existing one.
+ * does not reveal which addresses have accounts. Only the queued mail differs: the owner of
+ * an existing address gets a notice instead.
  */
 export type SignUpResult =
   | { readonly outcome: 'created'; readonly user: AccountUser }
@@ -52,6 +56,7 @@ export type SignInResult =
 export interface AccountServiceOptions {
   readonly users: UserRepository;
   readonly breachedPasswords: BreachedPasswordCheck;
+  readonly mail: MailQueue;
   /** Additional reserved usernames, e.g. the brand names from the site config. */
   readonly extraReservedUsernames?: ReadonlySet<string>;
   readonly argon2Parameters?: Argon2Parameters;
@@ -70,6 +75,7 @@ const identifierMaxLength = 254;
 export function createAccountService({
   users,
   breachedPasswords,
+  mail,
   extraReservedUsernames = new Set(),
   argon2Parameters = defaultArgon2Parameters,
 }: AccountServiceOptions): AccountService {
@@ -97,6 +103,12 @@ export function createAccountService({
       }
       if (result.conflict === 'username') {
         throw new ValidationError({ username: ['username.taken'] });
+      }
+      // The owner learns about the attempt and how to sign in. The address may have been
+      // deleted in the meantime; then there is nobody to tell.
+      const owner = await users.findByEmail(email);
+      if (owner !== null) {
+        await mail.enqueue({ kind: 'account_exists', userId: owner.id, locale: input.locale });
       }
       return { outcome: 'emailTaken', email };
     },

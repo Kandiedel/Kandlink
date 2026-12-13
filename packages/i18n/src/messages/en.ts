@@ -84,6 +84,22 @@ export const en = {
     emptyTitle: 'No links yet',
     emptyBody: 'The short links you create will appear here.',
   },
+  mail: {
+    footer: {
+      reason: 'You are receiving this email because a {brand} account uses this address.',
+      product: '{brand} · a {parent} product',
+    },
+    accountExists: {
+      subject: 'Your {brand} account already exists',
+      preview: 'Someone tried to sign up again with this address.',
+      greeting: 'Hi {username},',
+      body: 'Someone just tried to create a new {brand} account with this email address. Your existing account is unchanged, and no new account was created.',
+      ifYou: 'If that was you, sign in with your existing account.',
+      ifNotYou:
+        'If it was not you, you can ignore this email. Nobody gets access to your account this way.',
+      action: 'Sign in',
+    },
+  },
   preferences: {
     title: 'Preferences',
     language: {

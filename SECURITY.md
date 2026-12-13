@@ -87,7 +87,8 @@ finalized in the last project step. It will document, mapped to OWASP ASVS:
 - **Pages of signed-in users** are sent with `Cache-Control: no-store`, so neither shared
   caches nor the browser history cache keep them after signing out.
 - **No automatic sign-in after sign-up:** the sign-up page always ends on the same
-  "check your inbox" page, so it reveals nothing about the address.
+  "check your inbox" page, so it reveals nothing about the address. Instead, the owner of
+  a taken address gets a notice by mail (at most one per 6 hours, see "Email").
 - **Redirect after sign-in** only to paths of the app itself (`/…`, never `//…`, `/\…` or
   absolute URLs).
 - **Logs:** sign-ins, sign-outs and created accounts are logged with the user ID; failed
@@ -185,9 +186,45 @@ a root middleware, so no action can opt out:
     username): 10 per 15 minutes, `deny` on outage. Counted whether the account exists or
     not, so the limit reveals nothing either. The subject is pseudonymized like addresses.
   - sign-up per client address (`sign-up-ip`): 5 per hour, `deny` on outage.
+  - account mails per recipient address (`mail-account-exists`): 1 "account already exists"
+    notice per 6 hours, whoever triggers it and from wherever. Checked by the mail worker,
+    not the request (see "Email").
 - Limited requests get 429, unavailable ones 503, both with `Retry-After` and the
   translated error page. They are logged as warnings with method, path, truncated address
   and rule; Valkey connection errors are logged at most once per minute.
+
+### Email (in place, web app)
+
+- **Outbox instead of sending in the request:** a request only inserts a row into
+  `mail_outbox`, in the same way for every outcome, so the response time never depends on
+  the mail provider and reveals nothing (a taken address costs the same as a new one). A
+  background worker in the web app delivers the rows; several instances can run side by
+  side, because rows are claimed with `FOR UPDATE SKIP LOCKED` and a lease.
+- **Nothing sensitive in the outbox:** rows hold the kind of mail, the user ID and the
+  language. The address is read from the account when the mail is sent, and links with
+  tokens (from step 10b) are created at that moment, so no address, content or token is
+  ever stored there. Sent and abandoned rows are deleted; deleting an account deletes its
+  rows.
+- **Per-recipient limits:** account mails are limited per recipient address,
+  independently of the client address, so nobody can flood an inbox through the forms.
+  Mails over the limit are dropped silently: the form's answer never changes. Each mail is
+  counted once, also when it is retried. While Valkey is unreachable, mails stay in the
+  outbox and are tried again later instead of being sent without a limit.
+- **Retries:** temporary failures (network, provider outage, rate limits, a wrong API key
+  that an operator can fix) are retried with exponential backoff (1 minute doubling to at
+  most 1 hour, 8 attempts, about 4 hours). Errors that can never succeed (an invalid
+  message) are not retried. The outbox ID is sent as Resend's idempotency key, so a retry
+  after a lost response never delivers a mail twice.
+- **Configuration:** `MAIL_PROVIDER=resend` needs `RESEND_API_KEY`, which is validated at
+  startup (format `re_…`; production refuses the placeholder). `MAIL_PROVIDER=file` writes
+  mails to disk for local development and is refused in production. The key never
+  appears in logs or error messages.
+- **Logs** of mail delivery contain the mail ID, its kind and the user ID only, never the
+  address, the subject or the content.
+- **Templates** escape every inserted value (usernames cannot inject markup) and accept
+  only http(s) links. Every mail has an HTML and a plain-text version.
+- **Domain authentication** (SPF, DKIM, DMARC) for the sending domain: see
+  [docs/email.md](docs/email.md).
 
 ### Error handling (in place)
 

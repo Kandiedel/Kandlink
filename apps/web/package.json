@@ -18,6 +18,7 @@
     "@kandlink/db": "workspace:*",
     "@kandlink/i18n": "workspace:*",
     "@kandlink/logger": "workspace:*",
+    "@kandlink/mail": "workspace:*",
     "@kandlink/rate-limit": "workspace:*",
     "@kandlink/site-config": "workspace:*",
     "@kandlink/ui": "workspace:*",

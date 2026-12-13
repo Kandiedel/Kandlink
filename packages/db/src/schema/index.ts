@@ -7,4 +7,5 @@ export {
 } from './analytics.ts';
 export { apiKeys, apiKeyScope, sessions, userTokens, userTokenPurpose } from './auth.ts';
 export { links, linkStatus } from './links.ts';
+export { mailKind, mailOutbox } from './mail.ts';
 export { userRole, users } from './users.ts';

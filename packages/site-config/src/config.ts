@@ -63,6 +63,7 @@ export function loadSiteConfig(source: EnvSource): SiteConfig {
   const issues = [
     ...requireHttpsInProduction(env.NODE_ENV, { ...urls, brandParent: env.BRAND_PARENT_URL }),
     ...requireDistinctHosts(urls),
+    ...requireRealMailInProduction(env.NODE_ENV, env.MAIL_PROVIDER),
   ];
   const cookieDomain = derivePreferenceCookieDomain(urls.site, urls.app);
   if (cookieDomain.issue !== undefined) {
@@ -119,6 +120,15 @@ function requireHttpsInProduction(
   return Object.entries(urls)
     .filter(([, url]) => url.protocol !== 'https:')
     .map(([name]) => `${name} origin: must use https in production`);
+}
+
+function requireRealMailInProduction(
+  environment: NodeEnvironment,
+  provider: SiteEnv['MAIL_PROVIDER'],
+): string[] {
+  return environment === 'production' && provider === 'file'
+    ? ['MAIL_PROVIDER: "file" only writes mails to disk and is not allowed in production']
+    : [];
 }
 
 function requireDistinctHosts(urls: Readonly<Record<keyof Origins, URL>>): string[] {

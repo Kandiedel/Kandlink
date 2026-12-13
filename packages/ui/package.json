@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./fonts": "./src/fonts.ts",
+    "./tokens": "./src/tokens/index.ts",
     "./styles.css": "./src/styles/index.css"
   },
   "scripts": {

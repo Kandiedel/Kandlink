@@ -7,12 +7,13 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./testing": "./src/accounts/testing.ts"
+    "./testing": "./src/testing.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@kandlink/i18n": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {
