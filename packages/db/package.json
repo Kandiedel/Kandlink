@@ -6,7 +6,8 @@
   "description": "Database schema, migrations and client (PostgreSQL + Drizzle ORM).",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

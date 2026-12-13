@@ -154,10 +154,31 @@ fails if a configured domain is written anywhere outside `.env.example`,
 | `pnpm build`            | Build all packages that have a build step                                     |
 | `pnpm verify`           | Run all of the above checks in CI order                                       |
 | `pnpm test:integration` | Integration tests against real PostgreSQL and Valkey (needs Docker)           |
+| `pnpm test:e2e`         | Builds the web app and runs the Playwright tests (see "End-to-end tests")     |
 | `pnpm dev:web`          | Web app dev server on `APP_ORIGIN` (needs `.env`, see "Web app")              |
 | `pnpm ui:preview`       | Component preview of `packages/ui` on localhost:5180 (needs `.env`)           |
 | `pnpm ui:tokens`        | Regenerate `packages/ui/src/styles/tokens.css` from the tokens                |
 | `pnpm brand:assets`     | Regenerate favicons, app icons and the social image in `assets/brand/public/` |
+
+## End-to-end tests
+
+Playwright drives real browsers through the web app: sign-up, sign-in and sign-out, error
+states, a run without JavaScript, the layout at 320 px and touch targets. Every test runs on
+three devices: an iPhone (WebKit), a Pixel (Chromium) and a desktop (Chromium). Each test
+fails on Content Security Policy violations and uncaught errors in the page.
+
+The tests start their own environment and never touch `.env` or the local database:
+PostgreSQL and Valkey in containers (Testcontainers, so Docker must be running) and the
+production build of the app on `http://app.e2e.localhost:5190`. Each test sends its own
+`X-Forwarded-For` address, so the rate limits stay active without tests blocking each other.
+
+```sh
+pnpm --filter @kandlink/web exec playwright install chromium webkit   # once per version
+pnpm test:e2e
+pnpm --filter @kandlink/web exec playwright show-report               # after a failure
+```
+
+Failed tests keep a trace and a screenshot in `apps/web/test-results/`.
 
 ## Continuous integration
 
@@ -167,6 +188,8 @@ fails if a configured domain is written anywhere outside `.env.example`,
   Valkey containers before the build
 - **windows:** typecheck, unit tests and build on Windows, checked out into a path with a
   space, so POSIX-only path handling fails in CI instead of on a local machine
+- **e2e:** the Playwright tests on all three devices; the HTML report is kept as an
+  artifact for 7 days
 - **audit:** `pnpm audit` fails on advisories of moderate severity or higher
 - **actionlint:** checks all workflows for syntax and configuration errors (including
   shellcheck for `run:` scripts)

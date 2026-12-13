@@ -248,4 +248,12 @@ describe('development seed', () => {
       expect(await db.$count(users, eq(users.email, seedUser.email))).toBe(1);
     }
   });
+
+  it('can run concurrently, e.g. from two test files at once', async () => {
+    await Promise.all([seedDevelopmentData(db), seedDevelopmentData(db)]);
+
+    for (const seedUser of SEED_USERS) {
+      expect(await db.$count(users, eq(users.email, seedUser.email))).toBe(1);
+    }
+  });
 });

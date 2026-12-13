@@ -8,6 +8,7 @@
   "scripts": {
     "build": "react-router build",
     "dev": "node --env-file=../../.env server.ts --dev",
+    "e2e": "react-router build && playwright test",
     "start": "node server.ts",
     "typecheck": "react-router typegen && tsc --noEmit",
     "typegen": "react-router typegen"
@@ -30,6 +31,7 @@
   },
   "devDependencies": {
     "@kandlink/tsconfig": "workspace:*",
+    "@playwright/test": "1.66.0",
     "@react-router/dev": "8.5.4",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",

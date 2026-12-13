@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import { hashPassword } from '@kandlink/core';
-import { inArray } from 'drizzle-orm';
+import { inArray, sql } from 'drizzle-orm';
 
 import { clicks, linkDailyStats, links, users } from './schema/index.ts';
 
@@ -17,6 +17,9 @@ export const SEED_USERS = [
   { email: 'demo@example.com', username: 'demo', role: 'user' },
   { email: 'demo-admin@example.com', username: 'demo-admin', role: 'admin' },
 ] as const;
+
+/** Arbitrary, fixed key for `pg_advisory_xact_lock`; identifies "kandlink development seed". */
+const SEED_LOCK_KEY = 4_270_012;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const REFERRERS = [null, null, 'news.example', 'social.example', 'search.example', 'blog.example'];
@@ -94,13 +97,18 @@ function seedLinks(now: Date): SeedLink[] {
 /**
  * Replaces the seed accounts and their data with a fixed, realistic data set for local
  * development: links in every state, 30 days of raw clicks and older daily aggregates.
- * Idempotent; other accounts are never touched.
+ * Idempotent and safe to run concurrently; other accounts are never touched.
  */
 export async function seedDevelopmentData(db: Database, now = new Date()): Promise<void> {
   const random = createRandom(20_261_211);
   const passwordHash = await hashPassword(SEED_PASSWORD);
 
   await db.transaction(async (tx) => {
+    // Concurrent runs (e.g. two test files at once) would both delete, then both insert the
+    // same e-mail addresses, and one of them fails on users_email_unique. The lock makes them
+    // run one after another; it is released when the transaction ends.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(${SEED_LOCK_KEY})`);
+
     await tx.delete(users).where(
       inArray(
         users.email,
