@@ -3,6 +3,7 @@ export { loadDatabaseUrl, loadMigrationEnv } from './env.ts';
 export { connectionErrorHint } from './errors.ts';
 export { migrationsFolder, runMigrations } from './migrate.ts';
 export { provisionAppRole } from './provision.ts';
+export { createLinkRepository } from './repositories/links.ts';
 export { createMailOutboxRepository } from './repositories/mail-outbox.ts';
 export { createSessionRepository } from './repositories/sessions.ts';
 export { createUserTokenRepository } from './repositories/user-tokens.ts';

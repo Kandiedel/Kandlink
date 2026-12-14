@@ -45,6 +45,13 @@ export interface SiteConfig {
     readonly fromAddress: string;
     readonly fromName: string;
   };
+  readonly links: {
+    /**
+     * Host names that short links must not point to, each including its subdomains
+     * (`LINK_BLOCKED_DOMAINS`). Lower case, without a trailing dot.
+     */
+    readonly blockedDomains: readonly string[];
+  };
 }
 
 /**
@@ -106,6 +113,9 @@ export function loadSiteConfig(source: EnvSource): SiteConfig {
       provider: env.MAIL_PROVIDER,
       fromAddress: env.MAIL_FROM_ADDRESS,
       fromName: env.MAIL_FROM_NAME,
+    },
+    links: {
+      blockedDomains: env.LINK_BLOCKED_DOMAINS,
     },
   });
 }

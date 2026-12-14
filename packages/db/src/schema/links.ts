@@ -44,3 +44,13 @@ export const links = pgTable(
     index('links_user_id_created_at_idx').on(table.userId, table.createdAt.desc()),
   ],
 );
+
+/**
+ * Codes of deleted links. A short link may live on in old mails, posts and print, so its
+ * code is never given to a new link: it would send those readers to someone else's target.
+ * Only the code is kept, nothing about its owner or target.
+ */
+export const retiredCodes = pgTable('retired_codes', {
+  code: text().primaryKey(),
+  retiredAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});

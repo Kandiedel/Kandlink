@@ -36,6 +36,13 @@
       "when": 1797186065784,
       "tag": "0004_password_reset",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797196006523,
+      "tag": "0005_retired_codes",
+      "breakpoints": true
     }
   ]
 }

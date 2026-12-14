@@ -257,6 +257,33 @@ a root middleware, so no action can opt out:
 - **Domain authentication** (SPF, DKIM, DMARC) for the sending domain: see
   [docs/email.md](docs/email.md).
 
+### Links (in place, domain and database)
+
+- **Target URLs are never fetched:** the server only parses and checks them, so creating
+  a link opens no SSRF surface.
+- **Target URL rules:** `http` or `https` only, at most 2048 characters, no user name or
+  password in the URL, and a public host name (at least two labels and an alphabetic or
+  `xn--` top-level domain). IP addresses and single-label hosts such as `localhost` are
+  rejected. Input without a scheme gets `https://`.
+- **No redirect loops:** links to the own domains (site, `www`, app, API, short links)
+  are rejected.
+- **Blocklist:** host names from `LINK_BLOCKED_DOMAINS` (validated at startup) are
+  rejected together with all of their subdomains. A database blocklist follows with
+  abuse prevention.
+- **Short codes:** 7 characters from `crypto.randomInt` over a 57-character alphabet
+  without look-alikes (`0 O 1 l I`). Uniqueness is enforced by a unique index; on a
+  collision a new code is drawn, up to 5 times.
+- **Aliases:** 3 to 50 characters of `a-z`, `0-9` and `-`, stored in lower case; service
+  paths and brand names are reserved.
+- **Codes are never reused:** deleting a link moves its code to `retired_codes`, and
+  retired codes count as taken. Create and delete take the same transaction-scoped
+  advisory lock per code, so a deletion racing a creation cannot hand out the same code.
+  Clicks are deleted with their link.
+- **Authorization:** every read, change and deletion is scoped to the signed-in user in
+  the SQL query itself. A link of another user behaves exactly like a missing one (not
+  found), so link IDs cannot be probed. Covered by unit and integration tests.
+- **Verified email required:** only accounts with a confirmed address can create links.
+
 ### Error handling (in place)
 
 - Business logic throws typed domain errors (`@kandlink/core`). `toPublicError` exposes

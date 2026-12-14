@@ -201,3 +201,35 @@ describe('URL helpers', () => {
     expect(isOwnHostname(config, hostname)).toBe(expected);
   });
 });
+
+describe('link blocklist', () => {
+  it('is empty when unset or blank', () => {
+    expect(loadSiteConfig(validEnv).links.blockedDomains).toEqual([]);
+    expect(
+      loadSiteConfig({ ...validEnv, LINK_BLOCKED_DOMAINS: ' , ' }).links.blockedDomains,
+    ).toEqual([]);
+  });
+
+  it('normalizes the entries and drops duplicates', () => {
+    const config = loadSiteConfig({
+      ...validEnv,
+      LINK_BLOCKED_DOMAINS: ' Bad.Example , evil.example., bad.example,xn--bcher-kva.example',
+    });
+    expect(config.links.blockedDomains).toEqual([
+      'bad.example',
+      'evil.example',
+      'xn--bcher-kva.example',
+    ]);
+    expect(Object.isFrozen(config.links.blockedDomains)).toBe(true);
+  });
+
+  it('refuses entries that are not host names, without echoing them', () => {
+    const issues = issuesFor({
+      ...validEnv,
+      LINK_BLOCKED_DOMAINS: 'ok.example, https://bad.example, localhost, bad_name.example',
+    });
+    expect(issues).toEqual([
+      'LINK_BLOCKED_DOMAINS: must be a comma-separated list of host names (3 invalid)',
+    ]);
+  });
+});

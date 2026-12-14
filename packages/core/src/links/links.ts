@@ -1,0 +1,209 @@
+import { ForbiddenError, NotFoundError, ValidationError } from '../errors.ts';
+import { checkAlias, generateCode, normalizeAlias } from './codes.ts';
+import { checkTargetUrl } from './target-url.ts';
+
+import type { AccountUser } from '../accounts/ports.ts';
+import type { AliasError, RandomIndex } from './codes.ts';
+import type { Link, LinkChanges, LinkRepository, LinkStatus } from './ports.ts';
+import type { TargetUrlError, TargetUrlPolicy } from './target-url.ts';
+
+export const linkTitleMaxLength = 200;
+/** Generated codes tried before giving up; see `createLinkService`. */
+export const codeAttempts = 5;
+/** Links shown by `list` until the dashboard pages through them (step 13). */
+export const linkListLimit = 100;
+
+export type TitleError = 'title.tooLong';
+export type ExpiresAtError = 'expiresAt.past';
+
+export type LinkFieldErrors = Partial<{
+  targetUrl: readonly TargetUrlError[];
+  alias: readonly AliasError[];
+  title: readonly TitleError[];
+  expiresAt: readonly ExpiresAtError[];
+}>;
+
+export interface CreateLinkInput {
+  readonly targetUrl: string;
+  /** Empty or missing: a random code is generated. */
+  readonly alias?: string | undefined;
+  readonly title?: string | undefined;
+  readonly expiresAt?: Date | null | undefined;
+}
+
+export interface UpdateLinkInput {
+  readonly targetUrl?: string | undefined;
+  readonly title?: string | undefined;
+  readonly status?: LinkStatus | undefined;
+  readonly expiresAt?: Date | null | undefined;
+}
+
+/** What a visitor of the short link gets: derived from status and expiry. */
+export type LinkState = 'active' | 'disabled' | 'expired';
+
+export function linkState(link: Pick<Link, 'status' | 'expiresAt'>, now: Date): LinkState {
+  if (link.status === 'disabled') {
+    return 'disabled';
+  }
+  return link.expiresAt !== null && link.expiresAt <= now ? 'expired' : 'active';
+}
+
+export interface LinkService {
+  /**
+   * Creates a link for a user with a confirmed address. Throws `ForbiddenError` for an
+   * unconfirmed address and `ValidationError` with `LinkFieldErrors` for invalid input,
+   * including a taken alias.
+   */
+  create(user: AccountUser, input: CreateLinkInput): Promise<Link>;
+  /** The user's links, newest first. */
+  list(user: AccountUser): Promise<Link[]>;
+  /** Throws `NotFoundError` for unknown IDs and for links of other users alike. */
+  get(user: AccountUser, id: string): Promise<Link>;
+  /** Like `get`; validates changed fields like `create`. The code never changes. */
+  update(user: AccountUser, id: string, input: UpdateLinkInput): Promise<Link>;
+  /** Like `get`. The code is retired and never given out again. */
+  delete(user: AccountUser, id: string): Promise<void>;
+}
+
+export interface LinkServiceOptions {
+  readonly links: LinkRepository;
+  readonly policy: TargetUrlPolicy;
+  /** Additional reserved aliases, e.g. the brand names from the site config. */
+  readonly extraReservedAliases?: ReadonlySet<string>;
+  readonly randomIndex?: RandomIndex;
+  readonly now?: () => Date;
+}
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function createLinkService({
+  links,
+  policy,
+  extraReservedAliases = new Set(),
+  randomIndex,
+  now = () => new Date(),
+}: LinkServiceOptions): LinkService {
+  async function owned(user: AccountUser, id: string): Promise<Link> {
+    // A malformed ID cannot exist; the database is not asked.
+    const link = uuidPattern.test(id) ? await links.findOwned(user.id, id) : null;
+    if (link === null) {
+      throw new NotFoundError('link');
+    }
+    return link;
+  }
+
+  return {
+    async create(user, input) {
+      if (user.emailVerifiedAt === null) {
+        throw new ForbiddenError();
+      }
+      const errors: LinkFieldErrors = {};
+      const target = checkTargetUrl(input.targetUrl, policy);
+      if (!target.ok) {
+        errors.targetUrl = [target.error];
+      }
+      const alias = normalizeAlias(input.alias ?? '');
+      const aliasError = alias === '' ? undefined : checkAlias(alias, extraReservedAliases);
+      if (aliasError !== undefined) {
+        errors.alias = [aliasError];
+      }
+      const title = normalizeTitle(input.title, errors);
+      const expiresAt = input.expiresAt ?? null;
+      checkFutureExpiry(expiresAt, now(), errors);
+      if (!target.ok || hasErrors(errors)) {
+        throw new ValidationError(errors);
+      }
+
+      const fields = { userId: user.id, targetUrl: target.url, title, expiresAt };
+      if (alias !== '') {
+        const result = await links.create({ ...fields, code: alias, isAlias: true });
+        if (!result.created) {
+          throw new ValidationError({ alias: ['alias.taken'] } satisfies LinkFieldErrors);
+        }
+        return result.link;
+      }
+      // About 1.95 trillion codes: a collision is rare but certain to happen eventually, so
+      // a taken code is simply replaced. Five collisions in a row are practically impossible
+      // (and would point to a broken random source), so that ends with an error.
+      for (let attempt = 0; attempt < codeAttempts; attempt++) {
+        const result = await links.create({
+          ...fields,
+          code: generateCode(randomIndex),
+          isAlias: false,
+        });
+        if (result.created) {
+          return result.link;
+        }
+      }
+      throw new Error(`No free short code after ${String(codeAttempts)} attempts`);
+    },
+
+    list(user) {
+      return links.listOwned(user.id, { limit: linkListLimit });
+    },
+
+    get: owned,
+
+    async update(user, id, input) {
+      const current = await owned(user, id);
+      const errors: LinkFieldErrors = {};
+      const changes: { -readonly [Key in keyof LinkChanges]: LinkChanges[Key] } = {};
+      if (input.targetUrl !== undefined) {
+        const target = checkTargetUrl(input.targetUrl, policy);
+        if (target.ok) {
+          changes.targetUrl = target.url;
+        } else {
+          errors.targetUrl = [target.error];
+        }
+      }
+      if (input.title !== undefined) {
+        changes.title = normalizeTitle(input.title, errors);
+      }
+      if (input.status !== undefined) {
+        changes.status = input.status;
+      }
+      if (input.expiresAt !== undefined) {
+        // An expiry in the past that is kept as it is stays allowed (the link stays expired).
+        if (input.expiresAt?.getTime() !== current.expiresAt?.getTime()) {
+          checkFutureExpiry(input.expiresAt, now(), errors);
+        }
+        changes.expiresAt = input.expiresAt;
+      }
+      if (hasErrors(errors)) {
+        throw new ValidationError(errors);
+      }
+      const updated = await links.updateOwned(user.id, id, changes);
+      if (updated === null) {
+        // Deleted in the meantime.
+        throw new NotFoundError('link');
+      }
+      return updated;
+    },
+
+    async delete(user, id) {
+      const deleted = uuidPattern.test(id) && (await links.deleteOwned(user.id, id));
+      if (!deleted) {
+        throw new NotFoundError('link');
+      }
+    },
+  };
+}
+
+function normalizeTitle(title: string | undefined, errors: LinkFieldErrors): string | null {
+  const trimmed = (title ?? '').trim();
+  // eslint-disable-next-line @typescript-eslint/no-misused-spread -- code points are what a reader counts, like the password length
+  if ([...trimmed].length > linkTitleMaxLength) {
+    errors.title = ['title.tooLong'];
+  }
+  return trimmed === '' ? null : trimmed;
+}
+
+function checkFutureExpiry(expiresAt: Date | null, now: Date, errors: LinkFieldErrors): void {
+  if (expiresAt !== null && expiresAt <= now) {
+    errors.expiresAt = ['expiresAt.past'];
+  }
+}
+
+function hasErrors(errors: LinkFieldErrors): boolean {
+  return Object.values(errors).some((list) => list.length > 0);
+}
