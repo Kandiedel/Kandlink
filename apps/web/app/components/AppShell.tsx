@@ -1,4 +1,4 @@
-import { TabBar, TicketNav, Wordmark } from '@kandlink/ui';
+import { TabBar, TicketNav, ToastProvider, Wordmark } from '@kandlink/ui';
 import { Link } from 'react-router';
 
 import { useTranslator } from '../lib/i18n.ts';
@@ -25,7 +25,8 @@ export interface AppShellProps {
 /**
  * Frame of the pages for signed-in users. From `lg` the ticket strip on top holds brand,
  * sections and account; below it a slim header holds the brand and the tab bar at the bottom
- * the sections, within thumb reach. Language and theme are at the end of every page.
+ * the sections, within thumb reach. Language and theme are at the end of every page. The
+ * pages inside can show toasts (for example "Copied"), which appear above the tab bar.
  */
 export function AppShell({ brandName, username, pageTitle, section, children }: AppShellProps) {
   const { t } = useTranslator();
@@ -39,30 +40,32 @@ export function AppShell({ brandName, username, pageTitle, section, children }: 
     </Link>
   );
   return (
-    <div className={styles.shell}>
-      <title>{`${pageTitle} · ${brandName}`}</title>
-      <TicketNav
-        label={t('nav.label')}
-        items={items}
-        brand={brand}
-        account={
-          <Link
-            to="/account"
-            className={styles.user}
-            aria-current={section === 'account' ? 'page' : undefined}
-            translate="no"
-          >
-            {username}
-          </Link>
-        }
-        linkComponent={RouterLink}
-      />
-      <header className={styles.mobileHeader}>{brand}</header>
-      <main className={styles.main}>{children}</main>
-      <footer className={styles.footer}>
-        <PreferencesForm className={styles.preferences} />
-      </footer>
-      <TabBar label={t('nav.label')} items={items} linkComponent={RouterLink} />
-    </div>
+    <ToastProvider>
+      <div className={styles.shell}>
+        <title>{`${pageTitle} · ${brandName}`}</title>
+        <TicketNav
+          label={t('nav.label')}
+          items={items}
+          brand={brand}
+          account={
+            <Link
+              to="/account"
+              className={styles.user}
+              aria-current={section === 'account' ? 'page' : undefined}
+              translate="no"
+            >
+              {username}
+            </Link>
+          }
+          linkComponent={RouterLink}
+        />
+        <header className={styles.mobileHeader}>{brand}</header>
+        <main className={styles.main}>{children}</main>
+        <footer className={styles.footer}>
+          <PreferencesForm className={styles.preferences} />
+        </footer>
+        <TabBar label={t('nav.label')} items={items} linkComponent={RouterLink} />
+      </div>
+    </ToastProvider>
   );
 }

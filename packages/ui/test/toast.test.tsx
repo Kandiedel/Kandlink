@@ -65,6 +65,36 @@ describe('ToastProvider', () => {
     expect(status.textContent).toBe('');
   });
 
+  it('marks failures with their own tone', () => {
+    function FailingCopy() {
+      const toast = useToast();
+      return (
+        <button
+          type="button"
+          onClick={() => {
+            toast.show('Could not copy', { tone: 'error' });
+          }}
+        >
+          Copy
+        </button>
+      );
+    }
+    render(
+      <ToastProvider>
+        <CopyButton />
+        <FailingCopy />
+      </ToastProvider>,
+    );
+    const [success, failure] = screen.getAllByRole('button', { name: 'Copy' });
+    if (success === undefined || failure === undefined) {
+      throw new Error('Both buttons are rendered');
+    }
+    fireEvent.click(failure);
+    expect(screen.getByRole('status').firstElementChild?.getAttribute('data-tone')).toBe('error');
+    fireEvent.click(success);
+    expect(screen.getByRole('status').firstElementChild?.getAttribute('data-tone')).toBe('success');
+  });
+
   it('shows a server-rendered message on load', () => {
     render(<ToastProvider initialMessage="Link created">{null}</ToastProvider>);
     expect(screen.getByRole('status').textContent).toBe('Link created');

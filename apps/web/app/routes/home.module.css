@@ -60,6 +60,25 @@
   }
 }
 
+.resultsBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Single-key shortcuts need a keyboard, so the button that lists them waits for wide screens. */
+.shortcutsButton {
+  display: none;
+}
+
+@media (width >= 64rem) {
+  .shortcutsButton {
+    display: block;
+  }
+}
+
 .results {
   color: var(--color-text-2);
   font-family: var(--font-mono);

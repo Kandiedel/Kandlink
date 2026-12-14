@@ -173,6 +173,11 @@
   .select::picker(select) {
     border-color: CanvasText;
   }
+
+  .searchInput::-webkit-search-cancel-button {
+    background-color: CanvasText;
+    forced-color-adjust: none;
+  }
 }
 
 /* The wrapper draws the focus ring, so prefix and input read as one control. */
@@ -208,6 +213,114 @@
 
 .affixInput:focus-visible {
   outline: none;
+}
+
+/* Search: a box like the text fields with the parts of the nav strip's search inside, the
+   magnifier in front and the shortcut key at the end. The box draws the focus ring. */
+.search {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: var(--touch-target);
+  padding: 0 var(--space-3);
+  border: var(--border-control) solid var(--color-control-border);
+  border-radius: var(--radius-ctrl);
+  background: var(--color-surface);
+  color: var(--color-muted);
+  transition:
+    border-color var(--motion-duration) var(--motion-easing),
+    color var(--motion-duration) var(--motion-easing);
+}
+
+.search:hover:not(:focus-within, :has(:disabled)) {
+  border-color: var(--color-text-2);
+  color: var(--color-text-2);
+}
+
+.search:focus-within {
+  border-color: var(--color-accent);
+  color: var(--color-text-2);
+}
+
+.search:has(:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--color-accent);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.search[data-invalid] {
+  border-color: var(--color-error);
+}
+
+.search:has(:disabled) {
+  border-color: var(--color-line-strong);
+  background: transparent;
+  cursor: not-allowed;
+}
+
+.searchIcon {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+}
+
+.searchInput {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-2) 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+}
+
+.searchInput:focus-visible {
+  outline: none;
+}
+
+.searchInput::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
+}
+
+/* The browser's clear button, redrawn in the stroke style and colour of the magnifier
+   (Chromium and Safari; Firefox shows none). */
+.searchInput::-webkit-search-cancel-button {
+  width: 1rem;
+  height: 1rem;
+  margin: 0 0 0 var(--space-2);
+  background-color: var(--color-muted);
+  cursor: pointer;
+  appearance: none;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round'%3E%3Cpath d='m5 5 10 10M15 5 5 15'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.searchInput::-webkit-search-cancel-button:hover {
+  background-color: var(--color-text);
+}
+
+.searchKey {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  padding: 0 var(--space-1);
+  border: var(--border-hairline) solid var(--color-line-strong);
+  border-radius: var(--radius-key);
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+/* The key is only useful while the field is not focused. It leaves the layout, so the clear
+   button moves to the far end. */
+.searchKey[hidden],
+.search:focus-within .searchKey {
+  display: none;
 }
 
 .hint,

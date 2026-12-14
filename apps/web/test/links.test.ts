@@ -240,6 +240,21 @@ describe('editing links', () => {
     expect(page).toContain('Paused');
   });
 
+  it('stays on the list when the dashboard dialog saves', async () => {
+    const finn = await signedIn('finn');
+    const id = await createLink(finn);
+    const response = await finn.browser.post(`/links/${id}/edit`, {
+      targetUrl: 'example.org/from-list',
+      title: '',
+      status: 'active',
+      expiresAt: '',
+      stay: '1',
+    });
+    expect(response.status).toBe(200);
+    expect(response.headers.get('location')).toBeNull();
+    expect(auth.links.rows[0]?.targetUrl).toBe('https://example.org/from-list');
+  });
+
   it('clears the expiry and the title when the fields are emptied', async () => {
     const finn = await signedIn('finn');
     const id = await createLink(finn, { title: 'Old', expiresAt: '2099-01-01T00:00' });
@@ -304,7 +319,7 @@ describe('authorization', () => {
     return { id, finn, mia };
   }
 
-  it.each(['', '/edit', '/delete'])(
+  it.each(['', '/edit', '/delete', '/qr.svg'])(
     'answers the page %s of a foreign link like an unknown one',
     async (suffix) => {
       const { id, mia } = await foreignLink();
@@ -404,6 +419,11 @@ describe('dashboard', () => {
     for (let index = 0; index < 26; index += 1) {
       await createLink(finn, { targetUrl: `https://example.com/page-${String(index)}` });
     }
+    // Links created in the same millisecond would be ordered by their random id; space them out.
+    auth.links.rows = auth.links.rows.map((row, index) => ({
+      ...row,
+      createdAt: new Date(Date.UTC(2026, 0, 1, 0, index)),
+    }));
     const first = await pageText(finn, '/?sort=oldest');
     expect(first).toContain('Page 1 of 2');
     expect(first).toContain('href="/?sort=oldest&amp;page=2"');
@@ -414,11 +434,64 @@ describe('dashboard', () => {
     expect(await pageText(finn, '/?sort=oldest&page=9')).toContain('Page 2 of 2');
   });
 
+  it('offers the QR code and editing as pages and no copy button without JavaScript', async () => {
+    const finn = await signedIn('finn');
+    const id = await createLink(finn);
+    const html = await pageText(finn, '/');
+    expect(html).toContain(`href="/links/${id}#qr"`);
+    expect(html).toContain(`href="/links/${id}/edit"`);
+    expect(html).toContain('href="/links/new"');
+    expect(html).not.toContain('Copy short link');
+    expect(html).not.toContain('Keyboard shortcuts');
+  });
+
   it('shows the form for a new link on its own page', async () => {
     const finn = await signedIn('finn');
     const html = await pageText(finn, '/links/new');
     expect(html).toContain('Shorten a link');
     expect(html).toContain('name="targetUrl"');
+  });
+});
+
+describe('QR code', () => {
+  it('serves the QR code of the short link as SVG to its owner', async () => {
+    const finn = await signedIn('finn');
+    const id = await createLink(finn);
+    const code = auth.links.rows[0]?.code ?? '';
+
+    const response = await finn.browser.get(`/links/${id}/qr.svg`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('image/svg+xml; charset=utf-8');
+    expect(response.headers.get('content-disposition')).toBe(`inline; filename="${code}-qr.svg"`);
+    expect(response.headers.get('cache-control')).toBe('private, no-cache');
+    const svg = await response.text();
+    expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+    expect(svg).toContain(`<title>QR code for short.localhost:5176/${code}</title>`);
+    expect(svg).not.toContain(linkForm.targetUrl);
+
+    const download = await finn.browser.get(`/links/${id}/qr.svg?download=1`);
+    expect(download.headers.get('content-disposition')).toBe(
+      `attachment; filename="${code}-qr.svg"`,
+    );
+  });
+
+  it('shows the QR code and its download on the page of the link', async () => {
+    const finn = await signedIn('finn');
+    const id = await createLink(finn);
+    const page = await (await finn.browser.get(`/links/${id}`)).text();
+    expect(page).toContain(`src="/links/${id}/qr.svg"`);
+    expect(page).toContain(`href="/links/${id}/qr.svg?download=1"`);
+    expect(page).toContain('id="qr"');
+  });
+
+  it('sends visitors who are not signed in to the sign-in page', async () => {
+    const finn = await signedIn('finn');
+    const id = await createLink(finn);
+    const response = await new Browser(handle).get(`/links/${id}/qr.svg`);
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe(
+      `/login?redirectTo=${encodeURIComponent(`/links/${id}/qr.svg`)}`,
+    );
   });
 });
 

@@ -31,7 +31,7 @@ async function openNewLink(page: Page): Promise<void> {
 async function shorten(page: Page, targetUrl: string): Promise<void> {
   await page.getByLabel('Long URL', { exact: true }).fill(targetUrl);
   await page.getByRole('button', { name: 'Shorten' }).click();
-  await expect(page.getByRole('status')).toHaveText('Your short link is ready.');
+  await expect(page.getByRole('main').getByRole('status')).toHaveText('Your short link is ready.');
 }
 
 async function expectNoHorizontalScroll(page: Page): Promise<void> {
@@ -75,7 +75,7 @@ test.describe('links', () => {
     await page.getByLabel('Long URL', { exact: true }).fill('https://example.org/new');
     await page.getByLabel('Paused: visitors see a notice instead').check();
     await page.getByRole('button', { name: 'Save changes' }).click();
-    await expect(page.getByRole('status')).toHaveText('Your changes are saved.');
+    await expect(page.getByRole('main').getByRole('status')).toHaveText('Your changes are saved.');
     await expect(page.getByRole('region', { name: 'Short link' })).toContainText(
       'https://example.org/new',
     );
@@ -88,7 +88,7 @@ test.describe('links', () => {
     await expect(page.getByText('Type the code exactly as shown.')).toBeVisible();
     await page.getByLabel(`Type ${code} to confirm`).fill(code);
     await page.getByRole('button', { name: 'Delete link' }).click();
-    await expect(page.getByRole('status')).toHaveText('The link was deleted.');
+    await expect(page.getByRole('main').getByRole('status')).toHaveText('The link was deleted.');
     await expect(page.getByRole('heading', { name: 'No links yet' })).toBeVisible();
   });
 
@@ -173,7 +173,7 @@ test.describe('dashboard', () => {
     await page.getByLabel('Paused: visitors see a notice instead').check();
     await page.getByRole('button', { name: 'Save changes' }).click();
     // Wait for the save, or the next navigation can cancel it.
-    await expect(page.getByRole('status')).toHaveText('Your changes are saved.');
+    await expect(page.getByRole('main').getByRole('status')).toHaveText('Your changes are saved.');
 
     await page.goto('/');
     const list = page.getByRole('region', { name: 'Your links' });
@@ -213,6 +213,130 @@ test.describe('dashboard', () => {
   });
 });
 
+test.describe('dashboard actions', () => {
+  /** Records what the app copies, independent of the clipboard permissions of the browser. */
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      const copied: string[] = [];
+      Reflect.set(window, 'copied', copied);
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: (text: string) => {
+            copied.push(text);
+            return Promise.resolve();
+          },
+        },
+      });
+    });
+  });
+
+  async function copiedTexts(page: Page): Promise<unknown> {
+    return page.evaluate((): unknown => Reflect.get(window, 'copied'));
+  }
+
+  test('creates, copies, shows the QR code and edits in dialogs', async ({ page, account }) => {
+    await signInConfirmed(page, account);
+
+    // The empty state opens the form in a dialog; errors stay in the dialog.
+    await page.getByRole('link', { name: 'Shorten your first link' }).click();
+    const create = page.getByRole('dialog', { name: 'Shorten a link' });
+    await expect(create).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+    await create.getByLabel('Long URL', { exact: true }).fill('not a url');
+    await create.getByRole('button', { name: 'Shorten' }).click();
+    await expect(
+      create.getByText('Enter a complete web address, for example https://example.com/page.'),
+    ).toBeVisible();
+    await shorten(page, 'https://example.com/dialogs');
+    const short = await shortText(page);
+    const code = short.split('/').at(-1) ?? '';
+
+    // The page of the link copies and shows the QR code with its download.
+    await page.getByRole('button', { name: 'Copy short link' }).click();
+    await expect(page.getByRole('status').filter({ hasText: `Copied ${short}` })).toBeVisible();
+    expect(await copiedTexts(page)).toEqual([`http://${short}`]);
+    const qr = page.getByRole('img', { name: `QR code for ${short}` });
+    await expect(qr).toBeVisible();
+    expect(await qr.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+    await expect(page.getByRole('link', { name: 'Download SVG' })).toHaveAttribute(
+      'href',
+      /\/qr\.svg\?download=1$/,
+    );
+
+    // The row menu copies, shows the QR code and edits without leaving the list.
+    await page.getByRole('link', { name: 'All links' }).click();
+    const menuButton = page.getByRole('button', { name: `Actions for ${code}` });
+    await menuButton.click();
+    await page.getByRole('button', { name: 'Copy short link' }).click();
+    await expect.poll(() => copiedTexts(page)).toEqual([`http://${short}`, `http://${short}`]);
+
+    await menuButton.click();
+    await page.getByRole('link', { name: 'QR code' }).click();
+    const qrDialog = page.getByRole('dialog', { name: 'QR code' });
+    await expect(qrDialog.getByRole('img', { name: `QR code for ${short}` })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(qrDialog).toHaveCount(0);
+    await expect(menuButton).toBeFocused();
+
+    await menuButton.click();
+    await page.getByRole('link', { name: 'Edit', exact: true }).click();
+    const edit = page.getByRole('dialog', { name: `Edit ${code}` });
+    await edit.getByLabel('Long URL', { exact: true }).fill('https://example.org/edited');
+    await edit.getByRole('button', { name: 'Save changes' }).click();
+    // An edit from the list stays on the list: the dialog closes and a toast confirms it.
+    await expect(edit).toHaveCount(0);
+    await expect(page).toHaveURL(/\/$/);
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Your changes are saved.' }),
+    ).toBeVisible();
+    await expect(page.getByRole('table')).toContainText('example.org/edited');
+    await expect(menuButton).toBeFocused();
+  });
+
+  test('works with keyboard shortcuts', async ({ page, account, isMobile }) => {
+    test.skip(isMobile, 'Single-key shortcuts need a hardware keyboard.');
+    await signInConfirmed(page, account);
+    await openNewLink(page);
+    await shorten(page, 'https://example.com/first');
+    await openNewLink(page);
+    await shorten(page, 'https://example.com/second');
+    await page.goto('/');
+    const codes = page.getByRole('table').getByRole('cell').getByRole('link');
+    const newest = (await codes.nth(0).textContent()) ?? '';
+
+    await page.keyboard.press('j');
+    await expect(codes.nth(0)).toBeFocused();
+    await page.keyboard.press('j');
+    await expect(codes.nth(1)).toBeFocused();
+    await page.keyboard.press('k');
+    await expect(codes.nth(0)).toBeFocused();
+
+    await page.keyboard.press('c');
+    await expect(page.getByRole('status').filter({ hasText: `/${newest}` })).toBeVisible();
+    await page.keyboard.press('e');
+    await expect(page.getByRole('dialog', { name: `Edit ${newest}` })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    await page.keyboard.press('?');
+    await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('n');
+    await expect(page.getByRole('dialog', { name: 'Shorten a link' })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // Typing into the search never triggers a shortcut.
+    const search = page.getByRole('searchbox', { name: 'Search links' });
+    await expect(search).toHaveAttribute('aria-keyshortcuts', '/');
+    await page.keyboard.press('/');
+    await expect(search).toBeFocused();
+    await page.keyboard.type('jen');
+    await expect(search).toHaveValue('jen');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+});
+
 test.describe('links without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 
@@ -233,7 +357,23 @@ test.describe('links without JavaScript', () => {
     await page.getByRole('link', { name: 'Delete link' }).click();
     await page.getByLabel(`Type ${code} to confirm`).fill(code);
     await page.getByRole('button', { name: 'Delete link' }).click();
-    await expect(page.getByRole('status')).toHaveText('The link was deleted.');
+    await expect(page.getByRole('main').getByRole('status')).toHaveText('The link was deleted.');
+  });
+
+  test('shows the QR code on the page of the link', async ({ page, account }) => {
+    await signInConfirmed(page, account);
+    await openNewLink(page);
+    await shorten(page, 'https://example.com/qr-without-script');
+    const short = await shortText(page);
+    const code = short.split('/').at(-1) ?? '';
+    await page.goto('/');
+    await page.getByRole('button', { name: `Actions for ${code}` }).click();
+    await page.getByRole('link', { name: 'QR code' }).click();
+    await expect(page).toHaveURL(/\/links\/[0-9a-f-]+#qr$/);
+    const qr = page.getByRole('img', { name: `QR code for ${short}` });
+    await expect(qr).toBeVisible();
+    expect(await qr.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+    await expect(page.getByRole('button', { name: 'Copy short link' })).toHaveCount(0);
   });
 
   test('searches and filters the ledger', async ({ page, account }) => {

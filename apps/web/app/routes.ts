@@ -15,6 +15,7 @@ export default [
   route('reset-password', 'routes/reset-password.tsx'),
   route('links/new', 'routes/link-new.tsx'),
   route('links/:id', 'routes/link.tsx'),
+  route('links/:id/qr.svg', 'routes/link-qr.ts'),
   route('links/:id/edit', 'routes/link-edit.tsx'),
   route('links/:id/delete', 'routes/link-delete.tsx'),
   route('account', 'routes/account.tsx'),

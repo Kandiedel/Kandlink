@@ -1,0 +1,36 @@
+/* QR code: image and text stacked on phones, side by side where there is room. */
+
+.qr {
+  display: grid;
+  gap: var(--space-5);
+  justify-items: start;
+}
+
+/* Scanners need dark modules on a light ground, so the tile stays white in the dark theme. */
+.image {
+  display: block;
+  width: min(15rem, 100%);
+  height: auto;
+  aspect-ratio: 1;
+  border: var(--border-hairline) solid var(--color-line);
+  border-radius: var(--radius-ctrl);
+  background: #fff;
+}
+
+.text {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: start;
+}
+
+.body {
+  color: var(--color-text-2);
+  overflow-wrap: anywhere;
+}
+
+@media (width >= 48rem) {
+  .qr {
+    grid-template-columns: auto 1fr;
+    align-items: center;
+  }
+}

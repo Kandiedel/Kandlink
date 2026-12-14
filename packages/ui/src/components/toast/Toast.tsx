@@ -4,9 +4,17 @@ import styles from './Toast.module.css';
 
 import type { ReactNode } from 'react';
 
+export interface ToastOptions {
+  /**
+   * `error` when the action failed, for example when the clipboard refused to copy. It only
+   * changes the icon: the message itself has to say what happened.
+   */
+  readonly tone?: 'success' | 'error';
+}
+
 export interface ToastApi {
   /** Shows a short confirmation such as "Copied". A new toast replaces the current one. */
-  readonly show: (message: ReactNode) => void;
+  readonly show: (message: ReactNode, options?: ToastOptions) => void;
 }
 
 const ToastContext = createContext<ToastApi | null>(null);
@@ -34,6 +42,7 @@ export interface ToastProviderProps {
 interface ToastState {
   readonly id: number;
   readonly message: ReactNode;
+  readonly tone: 'success' | 'error';
 }
 
 /**
@@ -42,11 +51,15 @@ interface ToastState {
  */
 export function ToastProvider({ children, duration = 5000, initialMessage }: ToastProviderProps) {
   const [toast, setToast] = useState<ToastState | null>(
-    initialMessage === undefined ? null : { id: 0, message: initialMessage },
+    initialMessage === undefined ? null : { id: 0, message: initialMessage, tone: 'success' },
   );
 
-  const show = useCallback((message: ReactNode) => {
-    setToast((current) => ({ id: (current?.id ?? 0) + 1, message }));
+  const show = useCallback((message: ReactNode, options?: ToastOptions) => {
+    setToast((current) => ({
+      id: (current?.id ?? 0) + 1,
+      message,
+      tone: options?.tone ?? 'success',
+    }));
   }, []);
 
   useEffect(() => {
@@ -69,7 +82,7 @@ export function ToastProvider({ children, duration = 5000, initialMessage }: Toa
       <div role="status" className={styles.region}>
         {toast === null ? null : (
           // A new key replaces the node, so the same text is announced again.
-          <div key={toast.id} className={styles.toast}>
+          <div key={toast.id} className={styles.toast} data-tone={toast.tone}>
             <svg
               className={styles.icon}
               viewBox="0 0 16 16"
@@ -78,7 +91,7 @@ export function ToastProvider({ children, duration = 5000, initialMessage }: Toa
               aria-hidden="true"
               focusable="false"
             >
-              <path d="M3 8.5l3.2 3L13 4.5" />
+              <path d={toast.tone === 'error' ? 'M8 3.5v5.5M8 12.5v.01' : 'M3 8.5l3.2 3L13 4.5'} />
             </svg>
             <span>{toast.message}</span>
           </div>

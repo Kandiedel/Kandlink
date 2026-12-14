@@ -1,0 +1,74 @@
+/* Fields of the link forms, on their pages and in the dialogs of the dashboard. */
+
+/* Optional fields behind a native disclosure, so they open without JavaScript too. */
+.options {
+  border-block: var(--border-hairline) solid var(--color-line);
+}
+
+.summary {
+  display: flex;
+  gap: var(--space-3);
+  min-height: var(--touch-target);
+  align-items: center;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+/* The flex layout hides the native marker; a chevron drawn in CSS replaces it. */
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary::before {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-block-end: var(--border-control) solid currentcolor;
+  border-inline-end: var(--border-control) solid currentcolor;
+  content: '';
+  transform: rotate(-45deg);
+}
+
+.options[open] > .summary::before {
+  transform: rotate(45deg);
+}
+
+.optionFields {
+  display: grid;
+  gap: var(--space-5);
+  padding-block: var(--space-2) var(--space-5);
+}
+
+/* Two choices for the state of a link, as native radio buttons. */
+.choices {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.legend {
+  margin-block-end: var(--space-2);
+  padding: 0;
+  font-weight: var(--font-weight-semibold);
+}
+
+.choice {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: var(--touch-target);
+}
+
+.choice input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.choiceError {
+  color: var(--color-error);
+}

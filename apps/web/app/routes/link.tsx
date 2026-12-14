@@ -1,9 +1,11 @@
 import { Link } from 'react-router';
 
 import { AppShell } from '../components/AppShell.tsx';
+import { CopyButton } from '../components/links/CopyButton.tsx';
 import { LinkBadges } from '../components/links/LinkBadges.tsx';
 import { LinkTicket } from '../components/links/LinkTicket.tsx';
 import { LocalDateTime } from '../components/links/LocalDateTime.tsx';
+import { QrCode } from '../components/links/QrCode.tsx';
 import { siteConfig } from '../lib/config.server.ts';
 import { useTranslator } from '../lib/i18n.ts';
 import { linkErrorResponse, toLinkView } from '../lib/links.server.ts';
@@ -31,8 +33,9 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
 }
 
 /**
- * One link: the short link next to the long one, its state and dates, and the way to edit
- * or delete it. New links land here. Statistics and the QR code follow in later steps.
+ * One link: the short link next to the long one with a copy button, its state and dates, its
+ * QR code, and the way to edit or delete it. New links land here. Statistics follow in a
+ * later step.
  */
 export default function LinkPage({ loaderData }: Route.ComponentProps) {
   const { t } = useTranslator();
@@ -62,6 +65,9 @@ export default function LinkPage({ loaderData }: Route.ComponentProps) {
           </p>
         ) : null}
         <LinkTicket link={link} />
+        <div className={styles.actions}>
+          <CopyButton link={link} />
+        </div>
         <dl className={styles.facts}>
           <div className={styles.fact}>
             <dt>{t('links.page.state')}</dt>
@@ -86,6 +92,12 @@ export default function LinkPage({ loaderData }: Route.ComponentProps) {
             </dd>
           </div>
         </dl>
+        <section id="qr" aria-labelledby="qr-title" className={styles.section}>
+          <h2 id="qr-title" className={styles.sectionTitle}>
+            {t('links.qr.title')}
+          </h2>
+          <QrCode link={link} withDownload />
+        </section>
         <div className={styles.actions}>
           <Link to={`/links/${link.id}/edit`} className={styles.navLink}>
             {t('links.page.edit')}

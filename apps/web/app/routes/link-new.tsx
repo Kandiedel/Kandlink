@@ -1,14 +1,11 @@
-import { AliasField, Button, TextField } from '@kandlink/ui';
 import { data, Form, Link, redirect, useNavigation } from 'react-router';
 
 import { AppShell } from '../components/AppShell.tsx';
-import { CsrfField } from '../components/CsrfField.tsx';
-import { ExpiryField } from '../components/links/ExpiryField.tsx';
+import { CreateLinkFields } from '../components/links/LinkFormFields.tsx';
 import { VerificationNotice } from '../components/VerificationNotice.tsx';
 import { siteConfig } from '../lib/config.server.ts';
 import { formValue } from '../lib/forms.server.ts';
 import { useTranslator } from '../lib/i18n.ts';
-import { linkErrorMessages } from '../lib/link-messages.ts';
 import {
   aliasMaxLength,
   firstLinkErrors,
@@ -77,23 +74,13 @@ export async function action({ request, context }: Route.ActionArgs) {
 /**
  * The form to shorten a link. The long URL is all it takes; alias, title and expiry are
  * behind a disclosure. Accounts without a confirmed address see how to confirm it instead.
+ * The dashboard opens the same form in a dialog; this page is its fallback without
+ * JavaScript and the target of direct links.
  */
 export default function NewLink({ loaderData, actionData }: Route.ComponentProps) {
   const { t } = useTranslator();
   const navigation = useNavigation();
   const busy = navigation.state === 'submitting' && navigation.formAction === '/links/new';
-  const errors: LinkFormErrors = actionData?.errors ?? {};
-  const message = (field: string) => {
-    const code = errors[field];
-    return code === undefined ? undefined : t(linkErrorMessages[code]);
-  };
-  // The optional fields stay open when they hold a value or an error.
-  const optionsOpen =
-    actionData !== undefined &&
-    (actionData.values.alias !== '' ||
-      actionData.values.title !== '' ||
-      actionData.expiry.value !== '' ||
-      ['alias', 'title', 'expiresAt'].some((field) => errors[field] !== undefined));
 
   return (
     <AppShell
@@ -110,48 +97,12 @@ export default function NewLink({ loaderData, actionData }: Route.ComponentProps
         {/* The server checks every field and answers in the visitor's language. */}
         {loaderData.unverifiedEmail === null ? (
           <Form method="post" className={formStyles.form} noValidate>
-            <CsrfField />
-            <TextField
-              type="url"
-              name="targetUrl"
-              label={t('links.fields.targetUrl')}
-              hint={t('links.fields.targetUrlHint')}
-              inputMode="url"
-              autoComplete="url"
-              autoCapitalize="none"
-              spellCheck={false}
-              maxLength={loaderData.limits.targetUrl}
-              required
-              defaultValue={actionData?.values.targetUrl}
-              error={message('targetUrl')}
+            <CreateLinkFields
+              aliasPrefix={loaderData.aliasPrefix}
+              limits={loaderData.limits}
+              result={actionData}
+              busy={busy}
             />
-            <details className={formStyles.options} open={optionsOpen || undefined}>
-              <summary className={formStyles.summary}>{t('links.create.moreOptions')}</summary>
-              <div className={formStyles.optionFields}>
-                <AliasField
-                  name="alias"
-                  prefix={loaderData.aliasPrefix}
-                  label={t('links.fields.alias')}
-                  hint={t('links.fields.aliasHint')}
-                  maxLength={loaderData.limits.alias}
-                  defaultValue={actionData?.values.alias}
-                  error={message('alias')}
-                />
-                <TextField
-                  type="text"
-                  name="title"
-                  label={t('links.fields.title')}
-                  hint={t('links.fields.titleHint', { count: loaderData.limits.title })}
-                  autoComplete="off"
-                  defaultValue={actionData?.values.title}
-                  error={message('title')}
-                />
-                <ExpiryField submitted={actionData?.expiry.value} error={message('expiresAt')} />
-              </div>
-            </details>
-            <Button type="submit" busy={busy} busyLabel={t('links.create.busy')}>
-              {t('links.create.submit')}
-            </Button>
           </Form>
         ) : (
           <VerificationNotice

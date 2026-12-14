@@ -1,13 +1,14 @@
-import { Button, TextField } from '@kandlink/ui';
 import { data, Form, Link, redirect, useNavigation } from 'react-router';
 
 import { AppShell } from '../components/AppShell.tsx';
-import { CsrfField } from '../components/CsrfField.tsx';
-import { ExpiryField } from '../components/links/ExpiryField.tsx';
+import {
+  EditLinkFields,
+  linkStatuses,
+  stayOnListField,
+} from '../components/links/LinkFormFields.tsx';
 import { siteConfig } from '../lib/config.server.ts';
 import { formValue } from '../lib/forms.server.ts';
 import { useTranslator } from '../lib/i18n.ts';
-import { linkErrorMessages } from '../lib/link-messages.ts';
 import {
   firstLinkErrors,
   isValidationError,
@@ -25,10 +26,8 @@ import type { LinkFormErrors } from '../lib/link-messages.ts';
 import type { Route } from './+types/link-edit';
 import type { LinkStatus } from '@kandlink/core';
 
-const statuses = ['active', 'disabled'] as const satisfies readonly LinkStatus[];
-
 function isLinkStatus(value: string | undefined): value is LinkStatus {
-  return statuses.some((status) => status === value);
+  return linkStatuses.some((status) => status === value);
 }
 
 export async function loader({ request, context, params }: Route.LoaderArgs) {
@@ -50,7 +49,9 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
 
 /**
  * Saves the target, title, state and expiry of a link. The code never changes. Links of
- * other users and unknown IDs both end on the not-found page.
+ * other users and unknown IDs both end on the not-found page. A save from this page continues
+ * on the link's page; a save from the dashboard dialog answers `{ saved: true }`, so the dialog
+ * closes and the list, which reloads after the action, shows the change.
  */
 export async function action({ request, context, params }: Route.ActionArgs) {
   const user = requireUser(request, context);
@@ -80,6 +81,9 @@ export async function action({ request, context, params }: Route.ActionArgs) {
         expiresAt: expiry.expiresAt,
       });
       logger.info({ userId: user.id, linkId: link.id }, 'Link changed');
+      if (formValue(form, stayOnListField) === '1') {
+        return { saved: true as const };
+      }
       return redirect(`/links/${link.id}?saved=1`, { status: 303 });
     } catch (error) {
       if (!isValidationError(error)) {
@@ -98,17 +102,14 @@ export async function action({ request, context, params }: Route.ActionArgs) {
   return data({ errors, values, expiry: expiry.submitted }, { status: 400 });
 }
 
+/**
+ * The page to change a link. The dashboard opens the same form in a dialog; this page is its
+ * fallback without JavaScript and the target of direct links.
+ */
 export default function EditLink({ loaderData, actionData }: Route.ComponentProps) {
   const { t } = useTranslator();
   const busy = useNavigation().state === 'submitting';
   const { link } = loaderData;
-  const errors: LinkFormErrors = actionData?.errors ?? {};
-  const message = (field: string) => {
-    const code = errors[field];
-    return code === undefined ? undefined : t(linkErrorMessages[code]);
-  };
-  const status = actionData === undefined ? loaderData.status : actionData.values.status;
-  const statusError = message('status');
   return (
     <AppShell
       brandName={loaderData.brandName}
@@ -126,55 +127,13 @@ export default function EditLink({ loaderData, actionData }: Route.ComponentProp
         <p className={styles.body}>{t('links.edit.body')}</p>
         {/* The server checks every field and answers in the visitor's language. */}
         <Form method="post" className={styles.form} noValidate>
-          <CsrfField />
-          <TextField
-            type="url"
-            name="targetUrl"
-            label={t('links.fields.targetUrl')}
-            hint={t('links.fields.targetUrlHint')}
-            inputMode="url"
-            autoComplete="url"
-            autoCapitalize="none"
-            spellCheck={false}
-            maxLength={loaderData.limits.targetUrl}
-            required
-            defaultValue={actionData?.values.targetUrl ?? link.targetUrl}
-            error={message('targetUrl')}
+          <EditLinkFields
+            link={link}
+            status={loaderData.status}
+            limits={loaderData.limits}
+            result={actionData !== undefined && 'errors' in actionData ? actionData : undefined}
+            busy={busy}
           />
-          <TextField
-            type="text"
-            name="title"
-            label={t('links.fields.title')}
-            hint={t('links.fields.titleHint', { count: loaderData.limits.title })}
-            autoComplete="off"
-            defaultValue={actionData?.values.title ?? link.title ?? ''}
-            error={message('title')}
-          />
-          <fieldset
-            className={styles.choices}
-            aria-describedby={statusError === undefined ? undefined : 'status-error'}
-          >
-            <legend className={styles.legend}>{t('links.fields.state')}</legend>
-            {statuses.map((value) => (
-              <label key={value} className={styles.choice}>
-                <input type="radio" name="status" value={value} defaultChecked={status === value} />
-                {t(value === 'active' ? 'links.fields.stateActive' : 'links.fields.stateDisabled')}
-              </label>
-            ))}
-            {statusError === undefined ? null : (
-              <p id="status-error" className={styles.choiceError}>
-                {statusError}
-              </p>
-            )}
-          </fieldset>
-          <ExpiryField
-            current={link.expiresAt}
-            submitted={actionData?.expiry.value}
-            error={message('expiresAt')}
-          />
-          <Button type="submit" busy={busy} busyLabel={t('links.edit.busy')}>
-            {t('links.edit.submit')}
-          </Button>
         </Form>
       </div>
     </AppShell>

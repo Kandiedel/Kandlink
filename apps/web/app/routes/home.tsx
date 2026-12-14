@@ -4,24 +4,38 @@ import {
   EmptyState,
   LinkLedger,
   Menu,
+  MenuItem,
   MenuLinkItem,
+  SearchField,
   SegmentedNav,
   SelectField,
-  TextField,
 } from '@kandlink/ui';
 import { useEffect, useRef, useState } from 'react';
 import { Form, Link, useNavigate } from 'react-router';
 
 import { AppShell } from '../components/AppShell.tsx';
+import {
+  CreateLinkDialog,
+  EditLinkDialog,
+  QrCodeDialog,
+  ShortcutsDialog,
+} from '../components/links/LinkDialogs.tsx';
+import { useCopyLink } from '../components/links/useCopyLink.ts';
+import { ledgerShortcutKeys, useLedgerShortcuts } from '../components/links/useLedgerShortcuts.ts';
 import { RouterLink, StayingLink } from '../components/RouterLink.tsx';
 import { VerificationNotice } from '../components/VerificationNotice.tsx';
 import { siteConfig } from '../lib/config.server.ts';
+import { useHydrated } from '../lib/hydrated.ts';
 import { useTranslator } from '../lib/i18n.ts';
 import { linkListHref } from '../lib/link-list.ts';
 import {
+  aliasMaxLength,
   linkSorts,
   linkStateFilters,
+  linkTitleMaxLength,
   parseLinkListQuery,
+  shortLinkPrefix,
+  targetUrlMaxLength,
   toLinkView,
 } from '../lib/links.server.ts';
 import { requireAuthServices, requireUser } from '../lib/session.server.ts';
@@ -29,7 +43,7 @@ import styles from './home.module.css';
 import formStyles from './links.module.css';
 
 import type { LedgerRow } from '@kandlink/ui';
-import type { ChangeEvent } from 'react';
+import type { ChangeEvent, MouseEvent } from 'react';
 import type { Route } from './+types/home';
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -45,6 +59,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     // The address is shown to its owner only, so they can spot a typo.
     unverifiedEmail: user.emailVerifiedAt === null ? user.email : null,
     verificationSent: searchParams.get('verification') === 'sent',
+    aliasPrefix: shortLinkPrefix(),
+    limits: { targetUrl: targetUrlMaxLength, alias: aliasMaxLength, title: linkTitleMaxLength },
     deleted: searchParams.get('deleted') === '1',
     params: { search: query.search ?? '', state: query.state, sort: query.sort },
     filtered: query.search !== null || query.state !== 'all',
@@ -61,17 +77,120 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   };
 }
 
+type DashboardLink = Route.ComponentProps['loaderData']['links'][number];
+
+/** The dialog that is open, if any. Each one has a page of its own as fallback. */
+type OpenDialog =
+  | { readonly kind: 'new' }
+  | { readonly kind: 'edit'; readonly link: DashboardLink }
+  | { readonly kind: 'qr'; readonly link: DashboardLink }
+  | { readonly kind: 'shortcuts' };
+
+/**
+ * Where the focus goes back to when a dialog closes: the element that opened it, or, for an
+ * item of a row menu (which is closed by then), the menu's button.
+ */
+function returnTarget(element: Element | null): HTMLElement | null {
+  const popover = element?.closest('[popover]');
+  if (popover instanceof HTMLElement && popover.id !== '') {
+    return document.querySelector<HTMLElement>(`[popovertarget="${CSS.escape(popover.id)}"]`);
+  }
+  return element instanceof HTMLElement ? element : null;
+}
+
+function closeOwningPopover(element: HTMLElement) {
+  element.closest<HTMLElement>('[popover]')?.hidePopover();
+}
+
 /**
  * The dashboard: the user's links as a ledger with clicks and a 14-day trend, with search,
  * filter, sorting and pages. Every option is part of the URL, so it works without
- * JavaScript and can be bookmarked.
+ * JavaScript and can be bookmarked. With JavaScript, creating, editing and the QR code open
+ * in dialogs (bottom sheets on phones), short links can be copied, and keyboard shortcuts
+ * work; without it the same links lead to pages.
  */
 export default function Home({ loaderData }: Route.ComponentProps) {
+  const { t } = useTranslator();
+  return (
+    <AppShell
+      brandName={loaderData.brandName}
+      username={loaderData.username}
+      section="links"
+      pageTitle={t('home.title')}
+    >
+      <Dashboard loaderData={loaderData} />
+    </AppShell>
+  );
+}
+
+/** The content of the dashboard, inside the app frame so that it can show toasts. */
+function Dashboard({ loaderData }: Pick<Route.ComponentProps, 'loaderData'>) {
   const { t, formatNumber } = useTranslator();
+  const hydrated = useHydrated();
+  const copy = useCopyLink();
   const navigate = useNavigate();
   const { params, links } = loaderData;
   const search = useLiveSearch(params.search);
   const verified = loaderData.unverifiedEmail === null;
+
+  const [dialog, setDialog] = useState<OpenDialog | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+  const ledgerRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLFormElement>(null);
+
+  // Safari does not focus links and buttons on click, so a click passes its element.
+  const openDialog = (next: OpenDialog, opener: Element | null = document.activeElement) => {
+    openerRef.current = returnTarget(opener);
+    setDialog(next);
+  };
+  const closeDialog = () => {
+    setDialog(null);
+  };
+  // The page behind a modal dialog is inert, so the focus can only go back once it is gone.
+  useEffect(() => {
+    if (dialog === null) {
+      openerRef.current?.focus();
+      openerRef.current = null;
+    }
+  }, [dialog]);
+  /** For links that open a dialog instead of their page once JavaScript runs. */
+  const openFromLink = (next: OpenDialog) => (event: MouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault();
+    closeOwningPopover(event.currentTarget);
+    openDialog(next, event.currentTarget);
+  };
+  const linkById = (id: string) => links.find((link) => link.id === id);
+
+  useLedgerShortcuts({
+    ledger: ledgerRef,
+    linkIds: links.map((link) => link.id),
+    selectedId,
+    onSelect: setSelectedId,
+    onSearch: () => {
+      searchRef.current?.querySelector<HTMLInputElement>('input[name="q"]')?.focus();
+    },
+    onNew: verified
+      ? () => {
+          openDialog({ kind: 'new' });
+        }
+      : undefined,
+    onCopy: (id) => {
+      const link = linkById(id);
+      if (link !== undefined) {
+        copy(link);
+      }
+    },
+    onEdit: (id) => {
+      const link = linkById(id);
+      if (link !== undefined) {
+        openDialog({ kind: 'edit', link });
+      }
+    },
+    onHelp: () => {
+      openDialog({ kind: 'shortcuts' });
+    },
+  });
 
   const rows: LedgerRow[] = links.map((link) => ({
     id: link.id,
@@ -81,6 +200,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
     title: link.title,
     clicks: formatNumber(link.clicks),
     trend: link.trend,
+    selected: link.id === selectedId,
     ...(link.state === 'active'
       ? {}
       : { status: { status: link.state, label: t(`links.states.${link.state}`) } }),
@@ -89,7 +209,30 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         <MenuLinkItem href={`/links/${link.id}`} linkComponent={RouterLink}>
           {t('links.list.open')}
         </MenuLinkItem>
-        <MenuLinkItem href={`/links/${link.id}/edit`} linkComponent={RouterLink}>
+        {hydrated ? (
+          <MenuItem
+            type="button"
+            shortcut={ledgerShortcutKeys.copy}
+            onClick={() => {
+              copy(link);
+            }}
+          >
+            {t('links.copy.label')}
+          </MenuItem>
+        ) : null}
+        <MenuLinkItem
+          href={`/links/${link.id}#qr`}
+          linkComponent={RouterLink}
+          onClick={openFromLink({ kind: 'qr', link })}
+        >
+          {t('links.qr.menu')}
+        </MenuLinkItem>
+        <MenuLinkItem
+          href={`/links/${link.id}/edit`}
+          linkComponent={RouterLink}
+          onClick={openFromLink({ kind: 'edit', link })}
+          {...(hydrated ? { shortcut: ledgerShortcutKeys.edit } : {})}
+        >
           {t('links.list.edit')}
         </MenuLinkItem>
         <MenuLinkItem
@@ -106,16 +249,16 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   const empty = loaderData.total === 0 && !loaderData.filtered;
 
   return (
-    <AppShell
-      brandName={loaderData.brandName}
-      username={loaderData.username}
-      section="links"
-      pageTitle={t('home.title')}
-    >
+    <>
       <div className={styles.head}>
         <h1 className={styles.title}>{t('home.title')}</h1>
         {verified && !empty ? (
-          <ButtonLink href="/links/new" linkComponent={RouterLink}>
+          <ButtonLink
+            href="/links/new"
+            linkComponent={RouterLink}
+            onClick={openFromLink({ kind: 'new' })}
+            {...(hydrated ? { 'aria-keyshortcuts': ledgerShortcutKeys.newLink } : {})}
+          >
             {t('links.new.button')}
           </ButtonLink>
         ) : null}
@@ -133,7 +276,11 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           title={t('links.list.emptyTitle')}
           action={
             verified ? (
-              <ButtonLink href="/links/new" linkComponent={RouterLink}>
+              <ButtonLink
+                href="/links/new"
+                linkComponent={RouterLink}
+                onClick={openFromLink({ kind: 'new' })}
+              >
                 {t('links.list.emptyAction')}
               </ButtonLink>
             ) : undefined
@@ -148,6 +295,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           </h2>
           <search className={styles.toolbar}>
             <Form
+              ref={searchRef}
               method="get"
               action="/"
               className={styles.searchForm}
@@ -158,15 +306,17 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                 void navigate(listHrefFromForm(event.currentTarget), { preventScrollReset: true });
               }}
             >
-              <TextField
-                type="search"
+              <SearchField
                 name="q"
                 label={t('links.list.searchLabel')}
-                hint={t('links.list.searchHint')}
+                placeholder={t('links.list.searchPlaceholder')}
                 autoComplete="off"
                 autoCapitalize="none"
                 spellCheck={false}
                 enterKeyHint="search"
+                // The key appears once the shortcut works, that is with JavaScript.
+                shortcut={ledgerShortcutKeys.search}
+                shortcutActive={hydrated}
                 value={search.value}
                 onChange={search.onChange}
                 onFocus={search.onFocus}
@@ -213,7 +363,23 @@ export default function Home({ loaderData }: Route.ComponentProps) {
               />
             </div>
           </search>
-          <p className={styles.results}>{t('links.list.results', { count: loaderData.total })}</p>
+          <div className={styles.resultsBar}>
+            <p className={styles.results}>{t('links.list.results', { count: loaderData.total })}</p>
+            {hydrated ? (
+              <div className={styles.shortcutsButton}>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  aria-keyshortcuts={ledgerShortcutKeys.help}
+                  onClick={(event) => {
+                    openDialog({ kind: 'shortcuts' }, event.currentTarget);
+                  }}
+                >
+                  {t('links.shortcuts.button')}
+                </Button>
+              </div>
+            ) : null}
+          </div>
           {rows.length === 0 ? (
             <EmptyState
               title={t('links.list.noMatchTitle')}
@@ -227,18 +393,20 @@ export default function Home({ loaderData }: Route.ComponentProps) {
               {t('links.list.noMatchBody')}
             </EmptyState>
           ) : (
-            <LinkLedger
-              caption={t('links.list.title')}
-              columns={{
-                code: t('links.list.columns.code'),
-                target: t('links.list.columns.target'),
-                trend: t('links.list.columns.trend'),
-                clicks: t('links.list.columns.clicks'),
-                actions: t('links.list.columns.actions'),
-              }}
-              rows={rows}
-              linkComponent={RouterLink}
-            />
+            <div ref={ledgerRef}>
+              <LinkLedger
+                caption={t('links.list.title')}
+                columns={{
+                  code: t('links.list.columns.code'),
+                  target: t('links.list.columns.target'),
+                  trend: t('links.list.columns.trend'),
+                  clicks: t('links.list.columns.clicks'),
+                  actions: t('links.list.columns.actions'),
+                }}
+                rows={rows}
+                linkComponent={RouterLink}
+              />
+            </div>
           )}
           {loaderData.pageCount > 1 ? (
             <nav aria-label={t('links.list.pagination')} className={styles.pagination}>
@@ -270,7 +438,19 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           ) : null}
         </section>
       )}
-    </AppShell>
+      {dialog?.kind === 'new' ? (
+        <CreateLinkDialog
+          onClose={closeDialog}
+          aliasPrefix={loaderData.aliasPrefix}
+          limits={loaderData.limits}
+        />
+      ) : null}
+      {dialog?.kind === 'edit' ? (
+        <EditLinkDialog onClose={closeDialog} link={dialog.link} limits={loaderData.limits} />
+      ) : null}
+      {dialog?.kind === 'qr' ? <QrCodeDialog onClose={closeDialog} link={dialog.link} /> : null}
+      {dialog?.kind === 'shortcuts' ? <ShortcutsDialog onClose={closeDialog} /> : null}
+    </>
   );
 }
 

@@ -92,6 +92,66 @@ export function TextField({ label, hint, error, className, ...inputProps }: Text
   );
 }
 
+export interface SearchFieldProps extends Omit<NativeInputProps, 'type'>, FieldTextProps {
+  readonly name: string;
+  /** Class for the outer wrapper. */
+  readonly className?: string | undefined;
+  /**
+   * Keyboard shortcut that focuses the field, for example "/". Shown as a key at the end of the
+   * field, like in the search of the nav strip, while the field is not focused.
+   */
+  readonly shortcut?: string | undefined;
+  /**
+   * Whether the shortcut works right now, for example only once JavaScript runs. Until then
+   * the key stays hidden and `aria-keyshortcuts` is left out. The markup stays the same either
+   * way, so the input keeps its focus when this changes. Defaults to true.
+   */
+  readonly shortcutActive?: boolean | undefined;
+}
+
+/**
+ * Labelled search input in the look of the search in the nav strip: a magnifier in front, the
+ * placeholder in the muted colour, the clear button drawn in the same stroke style, and the
+ * shortcut key at the end until the field is focused.
+ */
+export function SearchField({
+  label,
+  hint,
+  error,
+  className,
+  shortcut,
+  shortcutActive = true,
+  ...inputProps
+}: SearchFieldProps) {
+  const active = shortcut !== undefined && shortcutActive;
+  return (
+    <FieldShell label={label} hint={hint} error={error} className={className}>
+      {({ id, describedBy, invalid }) => (
+        <div className={styles.search} data-invalid={invalid || undefined}>
+          <svg className={styles.searchIcon} viewBox="0 0 20 20" aria-hidden="true">
+            <circle cx="8.5" cy="8.5" r="5.5" />
+            <path d="m12.6 12.6 4.4 4.4" />
+          </svg>
+          <input
+            id={id}
+            type="search"
+            className={styles.searchInput}
+            aria-describedby={describedBy}
+            aria-invalid={invalid || undefined}
+            aria-keyshortcuts={active ? shortcut : undefined}
+            {...inputProps}
+          />
+          {shortcut === undefined ? null : (
+            <kbd className={styles.searchKey} aria-hidden="true" hidden={!active}>
+              {shortcut}
+            </kbd>
+          )}
+        </div>
+      )}
+    </FieldShell>
+  );
+}
+
 type NativeSelectProps = Omit<
   SelectHTMLAttributes<HTMLSelectElement>,
   'id' | 'aria-describedby' | 'aria-invalid' | 'children' | 'multiple' | 'size'

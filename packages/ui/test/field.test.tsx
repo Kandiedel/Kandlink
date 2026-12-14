@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { AliasField, SelectField, TextField } from '../src/components/field/Field.tsx';
+import { AliasField, SearchField, SelectField, TextField } from '../src/components/field/Field.tsx';
 
 afterEach(cleanup);
 
@@ -110,5 +110,36 @@ describe('SelectField', () => {
       'Most clicks',
     ]);
     expect(describedText(select)).toBe('Applies to all pages');
+  });
+});
+
+describe('SearchField', () => {
+  it('is a labelled search box with placeholder and a shortcut key', () => {
+    render(<SearchField label="Search" name="q" placeholder="Code or URL" shortcut="/" />);
+    const input = screen.getByRole('searchbox', { name: 'Search' });
+    expect(input.getAttribute('placeholder')).toBe('Code or URL');
+    expect(input.getAttribute('aria-keyshortcuts')).toBe('/');
+    const key = document.querySelector('kbd');
+    expect(key?.textContent).toBe('/');
+    expect(key?.getAttribute('aria-hidden')).toBe('true');
+    expect(key?.hidden).toBe(false);
+  });
+
+  it('hides the key while the shortcut is inactive, without changing the markup', () => {
+    const { rerender } = render(
+      <SearchField label="Search" name="q" shortcut="/" shortcutActive={false} />,
+    );
+    const input = screen.getByRole('searchbox', { name: 'Search' });
+    expect(input.getAttribute('aria-keyshortcuts')).toBeNull();
+    expect(document.querySelector('kbd')?.hidden).toBe(true);
+
+    rerender(<SearchField label="Search" name="q" shortcut="/" />);
+    expect(screen.getByRole('searchbox', { name: 'Search' })).toBe(input);
+    expect(document.querySelector('kbd')?.hidden).toBe(false);
+  });
+
+  it('renders no key without a shortcut', () => {
+    render(<SearchField label="Search" name="q" />);
+    expect(document.querySelector('kbd')).toBeNull();
   });
 });

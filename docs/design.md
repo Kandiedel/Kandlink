@@ -304,7 +304,9 @@ Base components are built in step 6. Each one defines these states, in both them
 | `Esc`   | Close dialog or menu, go back   |
 | `?`     | Show all shortcuts              |
 
-Shortcuts are ignored while focus is in a text field.
+Shortcuts are ignored while focus is in a text field. The dashboard search (`SearchField`) looks
+and behaves like the search in the nav strip: magnifier, placeholder, redrawn clear button and the
+`/` key at the end, which hides while the field is focused.
 
 ## Not allowed
 

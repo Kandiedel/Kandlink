@@ -10,6 +10,7 @@ export { EmptyState } from './components/empty-state/EmptyState.tsx';
 export {
   AliasField,
   availabilityStates,
+  SearchField,
   SelectField,
   TextField,
 } from './components/field/Field.tsx';
@@ -35,6 +36,7 @@ export type { EmptyStateProps } from './components/empty-state/EmptyState.tsx';
 export type {
   AliasFieldProps,
   AvailabilityState,
+  SearchFieldProps,
   SelectFieldOption,
   SelectFieldProps,
   TextFieldProps,
@@ -48,5 +50,5 @@ export type {
 } from './components/segmented/SegmentedChoice.tsx';
 export type { SegmentedNavItem, SegmentedNavProps } from './components/segmented/SegmentedNav.tsx';
 export type { TicketElement, TicketProps, TicketTearProps } from './components/ticket/Ticket.tsx';
-export type { ToastApi, ToastProviderProps } from './components/toast/Toast.tsx';
+export type { ToastApi, ToastOptions, ToastProviderProps } from './components/toast/Toast.tsx';
 export type { LinkComponent, LinkProps } from './internal/link.tsx';
