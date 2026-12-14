@@ -1,6 +1,7 @@
 import {
   createAccountService,
   createEmailVerificationService,
+  createLinkService,
   createPasswordResetService,
   createPwnedPasswordsCheck,
   createSessionService,
@@ -8,6 +9,7 @@ import {
 } from '@kandlink/core';
 import {
   createDatabase,
+  createLinkRepository,
   createSessionRepository,
   createUserRepository,
   createUserTokenRepository,
@@ -45,7 +47,7 @@ export interface AppAuthServicesOptions {
 
 /**
  * Connects to PostgreSQL with the least-privilege app role (`DATABASE_URL`) and builds the
- * account and session services and the account mails. The pool connects lazily, so the app
+ * account, session and link services and the account mails. The pool connects lazily, so the app
  * starts even while the database is still coming up; requests that need it fail until it is
  * reachable.
  */
@@ -72,7 +74,7 @@ export function createAppAuthServices({
     users,
     breachedPasswords,
     mail: mail.queue,
-    extraReservedUsernames: brandUsernames(site.brand),
+    extraReservedUsernames: brandNames(site.brand),
   });
   const sessions = createSessionService({ sessions: createSessionRepository(connection.db) });
   const emailVerification = createEmailVerificationService({ tokens, mail: mail.queue });
@@ -82,14 +84,19 @@ export function createAppAuthServices({
     breachedPasswords,
     mail: mail.queue,
   });
+  const links = createLinkService({
+    links: createLinkRepository(connection.db),
+    policy: { ownHostnames: site.ownHostnames, blockedDomains: site.links.blockedDomains },
+    extraReservedAliases: brandNames(site.brand),
+  });
   return {
-    services: { accounts, sessions, emailVerification, passwordReset },
+    services: { accounts, sessions, emailVerification, passwordReset, links },
     mailWorker: mail.worker,
     close: () => connection.close(),
   };
 }
 
-/** The product and parent brand must not be taken as usernames by anyone. */
-function brandUsernames(brand: SiteConfig['brand']): ReadonlySet<string> {
+/** The product and parent brand must not be taken as usernames or aliases by anyone. */
+function brandNames(brand: SiteConfig['brand']): ReadonlySet<string> {
   return new Set([brand.name, brand.parentName].map((name) => name.toLowerCase()));
 }

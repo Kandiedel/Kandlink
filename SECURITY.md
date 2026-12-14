@@ -203,7 +203,7 @@ a root middleware, so no action can opt out:
   requests:
   - `allow` for general endpoints, so an outage does not take the site down.
   - `deny` with 503 for endpoints where unlimited attempts are a security risk (sign-in,
-    sign-up, password reset requests).
+    sign-up, password reset requests, link creation).
 - Current rules:
   - all web app form submissions (`web-mutation`): 60 per minute per client address,
     `allow` on outage. GET requests are not limited here.
@@ -214,6 +214,8 @@ a root middleware, so no action can opt out:
   - sign-up per client address (`sign-up-ip`): 5 per hour, `deny` on outage.
   - password reset requests per client address (`password-reset-ip`): 5 per hour, `deny`
     on outage. Counted for every request with a valid address, known or not.
+  - link creation per account (`link-create-account`, the user ID): 50 attempts per hour,
+    `deny` on outage. Counted before the input is checked, so invalid attempts count too.
   - account mails per recipient address, whoever triggers them and from wherever, checked
     by the mail worker, not the request (see "Email"): 1 "account already exists" notice
     per 6 hours (`mail-account-exists`), 3 confirmation links per hour
@@ -257,7 +259,7 @@ a root middleware, so no action can opt out:
 - **Domain authentication** (SPF, DKIM, DMARC) for the sending domain: see
   [docs/email.md](docs/email.md).
 
-### Links (in place, domain and database)
+### Links (in place)
 
 - **Target URLs are never fetched:** the server only parses and checks them, so creating
   a link opens no SSRF surface.
@@ -282,7 +284,14 @@ a root middleware, so no action can opt out:
 - **Authorization:** every read, change and deletion is scoped to the signed-in user in
   the SQL query itself. A link of another user behaves exactly like a missing one (not
   found), so link IDs cannot be probed. Covered by unit and integration tests.
-- **Verified email required:** only accounts with a confirmed address can create links.
+- **Verified email required:** only accounts with a confirmed address can create links;
+  the web app shows them the confirmation notice instead of the form and answers a sent
+  form with 403.
+- **Web app:** every link page (`/links/:id`, `/edit`, `/delete`) loads the link through
+  the owner-scoped service, so a foreign, unknown or malformed ID gives the same 404 page.
+  Deleting asks for the exact code. Target URLs are shown as text, never rendered as
+  markup, and links in the pages point only to the own short link host. Covered by
+  server-side tests (`apps/web/test/links.test.ts`) and end-to-end tests.
 
 ### Error handling (in place)
 

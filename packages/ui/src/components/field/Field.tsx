@@ -68,7 +68,8 @@ export interface TextFieldProps extends NativeInputProps, FieldTextProps {
    * Required so every field states what it holds. Set `inputMode` and `autoComplete` to match
    * (docs/design.md, Inputs and fields).
    */
-  readonly type: 'text' | 'email' | 'password' | 'url' | 'search' | 'tel' | 'number';
+  readonly type:
+    'text' | 'email' | 'password' | 'url' | 'search' | 'tel' | 'number' | 'datetime-local';
   readonly name: string;
   /** Class for the outer wrapper. */
   readonly className?: string;

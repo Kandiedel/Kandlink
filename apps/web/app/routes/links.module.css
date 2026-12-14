@@ -1,0 +1,183 @@
+/* Forms and pages of single links (create, link page, edit, delete). */
+
+.form {
+  display: grid;
+  gap: var(--space-5);
+}
+
+@media (width < 30rem) {
+  .form > button {
+    justify-self: stretch;
+  }
+}
+
+@media (width >= 30rem) {
+  .form > button {
+    justify-self: start;
+  }
+}
+
+/* Optional fields behind a native disclosure, so they open without JavaScript too. */
+.options {
+  border-block: var(--border-hairline) solid var(--color-line);
+}
+
+.summary {
+  display: flex;
+  gap: var(--space-3);
+  min-height: var(--touch-target);
+  align-items: center;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+/* The flex layout hides the native marker; a chevron drawn in CSS replaces it. */
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary::before {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-block-end: var(--border-control) solid currentcolor;
+  border-inline-end: var(--border-control) solid currentcolor;
+  content: '';
+  transform: rotate(-45deg);
+}
+
+.options[open] > .summary::before {
+  transform: rotate(45deg);
+}
+
+.optionFields {
+  display: grid;
+  gap: var(--space-5);
+  padding-block: var(--space-2) var(--space-5);
+}
+
+/* A confirmation: something worked, nothing needs fixing. */
+.status {
+  max-width: 48rem;
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-control) solid var(--color-line);
+  border-inline-start: var(--space-1) solid var(--color-accent);
+  border-radius: var(--radius-ctrl);
+  color: var(--color-text);
+}
+
+.page {
+  display: grid;
+  gap: var(--space-6);
+  max-width: 48rem;
+}
+
+/* A link back or to the next step, with a full touch target. */
+.navLink {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  min-height: var(--touch-target);
+  font-weight: var(--font-weight-semibold);
+}
+
+.title {
+  font-size: var(--text-h1-size);
+  line-height: var(--text-h1-line-height);
+  letter-spacing: var(--text-h1-tracking);
+  overflow-wrap: anywhere;
+}
+
+.code {
+  font-family: var(--font-mono);
+}
+
+.body {
+  color: var(--color-text-2);
+  overflow-wrap: anywhere;
+}
+
+/* Facts about a link: term above value on phones, side by side from md. */
+.facts {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.fact {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.fact dt {
+  color: var(--color-muted);
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-line-height);
+}
+
+.fact dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (width >= 48rem) {
+  .fact {
+    grid-template-columns: 10rem minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  align-items: center;
+}
+
+/* Like .navLink, in the error colour: the way to deleting a link. */
+.destructiveLink {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  min-height: var(--touch-target);
+  color: var(--color-error);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* Two choices for the state of a link, as native radio buttons. */
+.choices {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.legend {
+  margin-block-end: var(--space-2);
+  padding: 0;
+  font-weight: var(--font-weight-semibold);
+}
+
+.choice {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: var(--touch-target);
+}
+
+.choice input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.choiceError {
+  color: var(--color-error);
+}

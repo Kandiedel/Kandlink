@@ -10,17 +10,19 @@ import type {
   AccountService,
   AccountUser,
   EmailVerificationService,
+  LinkService,
   PasswordResetService,
   SessionService,
 } from '@kandlink/core';
 import type { MiddlewareFunction, RouterContextProvider } from 'react-router';
 
-/** The account services, provided by the app server, which owns the database. */
+/** The account and link services, provided by the app server, which owns the database. */
 export interface AuthServices {
   readonly accounts: AccountService;
   readonly sessions: SessionService;
   readonly emailVerification: EmailVerificationService;
   readonly passwordReset: PasswordResetService;
+  readonly links: LinkService;
 }
 
 /** `null` when the app runs without its server, e.g. in tests without a database. */

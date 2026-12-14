@@ -1,12 +1,14 @@
 import {
   createAccountService,
   createEmailVerificationService,
+  createLinkService,
   createPasswordResetService,
   createSessionService,
   noBreachedPasswordCheck,
 } from '@kandlink/core';
 import {
   fastArgon2,
+  InMemoryLinks,
   InMemorySessions,
   InMemoryUsers,
   InMemoryUserTokens,
@@ -22,9 +24,10 @@ export interface TestAuth {
   readonly sessions: InMemorySessions;
   readonly mail: RecordingMailQueue;
   readonly tokens: InMemoryUserTokens;
+  readonly links: InMemoryLinks;
 }
 
-/** The real account and session services on in-memory storage, with fast hashing. */
+/** The real account, session and link services on in-memory storage, with fast hashing. */
 export function createTestAuth(
   breachedPasswords: BreachedPasswordCheck = noBreachedPasswordCheck,
 ): TestAuth {
@@ -32,11 +35,13 @@ export function createTestAuth(
   const sessions = new InMemorySessions(users);
   const mail = new RecordingMailQueue();
   const tokens = new InMemoryUserTokens(users, sessions);
+  const links = new InMemoryLinks();
   return {
     users,
     sessions,
     mail,
     tokens,
+    links,
     services: {
       accounts: createAccountService({
         users,
@@ -53,6 +58,14 @@ export function createTestAuth(
         breachedPasswords,
         mail,
         argon2Parameters: fastArgon2,
+      }),
+      links: createLinkService({
+        links,
+        policy: {
+          ownHostnames: ['brand.localhost', 'app.brand.localhost', 'short.localhost'],
+          blockedDomains: ['blocked.example'],
+        },
+        extraReservedAliases: new Set(['testbrand']),
       }),
     },
   };

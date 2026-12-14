@@ -1,0 +1,341 @@
+// Creating, viewing, editing and deleting links through the real server build, with the real
+// account, session and link services on in-memory storage.
+import { createRequestHandler, RouterContextProvider } from 'react-router';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { appContextsOf } from '../server/build.ts';
+
+import { createTestAuth } from './support/auth.ts';
+import { Browser } from './support/browser.ts';
+import { startTestApp } from './support/test-app.ts';
+
+import type { TestAuth } from './support/auth.ts';
+import type { TestApp } from './support/test-app.ts';
+import type { RateLimitDecision, RateLimiter, RateLimitRule } from '@kandlink/rate-limit';
+
+let app: TestApp;
+let auth: TestAuth;
+let handle: (request: Request) => Promise<Response>;
+/** Rate limit checks of the last requests, and whether to refuse link creation. */
+let checks: { rule: string; subject: string }[];
+let refuseLinks: boolean;
+
+const limiter: RateLimiter = {
+  check(rule: RateLimitRule, subject: string) {
+    checks.push({ rule: rule.name, subject });
+    const decision: RateLimitDecision =
+      refuseLinks && rule.name === 'link-create-account'
+        ? { allowed: false, reason: 'limited', retryAfterSeconds: 60 }
+        : { allowed: true, remaining: 1 };
+    return Promise.resolve(decision);
+  },
+};
+
+beforeAll(async () => {
+  app = await startTestApp();
+  const handler = createRequestHandler(app.loadBuild, 'development');
+  const contexts = appContextsOf(await app.loadBuild());
+  handle = (request) => {
+    const context = new RouterContextProvider();
+    context.set(contexts.authServices, auth.services);
+    context.set(contexts.rateLimiter, limiter);
+    return handler(request, context);
+  };
+});
+
+beforeEach(() => {
+  auth = createTestAuth();
+  checks = [];
+  refuseLinks = false;
+});
+
+afterAll(async () => {
+  await app.close();
+});
+
+const password = 'correct horse battery';
+
+interface Visitor {
+  readonly browser: Browser;
+  readonly userId: string;
+}
+
+/** Signs up and in as `username`; the address is confirmed unless `verified` is false. */
+async function signedIn(username: string, { verified = true } = {}): Promise<Visitor> {
+  const browser = new Browser(handle);
+  await browser.get('/signup');
+  await browser.post('/signup', { email: `${username}@example.com`, username, password });
+  const userId = auth.users.rows.find((row) => row.username === username)?.id ?? '';
+  if (verified) {
+    auth.users.confirmEmail(userId, new Date());
+  }
+  await browser.get('/login');
+  await browser.post('/login', { identifier: username, password });
+  await browser.get('/');
+  return { browser, userId };
+}
+
+const linkForm = { targetUrl: 'https://example.com/a/long/path', alias: '', title: '' };
+
+/** Creates a link through the form and returns its ID. */
+async function createLink(visitor: Visitor, form: Record<string, string> = {}): Promise<string> {
+  const response = await visitor.browser.post('/?index', { ...linkForm, ...form });
+  expect(response.status).toBe(303);
+  const location = response.headers.get('location') ?? '';
+  const id = /^\/links\/([0-9a-f-]+)\?created=1$/.exec(location)?.[1];
+  expect(id).toBeDefined();
+  return id ?? '';
+}
+
+describe('creating links', () => {
+  it('creates a link and shows the short link next to the long one', async () => {
+    const finn = await signedIn('finn');
+    const id = await createLink(finn, { title: 'Docs' });
+
+    const [link] = auth.links.rows;
+    expect(link).toMatchObject({ id, userId: finn.userId, isAlias: false, title: 'Docs' });
+    const page = await (await finn.browser.get(`/links/${id}?created=1`)).text();
+    expect(page).toContain('Your short link is ready.');
+    expect(page).toContain(`href="http://short.localhost:5176/${link?.code ?? ''}"`);
+    expect(page).toContain(`short.localhost:5176/${link?.code ?? ''}`);
+    expect(page).toContain('https://example.com/a/long/path');
+
+    const home = await (await finn.browser.get('/')).text();
+    expect(home).toContain(`href="/links/${id}"`);
+    expect(home).toContain('Docs');
+  });
+
+  it('takes a custom alias in lower case', async () => {
+    const finn = await signedIn('finn');
+    await createLink(finn, { alias: 'Launch-2027' });
+    expect(auth.links.rows[0]).toMatchObject({ code: 'launch-2027', isAlias: true });
+  });
+
+  it('returns invalid input with the values and one message per field', async () => {
+    const finn = await signedIn('finn');
+    const response = await finn.browser.post('/?index', {
+      targetUrl: 'ftp://example.com/file',
+      alias: 'no spaces',
+      title: '',
+    });
+    expect(response.status).toBe(400);
+    const page = await response.text();
+    expect(page).toContain(
+      'Only web addresses starting with https:// or http:// can be shortened.',
+    );
+    expect(page).toContain('Use 3 to 50 lowercase letters, digits or single hyphens');
+    expect(page).toContain('value="ftp://example.com/file"');
+    expect(page).toContain('value="no spaces"');
+    // The optional fields stay open, because one of them has an error.
+    expect(page).toMatch(/<details[^>]*\sopen=""/);
+    expect(auth.links.rows).toEqual([]);
+  });
+
+  it('reports a taken alias', async () => {
+    const finn = await signedIn('finn');
+    await createLink(finn, { alias: 'taken' });
+    const mia = await signedIn('mia');
+    const response = await mia.browser.post('/?index', { ...linkForm, alias: 'Taken' });
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain('This alias is already taken. Choose another one.');
+    expect(auth.links.rows).toHaveLength(1);
+  });
+
+  it.each([
+    ['http://app.brand.localhost:5173/login', 'Links to this service itself cannot be shortened.'],
+    ['https://www.blocked.example/x', 'Links to this domain cannot be shortened.'],
+  ])('refuses %s', async (targetUrl, message) => {
+    const finn = await signedIn('finn');
+    const response = await finn.browser.post('/?index', { ...linkForm, targetUrl });
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain(message);
+    expect(auth.links.rows).toEqual([]);
+  });
+
+  it('reads the expiry in the time zone the page sent', async () => {
+    const finn = await signedIn('finn');
+    await createLink(finn, { expiresAt: '2099-07-01T12:00', timeZone: 'Europe/Berlin' });
+    expect(auth.links.rows[0]?.expiresAt?.toISOString()).toBe('2099-07-01T10:00:00.000Z');
+  });
+
+  it('reads the expiry as UTC when the page ran without JavaScript', async () => {
+    const finn = await signedIn('finn');
+    await createLink(finn, { expiresAt: '2099-07-01T12:00', timeZone: 'UTC' });
+    await createLink(finn, { expiresAt: '2099-07-01T12:00' });
+    expect(auth.links.rows.map((row) => row.expiresAt?.toISOString())).toEqual([
+      '2099-07-01T12:00:00.000Z',
+      '2099-07-01T12:00:00.000Z',
+    ]);
+  });
+
+  it.each([
+    ['2099-02-30T12:00', 'Enter a valid date and time.'],
+    ['2000-01-01T12:00', 'Choose a time in the future.'],
+  ])('refuses the expiry %s', async (expiresAt, message) => {
+    const finn = await signedIn('finn');
+    const response = await finn.browser.post('/?index', { ...linkForm, expiresAt });
+    expect(response.status).toBe(400);
+    const page = await response.text();
+    expect(page).toContain(message);
+    expect(page).toContain(`value="${expiresAt}"`);
+    expect(auth.links.rows).toEqual([]);
+  });
+
+  it('counts every attempt against the limit of the account', async () => {
+    const finn = await signedIn('finn');
+    await createLink(finn);
+    expect(checks).toContainEqual({ rule: 'link-create-account', subject: finn.userId });
+
+    refuseLinks = true;
+    const response = await finn.browser.post('/?index', linkForm);
+    expect(response.status).toBe(429);
+    expect(response.headers.get('retry-after')).toBe('60');
+    expect(auth.links.rows).toHaveLength(1);
+  });
+
+  it('asks unconfirmed accounts to confirm their address first', async () => {
+    const finn = await signedIn('finn', { verified: false });
+    const home = await (await finn.browser.get('/')).text();
+    expect(home).toContain('Confirm your email address');
+    expect(home).not.toContain('name="targetUrl"');
+
+    const response = await finn.browser.post('/?index', linkForm);
+    expect(response.status).toBe(403);
+    expect(auth.links.rows).toEqual([]);
+  });
+
+  it('sends visitors who are not signed in to the sign-in page', async () => {
+    const response = await new Browser(handle).get('/links/00000000-0000-4000-8000-000000000000');
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe(
+      '/login?redirectTo=%2Flinks%2F00000000-0000-4000-8000-000000000000',
+    );
+  });
+});
+
+describe('editing links', () => {
+  it('saves the target, title, state and expiry', async () => {
+    const finn = await signedIn('finn');
+    const id = await createLink(finn, { title: 'Old' });
+    const code = auth.links.rows[0]?.code;
+
+    const response = await finn.browser.post(`/links/${id}/edit`, {
+      targetUrl: 'example.org/new',
+      title: 'New',
+      status: 'disabled',
+      expiresAt: '2099-01-01T00:00',
+      timeZone: 'UTC',
+    });
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe(`/links/${id}?saved=1`);
+    expect(auth.links.rows[0]).toMatchObject({
+      code,
+      targetUrl: 'https://example.org/new',
+      title: 'New',
+      status: 'disabled',
+      expiresAt: new Date('2099-01-01T00:00:00.000Z'),
+    });
+    const page = await (await finn.browser.get(`/links/${id}?saved=1`)).text();
+    expect(page).toContain('Your changes are saved.');
+    expect(page).toContain('Paused');
+  });
+
+  it('clears the expiry and the title when the fields are emptied', async () => {
+    const finn = await signedIn('finn');
+    const id = await createLink(finn, { title: 'Old', expiresAt: '2099-01-01T00:00' });
+    await finn.browser.post(`/links/${id}/edit`, {
+      targetUrl: linkForm.targetUrl,
+      title: '',
+      status: 'active',
+      expiresAt: '',
+    });
+    expect(auth.links.rows[0]).toMatchObject({ title: null, expiresAt: null, status: 'active' });
+  });
+
+  it('returns invalid input with the values', async () => {
+    const finn = await signedIn('finn');
+    const id = await createLink(finn);
+    const response = await finn.browser.post(`/links/${id}/edit`, {
+      targetUrl: 'not a url',
+      title: '',
+      status: 'paused',
+      expiresAt: '',
+    });
+    expect(response.status).toBe(400);
+    const page = await response.text();
+    expect(page).toContain('Choose whether the link is active or paused.');
+    expect(auth.links.rows[0]?.targetUrl).toBe(linkForm.targetUrl);
+  });
+});
+
+describe('deleting links', () => {
+  it('deletes the link once its code is typed, and retires the code', async () => {
+    const finn = await signedIn('finn');
+    const id = await createLink(finn);
+    const code = auth.links.rows[0]?.code ?? '';
+
+    const page = await (await finn.browser.get(`/links/${id}/delete`)).text();
+    expect(page).toContain(`Type ${code} to confirm`);
+
+    const wrong = await finn.browser.post(`/links/${id}/delete`, { confirm: code.toUpperCase() });
+    expect(wrong.status).toBe(400);
+    expect(await wrong.text()).toContain('Type the code exactly as shown.');
+    expect(auth.links.rows).toHaveLength(1);
+
+    const response = await finn.browser.post(`/links/${id}/delete`, { confirm: code });
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe('/?deleted=1');
+    expect(auth.links.rows).toEqual([]);
+    expect(auth.links.retiredCodes.has(code)).toBe(true);
+    expect(await (await finn.browser.get('/?deleted=1')).text()).toContain('The link was deleted.');
+  });
+});
+
+describe('authorization', () => {
+  /** Finn's link, and Mia, who must not see or change it. */
+  async function foreignLink() {
+    const finn = await signedIn('finn');
+    const id = await createLink(finn);
+    const mia = await signedIn('mia');
+    return { id, finn, mia };
+  }
+
+  it.each(['', '/edit', '/delete'])(
+    'answers the page %s of a foreign link like an unknown one',
+    async (suffix) => {
+      const { id, mia } = await foreignLink();
+      const foreign = await mia.browser.get(`/links/${id}${suffix}`);
+      const unknown = await mia.browser.get(`/links/00000000-0000-4000-8000-000000000000${suffix}`);
+      const malformed = await mia.browser.get(`/links/not-an-id${suffix}`);
+      expect([foreign.status, unknown.status, malformed.status]).toEqual([404, 404, 404]);
+      expect(await foreign.text()).not.toContain(linkForm.targetUrl);
+    },
+  );
+
+  it('changes nothing of a foreign link', async () => {
+    const { id, mia } = await foreignLink();
+    const before = structuredClone(auth.links.rows);
+    const code = before[0]?.code ?? '';
+
+    const edit = await mia.browser.post(`/links/${id}/edit`, {
+      targetUrl: 'https://evil.example/',
+      title: '',
+      status: 'active',
+      expiresAt: '',
+    });
+    const invalidEdit = await mia.browser.post(`/links/${id}/edit`, {
+      targetUrl: 'x',
+      status: 'nope',
+    });
+    const remove = await mia.browser.post(`/links/${id}/delete`, { confirm: code });
+    expect([edit.status, invalidEdit.status, remove.status]).toEqual([404, 404, 404]);
+    expect(auth.links.rows).toEqual(before);
+  });
+
+  it('lists only the links of the signed-in user', async () => {
+    const { mia } = await foreignLink();
+    const home = await (await mia.browser.get('/')).text();
+    expect(home).not.toContain(linkForm.targetUrl);
+    expect(home).toContain('No links yet');
+  });
+});

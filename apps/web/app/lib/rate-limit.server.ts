@@ -56,6 +56,16 @@ export const rateLimitRules = {
     windowSeconds: 60 * 60,
     whenUnavailable: 'deny',
   }),
+  /**
+   * Attempts to create a link per account (user ID), against mass creation of spam links.
+   * Without Valkey link creation is refused (503).
+   */
+  linkCreateAccount: defineRateLimitRule({
+    name: 'link-create-account',
+    limit: 50,
+    windowSeconds: 60 * 60,
+    whenUnavailable: 'deny',
+  }),
   /** New accounts per client address, against mass registration. */
   signUpAddress: defineRateLimitRule({
     name: 'sign-up-ip',

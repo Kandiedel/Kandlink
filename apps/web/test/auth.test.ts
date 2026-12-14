@@ -13,6 +13,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { appContextsOf } from '../server/build.ts';
 
 import { createTestAuth } from './support/auth.ts';
+import { Browser } from './support/browser.ts';
 import { startTestApp, testAppOrigin as appOrigin } from './support/test-app.ts';
 
 import type { AuthServices } from '../app/lib/session.server.ts';
@@ -54,51 +55,6 @@ afterAll(async () => {
 
 const password = 'correct horse battery';
 
-/** A minimal browser: keeps cookies and the CSRF token of the last page it rendered. */
-class Browser {
-  readonly cookies = new Map<string, string>();
-  token = '';
-
-  async get(path: string): Promise<Response> {
-    const response = await this.#send(new Request(new URL(path, appOrigin), this.#init()));
-    const html = await response.clone().text();
-    this.token = /name="csrf" value="([^"]+)"/.exec(html)?.[1] ?? this.token;
-    return response;
-  }
-
-  /** Submits a form from the app: same origin, with the cookies and the current token. */
-  post(path: string, form: Record<string, string>): Promise<Response> {
-    const init = this.#init();
-    return this.#send(
-      new Request(new URL(path, appOrigin), {
-        method: 'POST',
-        headers: { ...init.headers, origin: appOrigin, 'sec-fetch-site': 'same-origin' },
-        body: new URLSearchParams({ csrf: this.token, ...form }),
-      }),
-    );
-  }
-
-  async #send(request: Request): Promise<Response> {
-    const response = await handle(request);
-    for (const cookie of response.headers.getSetCookie()) {
-      const [pair = '', ...attributes] = cookie.split('; ');
-      const [name = '', value = ''] = pair.split('=');
-      const expired = attributes.includes('Max-Age=0');
-      if (expired || value === '') {
-        this.cookies.delete(name);
-      } else {
-        this.cookies.set(name, value);
-      }
-    }
-    return response;
-  }
-
-  #init(): { headers: Record<string, string> } {
-    const cookie = [...this.cookies].map(([name, value]) => `${name}=${value}`).join('; ');
-    return { headers: cookie === '' ? {} : { cookie } };
-  }
-}
-
 async function signUp(
   browser: Browser,
   form: { email: string; username: string; password: string },
@@ -113,8 +69,8 @@ async function signIn(browser: Browser, identifier: string, secret = password) {
 }
 
 async function signedInBrowser(): Promise<Browser> {
-  await signUp(new Browser(), { email: 'finn@example.com', username: 'finn', password });
-  const browser = new Browser();
+  await signUp(new Browser(handle), { email: 'finn@example.com', username: 'finn', password });
+  const browser = new Browser(handle);
   await signIn(browser, 'finn');
   await browser.get('/');
   return browser;
@@ -124,7 +80,7 @@ describe('form checks', () => {
   it.each(['/signup', '/login', '/forgot-password'])(
     'leaves them to the server on %s, so the browser shows none of its own messages',
     async (path) => {
-      const html = await (await new Browser().get(path)).text();
+      const html = await (await new Browser(handle).get(path)).text();
       expect(html).toMatch(/<form[^>]*\snovalidate=""/i);
     },
   );
@@ -132,7 +88,7 @@ describe('form checks', () => {
 
 describe('sign-up', () => {
   it('creates the account and shows the confirmation page', async () => {
-    const response = await signUp(new Browser(), {
+    const response = await signUp(new Browser(handle), {
       email: ' Finn@Example.com ',
       username: 'Finn',
       password,
@@ -144,13 +100,13 @@ describe('sign-up', () => {
     // No automatic sign-in.
     expect(response.headers.get('set-cookie')).toBeNull();
 
-    const done = await (await new Browser().get('/signup/done')).text();
+    const done = await (await new Browser(handle).get('/signup/done')).text();
     expect(done).toContain('>Check your inbox</h1>');
   });
 
   it('answers a taken email address exactly like a new one', async () => {
-    await signUp(new Browser(), { email: 'finn@example.com', username: 'finn', password });
-    const response = await signUp(new Browser(), {
+    await signUp(new Browser(handle), { email: 'finn@example.com', username: 'finn', password });
+    const response = await signUp(new Browser(handle), {
       email: 'FINN@example.com',
       username: 'someone',
       password,
@@ -165,15 +121,15 @@ describe('sign-up', () => {
   });
 
   it('writes the notice for a taken address in the language of the form', async () => {
-    await signUp(new Browser(), { email: 'finn@example.com', username: 'finn', password });
-    const browser = new Browser();
+    await signUp(new Browser(handle), { email: 'finn@example.com', username: 'finn', password });
+    const browser = new Browser(handle);
     browser.cookies.set(preferenceCookieNames.locale, 'de');
     await signUp(browser, { email: 'finn@example.com', username: 'someone', password });
     expect(auth.mail.requests.slice(1)).toMatchObject([{ kind: 'account_exists', locale: 'de' }]);
   });
 
   it('reports invalid fields next to them and keeps the entries', async () => {
-    const response = await signUp(new Browser(), {
+    const response = await signUp(new Browser(handle), {
       email: 'not-an-address',
       username: 'a',
       password: 'short',
@@ -191,14 +147,14 @@ describe('sign-up', () => {
   });
 
   it('reports a taken or reserved username openly', async () => {
-    await signUp(new Browser(), { email: 'finn@example.com', username: 'finn', password });
-    const taken = await signUp(new Browser(), {
+    await signUp(new Browser(handle), { email: 'finn@example.com', username: 'finn', password });
+    const taken = await signUp(new Browser(handle), {
       email: 'other@example.com',
       username: 'finn',
       password,
     });
     expect(await taken.text()).toContain('This username is already taken.');
-    const reserved = await signUp(new Browser(), {
+    const reserved = await signUp(new Browser(handle), {
       email: 'other@example.com',
       username: 'testbrand',
       password,
@@ -208,7 +164,7 @@ describe('sign-up', () => {
 
   it('refuses breached passwords, in the chosen language', async () => {
     breached.add(password);
-    const browser = new Browser();
+    const browser = new Browser(handle);
     browser.cookies.set('lang', 'de');
     const response = await signUp(browser, {
       email: 'finn@example.com',
@@ -224,13 +180,13 @@ describe('sign-up', () => {
 
 describe('sign-in', () => {
   beforeEach(async () => {
-    await signUp(new Browser(), { email: 'finn@example.com', username: 'finn', password });
+    await signUp(new Browser(handle), { email: 'finn@example.com', username: 'finn', password });
   });
 
   it.each(['finn', 'FINN', 'finn@example.com', 'Finn@Example.COM'])(
     'signs in with %j and sets a host-only, script-proof session cookie',
     async (identifier) => {
-      const browser = new Browser();
+      const browser = new Browser(handle);
       const response = await signIn(browser, identifier);
       expect(response.status).toBe(303);
       expect(response.headers.get('location')).toBe('/');
@@ -244,7 +200,7 @@ describe('sign-in', () => {
   );
 
   it('asks for empty fields next to them, without checking any account', async () => {
-    const browser = new Browser();
+    const browser = new Browser(handle);
     browser.cookies.set('lang', 'de');
     const response = await signIn(browser, '  ', '');
     expect(response.status).toBe(400);
@@ -256,8 +212,8 @@ describe('sign-in', () => {
   });
 
   it('gives one generic answer for an unknown account and a wrong password', async () => {
-    const unknown = await signIn(new Browser(), 'nobody', password);
-    const wrong = await signIn(new Browser(), 'finn', 'not the password at all');
+    const unknown = await signIn(new Browser(handle), 'nobody', password);
+    const wrong = await signIn(new Browser(handle), 'finn', 'not the password at all');
     for (const response of [unknown, wrong]) {
       expect(response.status).toBe(400);
       expect(response.headers.get('set-cookie')).toBeNull();
@@ -269,7 +225,7 @@ describe('sign-in', () => {
   });
 
   it('returns to the page that asked for the sign-in, but never off-site', async () => {
-    const browser = new Browser();
+    const browser = new Browser(handle);
     const login = await browser.get('/');
     expect(login.status).toBe(302);
     expect(login.headers.get('location')).toBe('/login');
@@ -285,7 +241,7 @@ describe('sign-in', () => {
   });
 
   it('replaces an existing session instead of reusing it', async () => {
-    const browser = new Browser();
+    const browser = new Browser(handle);
     await signIn(browser, 'finn');
     const first = browser.cookies.get('session');
     await browser.get('/');
@@ -297,7 +253,7 @@ describe('sign-in', () => {
   });
 
   it('answers 503 without the account services', async () => {
-    const browser = new Browser();
+    const browser = new Browser(handle);
     await browser.get('/login');
     services = null;
     const response = await browser.post('/login', { identifier: 'finn', password });
@@ -328,13 +284,13 @@ describe('signed-in pages', () => {
   );
 
   it('sends visitors without a session to the sign-in page and keeps the target', async () => {
-    const response = await new Browser().get('/?tab=all');
+    const response = await new Browser(handle).get('/?tab=all');
     expect(response.status).toBe(302);
     expect(response.headers.get('location')).toBe('/login?redirectTo=%2F%3Ftab%3Dall');
   });
 
   it('removes an unknown session cookie', async () => {
-    const browser = new Browser();
+    const browser = new Browser(handle);
     browser.cookies.set('session', 'a'.repeat(43));
     const response = await browser.get('/login');
     expect(response.status).toBe(200);
@@ -344,8 +300,8 @@ describe('signed-in pages', () => {
   });
 
   it('binds form tokens to the session: a token from before the sign-in no longer works', async () => {
-    await signUp(new Browser(), { email: 'finn@example.com', username: 'finn', password });
-    const browser = new Browser();
+    await signUp(new Browser(handle), { email: 'finn@example.com', username: 'finn', password });
+    const browser = new Browser(handle);
     await browser.get('/login');
     const anonymousToken = browser.token;
     await browser.post('/login', { identifier: 'finn', password });
@@ -404,7 +360,7 @@ describe('email verification', () => {
   }
 
   it('queues the link at sign-up, in the language of the form', async () => {
-    const browser = new Browser();
+    const browser = new Browser(handle);
     browser.cookies.set(preferenceCookieNames.locale, 'de');
     await signUp(browser, { email: 'finn@example.com', username: 'finn', password });
     expect(auth.mail.requests).toEqual([
@@ -413,9 +369,9 @@ describe('email verification', () => {
   });
 
   it('only shows a button when the link is opened, so scanners cannot use it up', async () => {
-    await signUp(new Browser(), { email: 'finn@example.com', username: 'finn', password });
+    await signUp(new Browser(handle), { email: 'finn@example.com', username: 'finn', password });
     const token = await issueLink();
-    const browser = new Browser();
+    const browser = new Browser(handle);
     const page = await (await browser.get(`/verify-email?token=${token}`)).text();
     expect(page).toContain('>Confirm your email address</h1>');
     expect(page).toContain(`name="token" value="${token}"`);
@@ -433,16 +389,16 @@ describe('email verification', () => {
   });
 
   it('says at once when a link is malformed', async () => {
-    const page = await (await new Browser().get('/verify-email?token=nope')).text();
+    const page = await (await new Browser(handle).get('/verify-email?token=nope')).text();
     expect(page).toContain('>This link no longer works</h1>');
     expect(page).not.toContain('name="token"');
   });
 
   it('says at once when a link is used, replaced or unknown, without a button', async () => {
-    await signUp(new Browser(), { email: 'finn@example.com', username: 'finn', password });
+    await signUp(new Browser(handle), { email: 'finn@example.com', username: 'finn', password });
     const replaced = await issueLink('mail-1');
     const token = await issueLink('mail-2');
-    const browser = new Browser();
+    const browser = new Browser(handle);
     await browser.get(`/verify-email?token=${token}`);
     await browser.post('/verify-email', { token });
     const unknown = 'A'.repeat(43);
@@ -489,7 +445,7 @@ describe('email verification', () => {
   });
 
   it('accepts link requests only from signed-in users', async () => {
-    const browser = new Browser();
+    const browser = new Browser(handle);
     await browser.get('/login');
     const response = await browser.post('/verify-email/resend', {});
     expect(response.status).toBe(302);
@@ -502,7 +458,7 @@ describe('password reset', () => {
   const newPassword = 'a brand new passphrase';
 
   async function createAccount() {
-    await signUp(new Browser(), { email: 'finn@example.com', username: 'finn', password });
+    await signUp(new Browser(handle), { email: 'finn@example.com', username: 'finn', password });
     auth.mail.requests.length = 0;
   }
 
@@ -526,13 +482,13 @@ describe('password reset', () => {
   }
 
   it('is linked from the sign-in page', async () => {
-    const html = await (await new Browser().get('/login')).text();
+    const html = await (await new Browser(handle).get('/login')).text();
     expect(html).toMatch(/<a[^>]*href="\/forgot-password"[^>]*>Forgot your password\?<\/a>/);
   });
 
   it('answers known and unknown addresses alike, and sends a link only to an account', async () => {
     await createAccount();
-    const browser = new Browser();
+    const browser = new Browser(handle);
     browser.cookies.set(preferenceCookieNames.locale, 'de');
     for (const email of [' FINN@example.com ', 'nobody@example.com']) {
       await browser.get('/forgot-password');
@@ -549,7 +505,7 @@ describe('password reset', () => {
   });
 
   it('reports a missing or malformed address next to the field', async () => {
-    const browser = new Browser();
+    const browser = new Browser(handle);
     await browser.get('/forgot-password');
     const empty = await browser.post('/forgot-password', { email: ' ' });
     expect(empty.status).toBe(400);
@@ -565,7 +521,7 @@ describe('password reset', () => {
   it('sets the new password, signs nobody in and tells the owner', async () => {
     await createAccount();
     const token = await issueLink();
-    const browser = new Browser();
+    const browser = new Browser(handle);
     const page = await (await browser.get(`/reset-password?token=${token}`)).text();
     expect(page).toContain('>Choose a new password</h1>');
     expect(page).toContain(`name="token" value="${token}"`);
@@ -592,7 +548,7 @@ describe('password reset', () => {
 
   it('ends every session of the account, the own one included', async () => {
     const browser = await signedInBrowser();
-    const other = new Browser();
+    const other = new Browser(handle);
     await signIn(other, 'finn');
     const token = await issueLink();
 
@@ -613,7 +569,7 @@ describe('password reset', () => {
     await createAccount();
     breached.add(newPassword);
     const token = await issueLink();
-    const browser = new Browser();
+    const browser = new Browser(handle);
     await browser.get(`/reset-password?token=${token}`);
 
     for (const [secret, message] of [
@@ -638,7 +594,7 @@ describe('password reset', () => {
     await createAccount();
     const replaced = await issueLink('mail-1');
     const token = await issueLink('mail-2');
-    const browser = new Browser();
+    const browser = new Browser(handle);
     await browser.get(`/reset-password?token=${token}`);
     await browser.post('/reset-password', { token, password: newPassword });
 

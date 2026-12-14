@@ -1,0 +1,43 @@
+.ticket {
+  max-width: 48rem;
+}
+
+.part {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.label {
+  color: var(--color-muted);
+  font-size: var(--text-small-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--text-small-line-height);
+}
+
+/* The short link: set like a code, large, and with a full touch target. */
+.short {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  min-height: var(--touch-target);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-code-lg-size);
+  line-height: var(--text-code-lg-line-height);
+  letter-spacing: var(--text-code-lg-tracking);
+  overflow-wrap: anywhere;
+}
+
+/* Long addresses wrap anywhere instead of widening the page. */
+.long {
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.comparison {
+  color: var(--color-muted);
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-line-height);
+}
