@@ -107,6 +107,71 @@ test.describe('account', () => {
   });
 });
 
+/** The link of the latest mail to `address` with `subject`, once it has arrived. */
+async function linkFrom(address: string, subject: string): Promise<string> {
+  const withSubject = async () =>
+    (await mailsTo(address)).filter((mail) => mail.subject === subject);
+  await expect.poll(async () => (await withSubject()).length).toBeGreaterThan(0);
+  const mail = (await withSubject()).at(-1);
+  return /href="([^"]+)"/.exec(mail?.html ?? '')?.[1] ?? '';
+}
+
+test.describe('email address and username', () => {
+  test('changes the email address after both addresses confirmed', async ({ page, account }) => {
+    const newEmail = `new-${account.email}`;
+    await signUp(page, account);
+    // Confirm the address first, so the change asks the old address too.
+    const verify = await linkFrom(account.email, `Confirm your email address for ${brandName}`);
+    await page.goto(verify);
+    await page.getByRole('button', { name: 'Confirm email address' }).click();
+    await page.goto('/login');
+    await signIn(page, account.username, account.password);
+    await expect(page.getByRole('heading', { level: 1, name: 'Links' })).toBeVisible();
+    await page.goto('/account');
+
+    await page.getByRole('link', { name: 'Change email address' }).click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Change email address' }),
+    ).toBeVisible();
+    await page.getByLabel('New email address', { exact: true }).fill(newEmail);
+    await page.getByLabel('Current password', { exact: true }).fill(account.password);
+    await page.getByRole('button', { name: 'Send confirmation link' }).click();
+    await expect(page.getByRole('heading', { name: 'Change in progress' })).toBeVisible();
+
+    const first = await linkFrom(
+      account.email,
+      `Change the email address of your ${brandName} account?`,
+    );
+    expect(first.startsWith(`${appOrigin}/confirm-email-change?token=`)).toBe(true);
+    await page.goto(first);
+    await page.getByRole('button', { name: 'Confirm change' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Almost done' })).toBeVisible();
+
+    const second = await linkFrom(newEmail, `Confirm your new email address for ${brandName}`);
+    await page.goto(second);
+    await page.getByRole('button', { name: 'Confirm new address' }).click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Email address changed' }),
+    ).toBeVisible();
+
+    await page.goto('/account');
+    await expect(page.getByRole('main')).toContainText(newEmail);
+    await linkFrom(account.email, `The email address of your ${brandName} account was changed`);
+  });
+
+  test('renames the account', async ({ page, account }) => {
+    await signedIn(page, account);
+    await page.getByRole('link', { name: 'Change username' }).click();
+    const field = page.getByLabel('New username', { exact: true });
+    await field.fill(`${account.username}_x`);
+    await page.getByRole('button', { name: 'Save username' }).click();
+    await expect(page.getByRole('main').getByRole('status')).toHaveText(
+      'Your username is changed.',
+    );
+    await expect(page.getByRole('main')).toContainText(`${account.username}_x`);
+  });
+});
+
 test.describe('account without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 

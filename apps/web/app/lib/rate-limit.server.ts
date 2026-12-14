@@ -76,6 +76,26 @@ export const rateLimitRules = {
     windowSeconds: 15 * 60,
     whenUnavailable: 'deny',
   }),
+  /**
+   * Username changes per account (user ID): renaming frees names, so this keeps one
+   * account from cycling through names. Without Valkey it is refused (503).
+   */
+  usernameChangeAccount: defineRateLimitRule({
+    name: 'username-change-account',
+    limit: 10,
+    windowSeconds: 60 * 60,
+    whenUnavailable: 'deny',
+  }),
+  /**
+   * Requests to change the email address per account (user ID). Each one checks the
+   * current password and sends a mail. Without Valkey it is refused (503).
+   */
+  emailChangeAccount: defineRateLimitRule({
+    name: 'email-change-account',
+    limit: 5,
+    windowSeconds: 60 * 60,
+    whenUnavailable: 'deny',
+  }),
   /** New accounts per client address, against mass registration. */
   signUpAddress: defineRateLimitRule({
     name: 'sign-up-ip',

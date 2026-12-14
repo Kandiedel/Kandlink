@@ -46,9 +46,20 @@ export interface UserRepository {
    * changed password locks out whoever else knew the old one.
    */
   replacePassword(userId: string, passwordHash: string): Promise<void>;
+  /**
+   * Sets a new (normalized) username. Returns `false` when another account has it; the
+   * unique index decides, so two accounts racing for the same name cannot both get it.
+   */
+  changeUsername(userId: string, username: string): Promise<boolean>;
 }
 
-export type UserTokenPurpose = 'email_verification' | 'password_reset';
+export type UserTokenPurpose =
+  | 'email_verification'
+  | 'password_reset'
+  /** Sent to the current address: agrees to the pending email change. */
+  | 'email_change_old'
+  /** Sent to the new address: proves it and completes the change. */
+  | 'email_change_new';
 
 /** A token sent by mail. Only its digest is stored; the token itself is only in the mail. */
 export interface UserTokenRecord {
@@ -58,6 +69,11 @@ export interface UserTokenRecord {
   readonly tokenHash: Buffer;
   /** The outbox mail that carries the token (see `UserTokenRepository.issue`). */
   readonly mailId: string;
+  /**
+   * The new address of the email change the token belongs to; set exactly for the
+   * `email_change_*` purposes. A token only counts for a pending change to this address.
+   */
+  readonly newEmail?: string;
   readonly createdAt: Date;
   readonly expiresAt: Date;
 }
@@ -89,6 +105,68 @@ export interface UserTokenRepository {
    * qualify; then nothing changes.
    */
   resetPassword(tokenHash: Buffer, passwordHash: string, now: Date): Promise<string | null>;
+}
+
+/**
+ * The two confirmations of an email change, in order. An account whose address was never
+ * confirmed starts at `confirm_new`: its current address proves nothing.
+ */
+export type EmailChangeStage = 'confirm_old' | 'confirm_new';
+
+/** At most one per account; a new request replaces it. */
+export interface PendingEmailChange {
+  readonly userId: string;
+  readonly newEmail: string;
+  readonly stage: EmailChangeStage;
+  /** The change is dropped when the current stage is not confirmed by then. */
+  readonly expiresAt: Date;
+}
+
+export type CompleteEmailChangeResult =
+  | {
+      readonly outcome: 'changed';
+      readonly userId: string;
+      readonly previousEmail: string;
+      readonly newEmail: string;
+    }
+  /** Another account got the address in the meantime; the change is dropped. */
+  | { readonly outcome: 'taken'; readonly userId: string };
+
+export interface PendingEmailChangeRepository {
+  /**
+   * Replaces the user's pending change, if any, and removes the tokens of the replaced one,
+   * in one transaction.
+   */
+  start(change: PendingEmailChange): Promise<void>;
+  /** The user's pending change, unless it expired at `now`. */
+  find(userId: string, now: Date): Promise<PendingEmailChange | null>;
+  /** Drops the pending change and its tokens. */
+  cancel(userId: string): Promise<void>;
+  /**
+   * Which confirmation the token would give right now (`confirmOld` or `complete` would
+   * accept it), or `null`. Changes nothing: for showing a dead link as such on opening.
+   */
+  openStage(tokenHash: Buffer, now: Date): Promise<EmailChangeStage | null>;
+  /**
+   * In one transaction: uses an unused, unexpired `email_change_old` token whose change is
+   * still pending at `confirm_old` for the same new address, moves the change to
+   * `confirm_new` with the new expiry and removes the other `email_change_old` tokens.
+   * Returns the change, or `null` when the token does not qualify; then nothing changes.
+   */
+  confirmOld(
+    tokenHash: Buffer,
+    now: Date,
+    expiresAt: Date,
+  ): Promise<{ readonly userId: string; readonly newEmail: string } | null>;
+  /**
+   * In one transaction: uses an unused, unexpired `email_change_new` token whose change is
+   * pending at `confirm_new` for the same new address, sets the new address as confirmed,
+   * drops the change and removes the user's other tokens (confirmation, reset and change
+   * links all went to the old address or to this change). `null` when the token does not
+   * qualify. When another account has the address by now, nothing changes but the pending
+   * change and its tokens are dropped, and the result says `taken`.
+   */
+  complete(tokenHash: Buffer, now: Date): Promise<CompleteEmailChangeResult | null>;
 }
 
 export interface SessionRecord {

@@ -240,3 +240,48 @@ describe('changePassword', () => {
     expect(await change(newPassword)).toEqual({ newPassword: ['password.breached'] });
   });
 });
+
+describe('changeUsername', () => {
+  async function twoAccounts() {
+    const context = setup();
+    const finn = await context.accounts.signUp(validInput);
+    await context.accounts.signUp({ ...validInput, email: 'mia@example.com', username: 'mia' });
+    if (finn.outcome !== 'created') {
+      throw new Error('sign-up failed');
+    }
+    return { ...context, user: finn.user };
+  }
+
+  it('stores the normalized name, frees the old one and keeps the password', async () => {
+    const { users, accounts, user } = await twoAccounts();
+    expect(await accounts.changeUsername(user, ' Finn_2 ')).toBe('finn_2');
+    expect(users.rows[0]?.username).toBe('finn_2');
+    expect(await users.findByUsername('finn')).toBeNull();
+    expect(
+      (await accounts.signIn({ identifier: 'finn_2', password: validInput.password })).ok,
+    ).toBe(true);
+    expect((await accounts.signIn({ identifier: 'finn', password: validInput.password })).ok).toBe(
+      false,
+    );
+  });
+
+  it('applies the rules of sign-up', async () => {
+    const { accounts, user } = await twoAccounts();
+    expect(await fieldErrorsOf(accounts.changeUsername(user, 'a'))).toEqual({
+      username: ['username.invalid'],
+    });
+    expect(await fieldErrorsOf(accounts.changeUsername(user, 'testbrand'))).toEqual({
+      username: ['username.reserved'],
+    });
+    expect(await fieldErrorsOf(accounts.changeUsername(user, 'MIA'))).toEqual({
+      username: ['username.taken'],
+    });
+  });
+
+  it('accepts the current name without a change', async () => {
+    const { users, accounts, user } = await twoAccounts();
+    const changeUsername = vi.spyOn(users, 'changeUsername');
+    expect(await accounts.changeUsername(user, 'FINN')).toBe('finn');
+    expect(changeUsername).not.toHaveBeenCalled();
+  });
+});

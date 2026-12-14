@@ -15,7 +15,8 @@ request ──insert──▶ mail_outbox (PostgreSQL) ◀──claim── work
    language of the page. It never waits for the provider.
 2. A worker inside the web app process claims due rows (`FOR UPDATE SKIP LOCKED` plus a
    lease of 2 minutes, so several app instances never send the same mail), reads the
-   address from the account, renders the template and hands the mail to the provider. A
+   address from the account (mails to the new address of an email change read it from
+   the pending change; the notice to the previous address keeps it in the row), renders the template and hands the mail to the provider. A
    request that queued a mail wakes the worker of its process; otherwise it checks the
    outbox every 5 seconds.
 3. Sent mails are deleted from the outbox. Temporary failures are retried with
@@ -24,12 +25,16 @@ request ──insert──▶ mail_outbox (PostgreSQL) ◀──claim── work
 
 Before the first attempt, the worker checks the per-recipient limit in Valkey:
 
-| Mail                    | Limit per recipient address |
-| ----------------------- | --------------------------- |
-| Account already exists  | 1 per 6 hours               |
-| Email confirmation link | 3 per hour                  |
-| Password reset link     | 3 per hour                  |
-| Password changed notice | 3 per hour                  |
+| Mail                                      | Limit per recipient address |
+| ----------------------------------------- | --------------------------- |
+| Account already exists                    | 1 per 6 hours               |
+| Email confirmation link                   | 3 per hour                  |
+| Password reset link                       | 3 per hour                  |
+| Password changed notice                   | 3 per hour                  |
+| Email change link (current address)       | 3 per hour                  |
+| Email change link (new address)           | 3 per hour                  |
+| Address already in use notice             | 1 per 6 hours               |
+| Address changed notice (previous address) | 3 per hour                  |
 
 Mails over the limit are dropped silently, so a form can never be used to flood an inbox,
 and its answer does not change. While Valkey is unreachable, mails wait in the outbox.
@@ -73,7 +78,25 @@ inline styles from the design tokens, because mail apps ignore most CSS. Texts l
    every session of the account and leads to the sign-in page. Nobody is signed in
    automatically.
 4. A `password_changed` notice tells the owner about the change, with a link to reset the
-   password again if it was not them.
+   password again if it was not them. Changing the password in the account settings sends
+   the same notice.
+
+## Email address change
+
+1. `/account/email` takes the new address and the current password (5 requests per hour
+   per account). It stores a pending change in `pending_email_changes`, at most one per
+   account; a new request replaces it and kills its links. The page shows what the change
+   waits for and offers to cancel it.
+2. An `email_change_old` mail goes to the **current** address, with the link
+   `APP_ORIGIN/confirm-email-change?token=…` (24 hours, single use, digest in
+   `user_tokens` together with the new address). Accounts whose address was never
+   confirmed skip this step.
+3. Confirming it queues an `email_change_new` mail to the **new** address with a second
+   link. If another account already uses that address, an `email_change_taken` notice goes
+   there instead, naming no account; the requester's page looks the same either way.
+4. Confirming the second link sets the new address (confirmed), removes the user's other
+   links and sends an `email_changed` notice to the previous address.
+5. Both links open the same page with a button, like the other links; no sign-in needed.
 
 ## Configuration
 

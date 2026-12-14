@@ -3,6 +3,7 @@ export type {
   AccountService,
   AccountServiceOptions,
   ChangePasswordFieldErrors,
+  ChangeUsernameFieldErrors,
   ChangePasswordInput,
   SignInInput,
   SignInResult,
@@ -26,6 +27,22 @@ export {
   usernamePattern,
 } from './credentials.ts';
 export type { EmailError, PasswordError, UsernameError } from './credentials.ts';
+export {
+  createEmailChangeMails,
+  createEmailChangeService,
+  defaultEmailChangePolicy,
+} from './email-change.ts';
+export type {
+  ConfirmEmailChangeResult,
+  EmailChangeMailsOptions,
+  EmailChangePolicy,
+  EmailChangeService,
+  EmailChangeServiceOptions,
+  NewEmailError,
+  PendingEmailChangeView,
+  RequestEmailChangeFieldErrors,
+  RequestEmailChangeInput,
+} from './email-change.ts';
 export {
   createEmailVerificationMail,
   createEmailVerificationService,
@@ -63,7 +80,11 @@ export type {
 } from './password-reset.ts';
 export type {
   AccountUser,
+  CompleteEmailChangeResult,
   CreateUserResult,
+  EmailChangeStage,
+  PendingEmailChange,
+  PendingEmailChangeRepository,
   NewUser,
   SessionRecord,
   SessionRepository,

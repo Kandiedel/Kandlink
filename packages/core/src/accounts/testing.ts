@@ -7,6 +7,10 @@ import { randomUUID } from 'node:crypto';
 import type { Argon2Parameters } from './password.ts';
 import type {
   AccountUser,
+  CompleteEmailChangeResult,
+  EmailChangeStage,
+  PendingEmailChange,
+  PendingEmailChangeRepository,
   SessionRecord,
   SessionRepository,
   StoredUser,
@@ -88,6 +92,24 @@ export class InMemoryUsers implements UserRepository {
   /** Connects the session storage that a password change clears. */
   attachSessions(sessions: InMemorySessions): void {
     this.sessions = sessions;
+  }
+
+  async changeUsername(userId: string, username: string) {
+    const owner = await this.findByUsername(username);
+    if (owner !== null && owner.id !== userId) {
+      return false;
+    }
+    this.update(userId, { username });
+    return true;
+  }
+
+  /** Changes stored fields of a user, as the repositories of the other services do. */
+  update(userId: string, changes: Partial<Omit<StoredUser, 'id'>>): void {
+    const index = this.rows.findIndex((row) => row.id === userId);
+    const row = this.rows[index];
+    if (row !== undefined) {
+      this.rows[index] = { ...row, ...changes };
+    }
   }
 
   updatePasswordHash(userId: string, passwordHash: string) {
@@ -213,7 +235,7 @@ export class InMemoryUserTokens implements UserTokenRepository {
   }
 
   /** Marks `token` as used and removes the user's other tokens of the given purposes. */
-  private useToken(token: StoredToken, removed: readonly UserTokenPurpose[], now: Date) {
+  useToken(token: StoredToken, removed: readonly UserTokenPurpose[], now: Date) {
     this.rows = this.rows
       .filter(
         (row) => row === token || row.userId !== token.userId || !removed.includes(row.purpose),
@@ -221,7 +243,12 @@ export class InMemoryUserTokens implements UserTokenRepository {
       .map((row) => (row === token ? { ...row, usedAt: now } : row));
   }
 
-  private openToken(tokenHash: Buffer, purpose: UserTokenPurpose, now: Date) {
+  /** Removes the user's tokens of the given purposes, used or not. */
+  removeAll(userId: string, purposes: readonly UserTokenPurpose[]): void {
+    this.rows = this.rows.filter((row) => row.userId !== userId || !purposes.includes(row.purpose));
+  }
+
+  openToken(tokenHash: Buffer, purpose: UserTokenPurpose, now: Date) {
     return this.rows.find(
       (row) =>
         row.tokenHash.equals(tokenHash) &&
@@ -229,5 +256,96 @@ export class InMemoryUserTokens implements UserTokenRepository {
         row.usedAt === null &&
         row.expiresAt > now,
     );
+  }
+}
+
+const emailChangePurposes: readonly UserTokenPurpose[] = ['email_change_old', 'email_change_new'];
+
+/** Pending email changes in memory, with the same rules as the PostgreSQL version. */
+export class InMemoryPendingEmailChanges implements PendingEmailChangeRepository {
+  readonly rows = new Map<string, PendingEmailChange>();
+
+  private readonly users: InMemoryUsers;
+  private readonly tokens: InMemoryUserTokens;
+
+  constructor(users: InMemoryUsers, tokens: InMemoryUserTokens) {
+    this.users = users;
+    this.tokens = tokens;
+  }
+
+  start(change: PendingEmailChange) {
+    this.tokens.removeAll(change.userId, emailChangePurposes);
+    this.rows.set(change.userId, change);
+    return Promise.resolve();
+  }
+
+  find(userId: string, now: Date) {
+    const change = this.rows.get(userId);
+    return Promise.resolve(change !== undefined && change.expiresAt > now ? change : null);
+  }
+
+  cancel(userId: string) {
+    this.tokens.removeAll(userId, emailChangePurposes);
+    this.rows.delete(userId);
+    return Promise.resolve();
+  }
+
+  openStage(tokenHash: Buffer, now: Date) {
+    for (const stage of ['confirm_old', 'confirm_new'] as const) {
+      if (this.match(tokenHash, stage, now) !== undefined) {
+        return Promise.resolve<EmailChangeStage | null>(stage);
+      }
+    }
+    return Promise.resolve(null);
+  }
+
+  confirmOld(tokenHash: Buffer, now: Date, expiresAt: Date) {
+    const found = this.match(tokenHash, 'confirm_old', now);
+    if (found === undefined) {
+      return Promise.resolve(null);
+    }
+    this.tokens.useToken(found.token, ['email_change_old'], now);
+    this.rows.set(found.change.userId, { ...found.change, stage: 'confirm_new', expiresAt });
+    return Promise.resolve({ userId: found.change.userId, newEmail: found.change.newEmail });
+  }
+
+  async complete(tokenHash: Buffer, now: Date): Promise<CompleteEmailChangeResult | null> {
+    const found = this.match(tokenHash, 'confirm_new', now);
+    if (found === undefined) {
+      return null;
+    }
+    const { userId, newEmail } = found.change;
+    const owner = await this.users.findByEmail(newEmail);
+    const user = this.users.byId(userId);
+    if (user === undefined || (owner !== null && owner.id !== userId)) {
+      await this.cancel(userId);
+      return { outcome: 'taken', userId };
+    }
+    this.tokens.useToken(
+      found.token,
+      ['email_verification', 'password_reset', 'email_change_old', 'email_change_new'],
+      now,
+    );
+    this.users.update(userId, { email: newEmail, emailVerifiedAt: now });
+    this.rows.delete(userId);
+    return { outcome: 'changed', userId, previousEmail: user.email, newEmail };
+  }
+
+  /** The open token of `stage` and the change it belongs to, if both still match. */
+  private match(tokenHash: Buffer, stage: EmailChangeStage, now: Date) {
+    const purpose = stage === 'confirm_old' ? 'email_change_old' : 'email_change_new';
+    const token = this.tokens.openToken(tokenHash, purpose, now);
+    if (token === undefined) {
+      return undefined;
+    }
+    const change = this.rows.get(token.userId);
+    if (
+      change?.stage !== stage ||
+      change.expiresAt <= now ||
+      change.newEmail.toLowerCase() !== token.newEmail?.toLowerCase()
+    ) {
+      return undefined;
+    }
+    return { token, change };
   }
 }

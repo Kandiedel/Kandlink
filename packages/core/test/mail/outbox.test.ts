@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createMailOutbox, MailDeliveryError, retryDelayMs } from '../../src/index.ts';
 import { InMemoryMailOutbox, InMemoryUsers, RecordingMailer } from '../../src/testing.ts';
 
-import type { MailEvent, MailRenderer, RecipientLimit } from '../../src/index.ts';
+import type { MailContent, MailEvent, MailRenderer, RecipientLimit } from '../../src/index.ts';
 
 const policy = {
   maxAttempts: 3,
@@ -18,9 +18,13 @@ const render: MailRenderer = (content, locale) => ({
   html:
     content.kind === 'email_verification'
       ? `<a href="${content.verifyUrl}">${content.username}</a>`
-      : `<p>${content.username}</p>`,
-  text: content.username,
+      : `<p>${label(content)}</p>`,
+  text: label(content),
 });
+
+function label(content: MailContent): string {
+  return 'username' in content ? content.username : content.kind;
+}
 
 async function setup(limit: RecipientLimit = () => Promise.resolve('allowed')) {
   let clock = Date.UTC(2026, 0, 1);
@@ -65,6 +69,33 @@ async function setup(limit: RecipientLimit = () => Promise.resolve('allowed')) {
         username: account.username,
         resetUrl: 'https://app.example.com/forgot-password',
       }),
+      email_change_old: (account, mailId) => ({
+        kind: 'email_change_old',
+        username: account.username,
+        newEmail: 'new@example.com',
+        confirmUrl: `https://app.example.com/confirm-email-change?token=${mailId}`,
+        validForHours: 24,
+      }),
+      email_change_new: (account, mailId) => ({
+        kind: 'email_change_new',
+        username: account.username,
+        confirmUrl: `https://app.example.com/confirm-email-change?token=${mailId}`,
+        validForHours: 24,
+      }),
+      email_change_taken: () => ({
+        kind: 'email_change_taken',
+        signInUrl: 'https://app.example.com/login',
+      }),
+      email_changed: (account) => ({
+        kind: 'email_changed',
+        username: account.username,
+        newEmail: account.email,
+        signInUrl: 'https://app.example.com/login',
+      }),
+    },
+    recipients: {
+      email_changed: (_account, mail) => mail.recipient ?? null,
+      email_change_taken: () => null,
     },
     recipientLimit,
     onEvent: (event) => events.push(event),
@@ -149,6 +180,31 @@ describe('mail outbox', () => {
     await outbox.deliverDue();
     expect(mailer.sent).toHaveLength(1);
     expect(events.at(-1)).toMatchObject({ type: 'skipped', reason: 'notNeeded' });
+  });
+
+  it('sends to another address where the kind says so, and counts the limit for it', async () => {
+    const { user, store, mailer, events, outbox, recipientLimit } = await setup();
+    await outbox.enqueue({
+      kind: 'email_changed',
+      userId: user.id,
+      locale: 'en',
+      recipient: 'Old@Example.com',
+    });
+    await outbox.deliverDue();
+    expect(recipientLimit).toHaveBeenCalledWith('email_changed', 'Old@Example.com');
+    expect(mailer.sent).toMatchObject([{ to: 'Old@Example.com', text: 'finn' }]);
+    expect(store.rows.size).toBe(0);
+    expect(JSON.stringify(events)).not.toContain('Example.com');
+  });
+
+  it('drops a mail whose recipient is gone', async () => {
+    const { user, store, mailer, events, outbox, recipientLimit } = await setup();
+    await outbox.enqueue({ kind: 'email_change_taken', userId: user.id, locale: 'en' });
+    await outbox.deliverDue();
+    expect(mailer.sent).toEqual([]);
+    expect(recipientLimit).not.toHaveBeenCalled();
+    expect(store.rows.size).toBe(0);
+    expect(events).toMatchObject([{ type: 'skipped', reason: 'notNeeded' }]);
   });
 
   it('skips mails of deleted accounts', async () => {

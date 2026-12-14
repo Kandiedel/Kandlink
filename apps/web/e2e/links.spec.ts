@@ -502,6 +502,8 @@ test.describe('links layout', () => {
       '/account',
       '/account/password',
       '/account/sessions',
+      '/account/username',
+      '/account/email',
       linkPage,
       `${linkPage.split('?')[0] ?? ''}/edit`,
     ];

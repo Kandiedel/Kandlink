@@ -1,5 +1,6 @@
 import {
   createAccountService,
+  createEmailChangeService,
   createEmailVerificationService,
   createLinkService,
   createLinkStatisticsService,
@@ -11,6 +12,7 @@ import {
   fastArgon2,
   InMemoryClickStatistics,
   InMemoryLinks,
+  InMemoryPendingEmailChanges,
   InMemorySessions,
   InMemoryUsers,
   InMemoryUserTokens,
@@ -26,6 +28,7 @@ export interface TestAuth {
   readonly sessions: InMemorySessions;
   readonly mail: RecordingMailQueue;
   readonly tokens: InMemoryUserTokens;
+  readonly emailChanges: InMemoryPendingEmailChanges;
   readonly links: InMemoryLinks;
   readonly clicks: InMemoryClickStatistics;
 }
@@ -38,6 +41,7 @@ export function createTestAuth(
   const sessions = new InMemorySessions(users);
   const mail = new RecordingMailQueue();
   const tokens = new InMemoryUserTokens(users, sessions);
+  const emailChanges = new InMemoryPendingEmailChanges(users, tokens);
   const links = new InMemoryLinks();
   const clicks = new InMemoryClickStatistics(links);
   const linkService = createLinkService({
@@ -53,6 +57,7 @@ export function createTestAuth(
     sessions,
     mail,
     tokens,
+    emailChanges,
     links,
     clicks,
     services: {
@@ -69,6 +74,12 @@ export function createTestAuth(
         users,
         tokens,
         breachedPasswords,
+        mail,
+        argon2Parameters: fastArgon2,
+      }),
+      emailChange: createEmailChangeService({
+        users,
+        changes: emailChanges,
         mail,
         argon2Parameters: fastArgon2,
       }),

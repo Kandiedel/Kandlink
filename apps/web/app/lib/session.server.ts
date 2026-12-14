@@ -9,6 +9,7 @@ import { requestError } from './request-error.server.ts';
 import type {
   AccountService,
   AccountUser,
+  EmailChangeService,
   EmailVerificationService,
   LinkService,
   LinkStatisticsService,
@@ -23,6 +24,7 @@ export interface AuthServices {
   readonly sessions: SessionService;
   readonly emailVerification: EmailVerificationService;
   readonly passwordReset: PasswordResetService;
+  readonly emailChange: EmailChangeService;
   readonly links: LinkService;
   readonly statistics: LinkStatisticsService;
 }

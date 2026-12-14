@@ -178,6 +178,64 @@ export const de = {
       missing: 'Dieses Gerät war schon abgemeldet.',
       onlyThis: 'Kein anderes Gerät ist angemeldet.',
     },
+    changeUsername: {
+      title: 'Benutzernamen ändern',
+      link: 'Benutzernamen ändern',
+      body: 'Du meldest dich mit deinem Benutzernamen oder deiner E-Mail-Adresse an. Dein alter Benutzername ist sofort für andere frei.',
+      new: 'Neuer Benutzername',
+      required: 'Gib einen Benutzernamen ein.',
+      submit: 'Benutzernamen speichern',
+      busy: 'Benutzername wird gespeichert',
+      done: 'Dein Benutzername ist geändert.',
+    },
+    changeEmail: {
+      title: 'E-Mail-Adresse ändern',
+      link: 'E-Mail-Adresse ändern',
+      body: 'Gib deine neue Adresse und dein aktuelles Passwort ein. Zuerst bestätigt deine aktuelle Adresse die Änderung, danach die neue. Deine Adresse ändert sich, sobald beide bestätigt haben.',
+      bodyUnconfirmed:
+        'Gib deine neue Adresse und dein aktuelles Passwort ein. Deine aktuelle Adresse ist nicht bestätigt, deshalb muss nur die neue Adresse die Änderung bestätigen.',
+      new: 'Neue E-Mail-Adresse',
+      current: 'Aktuelles Passwort',
+      submit: 'Bestätigungslink senden',
+      busy: 'Link wird gesendet',
+      pendingTitle: 'Änderung läuft',
+      pendingOld:
+        'Wir haben einen Link an deine aktuelle Adresse {email} geschickt. Sobald du dort bestätigst, schicken wir einen zweiten Link an {newEmail}.',
+      pendingNew:
+        'Wir haben einen Link an {newEmail} geschickt. Deine Adresse ändert sich, sobald du dort bestätigst.',
+      pendingValidity: 'Jeder Link funktioniert einen Tag lang. Eine neue Anfrage ersetzt diese.',
+      cancel: 'Änderung abbrechen',
+      cancelled: 'Die Änderung ist abgebrochen. Deine E-Mail-Adresse bleibt, wie sie ist.',
+      overviewPending: 'Änderung zu {newEmail} wartet auf Bestätigung.',
+      done: 'Deine E-Mail-Adresse ist geändert.',
+      errors: {
+        newRequired: 'Gib deine neue E-Mail-Adresse ein.',
+        unchanged: 'Das ist bereits deine E-Mail-Adresse.',
+        currentRequired: 'Gib dein aktuelles Passwort ein.',
+        incorrect: 'Das aktuelle Passwort stimmt nicht.',
+      },
+    },
+    confirmEmailChange: {
+      oldTitle: 'Änderung bestätigen',
+      oldBody:
+        'Bestätige, dass dein Konto eine neue E-Mail-Adresse bekommen soll. Danach schicken wir einen zweiten Link an die neue Adresse.',
+      oldSubmit: 'Änderung bestätigen',
+      newTitle: 'Neue Adresse bestätigen',
+      newBody: 'Bestätige diese Adresse als neue E-Mail-Adresse deines Kontos.',
+      newSubmit: 'Neue Adresse bestätigen',
+      busy: 'Wird bestätigt',
+      oldDoneTitle: 'Fast geschafft',
+      oldDoneBody:
+        'Danke. Wir haben einen Link an die neue Adresse geschickt. Deine Adresse ändert sich, sobald du dort bestätigst.',
+      newDoneTitle: 'E-Mail-Adresse geändert',
+      newDoneBody:
+        'Dein Konto verwendet ab jetzt die neue Adresse. Melde dich damit oder mit deinem Benutzernamen an.',
+      invalidTitle: 'Dieser Link funktioniert nicht mehr',
+      invalidBody:
+        'Jeder Link funktioniert nur einmal und einen Tag lang. Er funktioniert auch nicht mehr, wenn die Änderung abgebrochen oder durch eine neue Anfrage ersetzt wurde. Du kannst die Änderung in deinem Konto neu starten.',
+      accountLink: 'Zum Konto',
+      signInLink: 'Zur Anmeldung',
+    },
   },
   stats: {
     title: 'Statistik',
@@ -439,6 +497,10 @@ export const de = {
   mail: {
     footer: {
       reason: 'Du bekommst diese E-Mail, weil ein {brand}-Konto diese Adresse verwendet.',
+      reasonNewAddress:
+        'Du bekommst diese E-Mail, weil jemand diese Adresse für ein {brand}-Konto verwenden möchte.',
+      reasonPreviousAddress:
+        'Du bekommst diese E-Mail, weil ein {brand}-Konto diese Adresse bisher verwendet hat.',
       product: '{brand} · ein Produkt von {parent}',
     },
     accountExists: {
@@ -486,6 +548,51 @@ export const de = {
       ifNotYou:
         'Wenn du es nicht warst, setze dein Passwort sofort zurück und prüfe, wer Zugriff auf dein E-Mail-Postfach hat.',
       action: 'Passwort zurücksetzen',
+    },
+    emailChangeOld: {
+      subject: 'E-Mail-Adresse deines {brand}-Kontos ändern?',
+      preview: 'Bestätige die Änderung zu {newEmail} mit einem Klick.',
+      greeting: 'Hallo {username},',
+      body: 'In deinem {brand}-Konto wurde angefordert, die E-Mail-Adresse auf {newEmail} zu ändern. Bestätige die Änderung mit dem Button unten. Danach schicken wir einen zweiten Link an die neue Adresse.',
+      validity: plural({
+        one: 'Der Link funktioniert einmal und {count} Stunde lang.',
+        other: 'Der Link funktioniert einmal und {count} Stunden lang.',
+      }),
+      ifNotYou:
+        'Wenn du das nicht warst, nutze den Button nicht: Deine Adresse bleibt, wie sie ist. Jemand kennt vielleicht dein Passwort. Ändere es und melde in deinem Konto die anderen Geräte ab.',
+      action: 'Änderung bestätigen',
+    },
+    emailChangeNew: {
+      subject: 'Bestätige deine neue E-Mail-Adresse für {brand}',
+      preview: 'Ein Klick macht diese Adresse zur Adresse deines {brand}-Kontos.',
+      greeting: 'Hallo {username},',
+      body: 'Bitte bestätige, dass dies die neue E-Mail-Adresse deines {brand}-Kontos sein soll. Sie gilt, sobald du den Button unten nutzt.',
+      validity: plural({
+        one: 'Der Link funktioniert einmal und {count} Stunde lang.',
+        other: 'Der Link funktioniert einmal und {count} Stunden lang.',
+      }),
+      ifNotYou:
+        'Wenn du das nicht angefordert hast, kannst du diese E-Mail ignorieren. Ohne Bestätigung ändert sich nichts.',
+      action: 'Neue Adresse bestätigen',
+    },
+    emailChangeTaken: {
+      subject: 'Jemand wollte deine Adresse bei {brand} verwenden',
+      preview: 'Es hat sich nichts geändert: Die Adresse bleibt bei deinem Konto.',
+      greeting: 'Hallo,',
+      body: 'Jemand wollte ein anderes {brand}-Konto auf diese E-Mail-Adresse umstellen. Die Adresse gehört bereits zu einem Konto, deshalb hat sich nichts geändert.',
+      ifYou:
+        'Wenn du das warst, melde dich mit dieser Adresse an oder verwende für das andere Konto eine andere Adresse.',
+      action: 'Anmelden',
+    },
+    emailChanged: {
+      subject: 'Die E-Mail-Adresse deines {brand}-Kontos wurde geändert',
+      preview: 'Dein Konto verwendet jetzt {newEmail}.',
+      greeting: 'Hallo {username},',
+      body: 'Die E-Mail-Adresse deines {brand}-Kontos wurde auf {newEmail} geändert. E-Mails zu deinem Konto kommen ab jetzt nicht mehr an diese Adresse.',
+      ifYou: 'Wenn du das warst, musst du nichts weiter tun.',
+      ifNotYou:
+        'Wenn du es nicht warst, melde dich sofort an, ändere dein Passwort und deine E-Mail-Adresse zurück und melde die anderen Geräte ab.',
+      action: 'Anmelden',
     },
   },
   redirect: {

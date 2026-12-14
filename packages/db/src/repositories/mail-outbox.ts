@@ -11,6 +11,7 @@ const claimedRow = z.object({
   kind: z.enum(mailOutbox.kind.enumValues),
   user_id: z.string(),
   locale: z.enum(['en', 'de']),
+  recipient: z.string().nullable(),
   attempts: z.number().int(),
   admitted: z.boolean(),
 });
@@ -35,7 +36,7 @@ export function createMailOutboxRepository(db: Database): MailOutboxRepository {
             LIMIT ${limit}
             FOR UPDATE SKIP LOCKED
          )
-        RETURNING id, kind, user_id, locale, attempts, admitted`);
+        RETURNING id, kind, user_id, locale, recipient, attempts, admitted`);
       return result.rows.map((row): QueuedMail => {
         const parsed = claimedRow.parse(row);
         return {
@@ -43,6 +44,7 @@ export function createMailOutboxRepository(db: Database): MailOutboxRepository {
           kind: parsed.kind,
           userId: parsed.user_id,
           locale: parsed.locale,
+          ...(parsed.recipient === null ? {} : { recipient: parsed.recipient }),
           attempts: parsed.attempts,
           admitted: parsed.admitted,
         };

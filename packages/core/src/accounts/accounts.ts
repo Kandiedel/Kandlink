@@ -67,6 +67,8 @@ export type ChangePasswordFieldErrors = Partial<{
   newPassword: readonly PasswordError[];
 }>;
 
+export type ChangeUsernameFieldErrors = Partial<{ username: readonly UsernameError[] }>;
+
 export interface AccountServiceOptions {
   readonly users: UserRepository;
   readonly breachedPasswords: BreachedPasswordCheck;
@@ -87,6 +89,12 @@ export interface AccountService {
    * `ValidationError` with `ChangePasswordFieldErrors`.
    */
   changePassword(user: AccountUser, input: ChangePasswordInput): Promise<void>;
+  /**
+   * Gives the account a new username under the rules of sign-up; the old one is free for
+   * others right away. Returns the normalized name. Throws `ValidationError` with
+   * `ChangeUsernameFieldErrors`.
+   */
+  changeUsername(user: AccountUser, username: string): Promise<string>;
 }
 
 /** Longer identifiers cannot belong to an account; checking them would only waste time. */
@@ -172,6 +180,21 @@ export function createAccountService({
       }
       await users.replacePassword(user.id, await hashPassword(newPassword, argon2Parameters));
       await mail.enqueue({ kind: 'password_changed', userId: user.id, locale });
+    },
+
+    async changeUsername(user, input) {
+      const username = normalizeUsername(input);
+      const error = checkUsername(username, extraReservedUsernames);
+      if (error !== undefined) {
+        throw new ValidationError({ username: [error] });
+      }
+      if (username === user.username) {
+        return username;
+      }
+      if (!(await users.changeUsername(user.id, username))) {
+        throw new ValidationError({ username: ['username.taken'] });
+      }
+      return username;
     },
   };
 }

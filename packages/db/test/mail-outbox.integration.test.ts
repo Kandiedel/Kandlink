@@ -46,11 +46,35 @@ describe('mail outbox with PostgreSQL', () => {
     const at = timeline(2990);
     const userId = await createUser();
     for (const kind of mailKinds) {
-      await outbox.add({ kind, userId, locale: 'en' }, at(0));
+      const recipient = kind === 'email_changed' ? { recipient: 'old@example.com' } : {};
+      await outbox.add({ kind, userId, locale: 'en', ...recipient }, at(0));
     }
     const rows = await rowsOf(userId);
     expect(rows.map((row) => row.kind).sort()).toEqual([...mailKinds].sort());
     for (const row of rows) {
+      await outbox.remove(row.id);
+    }
+  });
+
+  it('keeps an address only for mails to an address the account no longer has', async () => {
+    const at = timeline(1985);
+    const userId = await createUser();
+    await outbox.add(
+      { kind: 'email_changed', userId, locale: 'en', recipient: 'Old@Example.com' },
+      at(0),
+    );
+    const claimed = await outbox.claimDue({ now: at(0), leaseUntil: at(60_000), limit: 100 });
+    expect(claimed).toMatchObject([{ kind: 'email_changed', recipient: 'Old@Example.com' }]);
+    await expect(
+      outbox.add({ kind: 'email_changed', userId, locale: 'en' }, at(0)),
+    ).rejects.toThrow();
+    await expect(
+      outbox.add(
+        { kind: 'password_changed', userId, locale: 'en', recipient: 'x@example.com' },
+        at(0),
+      ),
+    ).rejects.toThrow();
+    for (const row of await rowsOf(userId)) {
       await outbox.remove(row.id);
     }
   });
@@ -109,7 +133,7 @@ describe('mail outbox with PostgreSQL', () => {
     expect(await rowsOf(userId)).toEqual([]);
   });
 
-  it('stores no address or content and disappears with the account', async () => {
+  it('stores no content, no address for mails to the account, and disappears with it', async () => {
     const at = timeline(1994);
     const userId = await createUser();
     await outbox.add({ kind: 'account_exists', userId, locale: 'en' }, at(0));
@@ -122,8 +146,10 @@ describe('mail outbox with PostgreSQL', () => {
       'kind',
       'locale',
       'nextAttemptAt',
+      'recipient',
       'userId',
     ]);
+    expect(row?.recipient).toBeNull();
 
     await db.delete(users).where(eq(users.id, userId));
     expect(await rowsOf(userId)).toEqual([]);

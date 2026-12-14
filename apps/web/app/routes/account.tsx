@@ -15,20 +15,24 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const user = requireUser(request, context);
   const services = requireAuthServices(request, context);
   const sessions = await services.sessions.list(user.id, currentSessionToken(context));
+  const pendingEmail = await services.emailChange.pending(user);
+  const query = new URL(request.url).searchParams;
   return {
     brandName: siteConfig.brand.name,
     username: user.username,
     // Shown to its owner only.
     email: user.email,
+    pendingEmail: pendingEmail?.newEmail ?? null,
     sessionCount: sessions.length,
-    // Set by the password change, which redirects here.
-    passwordChanged: new URL(request.url).searchParams.get('password') === 'changed',
+    // Set by the password and username changes, which redirect here.
+    passwordChanged: query.get('password') === 'changed',
+    usernameChanged: query.get('username') === 'changed',
   };
 }
 
 /**
- * The account overview: who is signed in, the way to change the password and to see the
- * signed-in devices, and the way out. Each change has a page of its own, so every form works
+ * The account overview: who is signed in, the ways to change the name, the address and the
+ * password and to see the signed-in devices, and the way out. Each change has a page of its own, so every form works
  * without JavaScript and shows its errors next to its fields.
  */
 export default function Account({ loaderData }: Route.ComponentProps) {
@@ -41,9 +45,9 @@ export default function Account({ loaderData }: Route.ComponentProps) {
       pageTitle={t('account.title')}
     >
       <h1 className={styles.title}>{t('account.title')}</h1>
-      {loaderData.passwordChanged ? (
+      {loaderData.passwordChanged || loaderData.usernameChanged ? (
         <p role="status" className={formStyles.status}>
-          {t('account.password.done')}
+          {t(loaderData.passwordChanged ? 'account.password.done' : 'account.changeUsername.done')}
         </p>
       ) : null}
       <dl className={styles.facts}>
@@ -52,11 +56,26 @@ export default function Account({ loaderData }: Route.ComponentProps) {
           <dd className={styles.mono} translate="no">
             {loaderData.username}
           </dd>
+          <dd>
+            <Link to="/account/username" className={cx(styles.settingLink, 'text-action')}>
+              {t('account.changeUsername.link')}
+            </Link>
+          </dd>
         </div>
         <div>
           <dt>{t('account.email')}</dt>
           <dd className={styles.mono} translate="no">
             {loaderData.email}
+          </dd>
+          {loaderData.pendingEmail === null ? null : (
+            <dd className={styles.body}>
+              {t('account.changeEmail.overviewPending', { newEmail: loaderData.pendingEmail })}
+            </dd>
+          )}
+          <dd>
+            <Link to="/account/email" className={cx(styles.settingLink, 'text-action')}>
+              {t('account.changeEmail.link')}
+            </Link>
           </dd>
         </div>
       </dl>

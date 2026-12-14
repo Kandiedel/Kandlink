@@ -68,6 +68,18 @@ export function createUserRepository(db: Database): UserRepository {
       await db.update(users).set({ passwordHash }).where(eq(users.id, userId));
     },
 
+    async changeUsername(userId, username) {
+      try {
+        await db.update(users).set({ username }).where(eq(users.id, userId));
+        return true;
+      } catch (error) {
+        if (uniqueConflict(error) === 'username') {
+          return false;
+        }
+        throw error;
+      }
+    },
+
     async replacePassword(userId, passwordHash) {
       await db.transaction(async (tx) => {
         await tx.update(users).set({ passwordHash }).where(eq(users.id, userId));

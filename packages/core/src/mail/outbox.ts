@@ -7,6 +7,7 @@ import type {
   MailOutboxRepository,
   MailPreparers,
   MailQueue,
+  MailRecipients,
   MailRenderer,
   QueuedMail,
   RecipientLimit,
@@ -64,6 +65,8 @@ export interface MailOutboxOptions {
   readonly mailer: Mailer;
   readonly render: MailRenderer;
   readonly prepare: MailPreparers;
+  /** Kinds that do not go to the account's current address. */
+  readonly recipients?: MailRecipients;
   readonly recipientLimit: RecipientLimit;
   readonly onEvent: (event: MailEvent) => void;
   readonly policy?: MailDeliveryPolicy;
@@ -87,6 +90,7 @@ export function createMailOutbox({
   mailer,
   render,
   prepare,
+  recipients = {},
   recipientLimit,
   onEvent,
   policy = defaultMailDeliveryPolicy,
@@ -101,9 +105,16 @@ export function createMailOutbox({
         onEvent({ ...base, type: 'skipped', reason: 'accountDeleted' });
         return;
       }
+      const resolve = recipients[mail.kind];
+      const to = resolve === undefined ? user.email : await resolve(user, mail);
+      if (to === null) {
+        await outbox.remove(mail.id);
+        onEvent({ ...base, type: 'skipped', reason: 'notNeeded' });
+        return;
+      }
       if (!mail.admitted) {
         // Counted once per mail: a retry after a provider error must not use up the limit.
-        const limit = await recipientLimit(mail.kind, user.email);
+        const limit = await recipientLimit(mail.kind, to);
         if (limit === 'limited') {
           await outbox.remove(mail.id);
           onEvent({ ...base, type: 'skipped', reason: 'recipientLimit' });
@@ -121,7 +132,7 @@ export function createMailOutbox({
         return;
       }
       await mailer.send({
-        to: user.email,
+        to,
         idempotencyKey: mail.id,
         ...render(content, mail.locale),
       });

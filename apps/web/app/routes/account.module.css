@@ -130,3 +130,13 @@
     column-gap: var(--space-8);
   }
 }
+
+/* A pending email change: what it waits for and the way to cancel it. */
+.pending {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  padding: var(--space-4);
+  border: var(--border-hairline) solid var(--color-line);
+  border-radius: var(--radius-ctrl);
+}

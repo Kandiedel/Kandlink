@@ -1,5 +1,6 @@
 import {
   createAccountService,
+  createEmailChangeService,
   createEmailVerificationService,
   createLinkService,
   createLinkStatisticsService,
@@ -12,6 +13,7 @@ import {
   createDatabase,
   createClickStatisticsRepository,
   createLinkRepository,
+  createPendingEmailChangeRepository,
   createSessionRepository,
   createUserRepository,
   createUserTokenRepository,
@@ -74,7 +76,17 @@ export function createAppAuthServices({
       : noBreachedPasswordCheck;
   const users = createUserRepository(connection.db);
   const tokens = createUserTokenRepository(connection.db);
-  const mail = createAppMail({ env, site, db: connection.db, users, tokens, rateLimiter, logger });
+  const emailChanges = createPendingEmailChangeRepository(connection.db);
+  const mail = createAppMail({
+    env,
+    site,
+    db: connection.db,
+    users,
+    tokens,
+    emailChanges,
+    rateLimiter,
+    logger,
+  });
   const accounts = createAccountService({
     users,
     breachedPasswords,
@@ -87,6 +99,11 @@ export function createAppAuthServices({
     users,
     tokens,
     breachedPasswords,
+    mail: mail.queue,
+  });
+  const emailChange = createEmailChangeService({
+    users,
+    changes: emailChanges,
     mail: mail.queue,
   });
   const links = createLinkService({
@@ -106,7 +123,15 @@ export function createAppAuthServices({
     statistics: createClickStatisticsRepository(connection.db),
   });
   return {
-    services: { accounts, sessions, emailVerification, passwordReset, links, statistics },
+    services: {
+      accounts,
+      sessions,
+      emailVerification,
+      passwordReset,
+      emailChange,
+      links,
+      statistics,
+    },
     mailWorker: mail.worker,
     close: () => connection.close(),
   };

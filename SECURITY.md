@@ -136,10 +136,29 @@ finalized in the last project step. It will document, mapped to OWASP ASVS:
   user's own active sessions only, so a handle of someone else's session, of the current
   session or an unknown one ends nothing and gets the same answer. "Sign out all other
   devices" ends every session of the user but the current one.
+- **Email address change:** needs the current password (limited per account, like the
+  password change) and is confirmed by both addresses in turn. First the current address
+  gets a link; only after it agrees does the new address get one, and only that second
+  link changes the address. A session left open is therefore not enough to move the
+  account to another inbox. An account whose address was never confirmed skips the first
+  step, since that address proves nothing. Each link is a 256-bit token, created when the
+  mail is sent, stored as a SHA-256 digest, single use, valid for 24 hours, and bound to
+  the pending change and its new address: a new request or a cancellation kills all its
+  links. Opening a link only shows a button (mail scanners), and no sign-in is needed (the
+  link proves access to the inbox). The answer never reveals whether another account uses
+  the new address: that owner gets a notice that names no account instead of a link, and
+  the change cannot complete. If another account takes the address before the last link
+  is used, the unique index refuses it and the change is dropped. On completion, the
+  address counts as confirmed, the user's other reset, confirmation and change links are
+  removed, and the previous address gets a notice. At most one change per account is
+  pending; it lives in `pending_email_changes`, not in the outbox.
+- **Username change:** no password needed (the name gives no access), rules as at
+  sign-up, the old name is free at once, limited per account; the unique index decides
+  between two accounts that want the same name.
 - **Redirect after sign-in** only to paths of the app itself (`/…`, never `//…`, `/\…` or
   absolute URLs).
-- **Logs:** sign-ins, sign-outs, created accounts, password resets and changes and ended
-  sessions are logged with the
+- **Logs:** sign-ins, sign-outs, created accounts, password resets and changes, ended
+  sessions, username changes and the steps of email changes are logged with the
   user ID; failed sign-ins and reset requests with the truncated client address only. Email addresses, usernames entered at
   sign-in and passwords are never logged.
 
@@ -239,6 +258,9 @@ a root middleware, so no action can opt out:
   - password changes per account (`password-change-account`, the user ID): 10 per 15
     minutes, like sign-in per account, `deny` on outage. Every attempt with both fields
     filled counts, so wrong current passwords use up the budget.
+  - email change requests per account (`email-change-account`, the user ID): 5 per hour,
+    `deny` on outage; counted like password changes. Username changes per account
+    (`username-change-account`): 10 per hour, `deny` on outage.
   - link creation per account (`link-create-account`, the user ID): 50 attempts per hour,
     `deny` on outage. Counted before the input is checked, so invalid attempts count too.
   - short link requests per client address in the redirect service (`redirect-ip`, own
@@ -247,8 +269,12 @@ a root middleware, so no action can opt out:
   - account mails per recipient address, whoever triggers them and from wherever, checked
     by the mail worker, not the request (see "Email"): 1 "account already exists" notice
     per 6 hours (`mail-account-exists`), 3 confirmation links per hour
-    (`mail-email-verification`), 3 reset links per hour (`mail-password-reset`) and 3
-    "password changed" notices per hour (`mail-password-changed`).
+    (`mail-email-verification`), 3 reset links per hour (`mail-password-reset`), 3
+    "password changed" notices per hour (`mail-password-changed`), 3 email change links
+    per hour to the current and to the new address each (`mail-email-change-old`,
+    `mail-email-change-new`), 1 "address already in use" notice per 6 hours
+    (`mail-email-change-taken`) and 3 "address changed" notices per hour
+    (`mail-email-changed`).
 - Limited requests get 429, unavailable ones 503, both with `Retry-After` and the
   translated error page. They are logged as warnings with method, path, truncated address
   and rule; Valkey connection errors are logged at most once per minute.
@@ -261,8 +287,12 @@ a root middleware, so no action can opt out:
   background worker in the web app delivers the rows; several instances can run side by
   side, because rows are claimed with `FOR UPDATE SKIP LOCKED` and a lease.
 - **Nothing sensitive in the outbox:** rows hold the kind of mail, the user ID and the
-  language. The address is read from the account when the mail is sent, and links with
-  tokens are created at that moment, so no address, content or token is ever stored there.
+  language. The address is read from the account (or, for the new address of an email
+  change, from the pending change) when the mail is sent, and links with tokens are
+  created at that moment, so no content or token is ever stored there. The one exception
+  is the notice to the previous address after an email change: the account no longer has
+  that address, so the row keeps it (`recipient`, allowed for that kind only by a check
+  constraint) until the mail is sent or given up.
   Mails that are no longer needed (e.g. a confirmation link for an address that was
   confirmed meanwhile) are dropped. Sent and abandoned rows are deleted; deleting an account deletes its
   rows.

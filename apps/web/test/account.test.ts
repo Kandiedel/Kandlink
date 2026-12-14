@@ -1,6 +1,6 @@
 // The account pages: changing the password and signing out other devices, through the real
 // server build with the real account and session services on in-memory storage.
-import { verifyPassword } from '@kandlink/core';
+import { createEmailChangeMails, verifyPassword } from '@kandlink/core';
 import { preferenceCookieNames } from '@kandlink/i18n';
 import { createRequestHandler, RouterContextProvider } from 'react-router';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -93,6 +93,11 @@ async function signIn(username: string, userAgent?: string, secret = password): 
 /** Whether the browser's session still counts: the account page renders instead of a redirect. */
 async function isSignedIn(browser: Browser): Promise<boolean> {
   return (await browser.get('/account')).status === 200;
+}
+
+/** The visible content of a page, without the per-request nonces and data. */
+function mainOf(html: string): string {
+  return /<main[\s\S]*<\/main>/.exec(html)?.[0] ?? '';
 }
 
 function sessionHandles(html: string): string[] {
@@ -357,5 +362,239 @@ describe('signed-in devices', () => {
     laptop.token = '';
     expect((await laptop.post('/account/sessions', { intent: 'others' })).status).toBe(403);
     expect(await isSignedIn(phone)).toBe(true);
+  });
+});
+
+describe('changing the username', () => {
+  it('renames the account; the new name signs in and the old one is free', async () => {
+    const finnId = await signUp('finn');
+    const browser = await signIn('finn');
+    await browser.get('/account/username');
+    const response = await browser.post('/account/username', { username: ' Finn_Renamed ' });
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe('/account?username=changed');
+    expect(auth.users.rows.find((row) => row.id === finnId)?.username).toBe('finn_renamed');
+    expect(checks).toContainEqual({ rule: 'username-change-account', subject: finnId });
+    const html = await (await browser.get('/account?username=changed')).text();
+    expect(html).toContain('Your username is changed.');
+    expect(html).toContain('finn_renamed');
+    await signIn('finn_renamed');
+    // The old name can be taken by someone else right away.
+    const someone = new Browser(handle);
+    await someone.get('/signup');
+    await someone.post('/signup', { email: 'someone@example.com', username: 'finn', password });
+    expect(auth.users.rows.map((row) => row.username)).toEqual(['finn_renamed', 'finn']);
+  });
+
+  it('applies the rules of sign-up and keeps the entry', async () => {
+    await signUp('finn');
+    await signUp('mia');
+    const browser = await signIn('finn');
+    await browser.get('/account/username');
+    const taken = await browser.post('/account/username', { username: 'Mia' });
+    expect(taken.status).toBe(400);
+    const html = await taken.text();
+    expect(html).toContain('value="Mia"');
+    expect(html).toContain('This username is already taken.');
+    const empty = await browser.post('/account/username', { username: ' ' });
+    expect(await empty.text()).toContain('Enter a username.');
+    expect(auth.users.rows[0]?.username).toBe('finn');
+  });
+
+  it('refuses a form without a valid CSRF token', async () => {
+    await signUp('finn');
+    const browser = await signIn('finn');
+    await browser.get('/account/username');
+    browser.token = '';
+    expect((await browser.post('/account/username', { username: 'other' })).status).toBe(403);
+    expect(auth.users.rows[0]?.username).toBe('finn');
+  });
+});
+
+describe('changing the email address', () => {
+  const mails = () =>
+    createEmailChangeMails({
+      changes: auth.emailChanges,
+      tokens: auth.tokens,
+      confirmUrl: (token) => `/confirm-email-change?token=${token}`,
+      signInUrl: '/login',
+    });
+
+  /** The link of the email change mail last queued for the user, as the outbox would send it. */
+  async function linkFor(userId: string, stage: 'old' | 'new'): Promise<string> {
+    const user = auth.users.byId(userId);
+    if (user === undefined) {
+      throw new Error('no user');
+    }
+    const content =
+      stage === 'old'
+        ? await mails().prepare.email_change_old(user, crypto.randomUUID())
+        : await mails().prepare.email_change_new(user, crypto.randomUUID());
+    return content?.confirmUrl ?? '';
+  }
+
+  async function requestChange(browser: Browser, form: Record<string, string>) {
+    await browser.get('/account/email');
+    return browser.post('/account/email', { intent: 'request', ...form });
+  }
+
+  it('changes the address after the old and then the new address confirmed', async () => {
+    const finnId = await signUp('finn');
+    const browser = await signIn('finn');
+    const response = await requestChange(browser, {
+      newEmail: 'finn@new.example',
+      currentPassword: password,
+    });
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe('/account/email?done=requested');
+    expect(checks).toContainEqual({ rule: 'email-change-account', subject: finnId });
+    const page = await (await browser.get('/account/email?done=requested')).text();
+    expect(page).toContain('We sent a link to your current address finn@example.com.');
+    expect(page).toContain('finn@new.example');
+    expect(auth.mail.requests.at(-1)).toEqual({
+      kind: 'email_change_old',
+      userId: finnId,
+      locale: 'en',
+    });
+
+    // The links work without signing in: they prove access to the inbox.
+    const stranger = new Browser(handle);
+    const oldLink = await linkFor(finnId, 'old');
+    const opened = await (await stranger.get(oldLink)).text();
+    expect(opened).toContain('Confirm the change');
+    const token = new URL(oldLink, 'http://x').searchParams.get('token') ?? '';
+    const agreed = await stranger.post('/confirm-email-change', { token });
+    expect(await agreed.text()).toContain('Almost done');
+    expect(auth.users.byId(finnId)?.email).toBe('finn@example.com');
+
+    const newLink = await linkFor(finnId, 'new');
+    expect(await (await stranger.get(newLink)).text()).toContain('Confirm your new address');
+    const newToken = new URL(newLink, 'http://x').searchParams.get('token') ?? '';
+    const done = await stranger.post('/confirm-email-change', { token: newToken });
+    expect(await done.text()).toContain('Email address changed');
+    expect(auth.users.byId(finnId)?.email).toBe('finn@new.example');
+    expect(auth.mail.requests.at(-1)).toEqual({
+      kind: 'email_changed',
+      userId: finnId,
+      locale: 'en',
+      recipient: 'finn@example.com',
+    });
+
+    const used = await stranger.post('/confirm-email-change', { token: newToken });
+    expect(used.status).toBe(400);
+    expect(await used.text()).toContain('This link no longer works');
+    expect(await (await stranger.get(newLink)).text()).toContain('This link no longer works');
+  });
+
+  it('answers a taken address exactly like a free one', async () => {
+    const finnId = await signUp('finn');
+    await signUp('mia');
+    auth.users.update(finnId, { emailVerifiedAt: null });
+    const browser = await signIn('finn');
+    const taken = await requestChange(browser, {
+      newEmail: 'MIA@example.com',
+      currentPassword: password,
+    });
+    const takenPage = await (await browser.get('/account/email?done=requested')).text();
+    await browser.post('/account/email', { intent: 'cancel' });
+    const free = await requestChange(browser, {
+      newEmail: 'nobody@example.com',
+      currentPassword: password,
+    });
+    const freePage = await (await browser.get('/account/email?done=requested')).text();
+    expect(taken.status).toBe(free.status);
+    expect(taken.headers.get('location')).toBe(free.headers.get('location'));
+    expect(mainOf(takenPage).replace('MIA@example.com', 'X')).toBe(
+      mainOf(freePage).replace('nobody@example.com', 'X'),
+    );
+    // Only the owner of the taken address learns about it, by mail.
+    expect(auth.mail.requests.map((request) => request.kind)).toEqual([
+      'email_verification',
+      'email_verification',
+      'email_change_taken',
+      'email_change_new',
+    ]);
+  });
+
+  it('asks for both fields, the right password and a different, valid address', async () => {
+    await signUp('finn');
+    const browser = await signIn('finn');
+    const empty = await requestChange(browser, { newEmail: '', currentPassword: '' });
+    expect(empty.status).toBe(400);
+    const emptyHtml = await empty.text();
+    expect(emptyHtml).toContain('Enter your new email address.');
+    expect(emptyHtml).toContain('Enter your current password.');
+
+    const wrong = await requestChange(browser, {
+      newEmail: 'finn@new.example',
+      currentPassword: 'not my password',
+    });
+    const wrongHtml = await wrong.text();
+    expect(wrongHtml).toContain('The current password is not correct.');
+    expect(wrongHtml).toContain('value="finn@new.example"');
+
+    const same = await requestChange(browser, {
+      newEmail: 'FINN@example.com',
+      currentPassword: password,
+    });
+    expect(await same.text()).toContain('This is already your email address.');
+    const invalid = await requestChange(browser, { newEmail: 'nope', currentPassword: password });
+    expect(await invalid.text()).toContain('Enter a valid email address');
+    expect(auth.mail.requests.map((request) => request.kind)).toEqual(['email_verification']);
+  });
+
+  it('cancels a pending change; its link stops working', async () => {
+    const finnId = await signUp('finn');
+    const browser = await signIn('finn');
+    await requestChange(browser, { newEmail: 'finn@new.example', currentPassword: password });
+    const link = await linkFor(finnId, 'old');
+    const cancelled = await browser.post('/account/email', { intent: 'cancel' });
+    expect(cancelled.headers.get('location')).toBe('/account/email?done=cancelled');
+    const page = await (await browser.get('/account/email?done=cancelled')).text();
+    expect(page).toContain('The change is cancelled.');
+    expect(page).not.toContain('Change in progress');
+    expect(await (await new Browser(handle).get(link)).text()).toContain(
+      'This link no longer works',
+    );
+  });
+
+  it('stops when the account used up its attempts', async () => {
+    await signUp('finn');
+    const browser = await signIn('finn');
+    refuse = 'email-change-account';
+    const response = await requestChange(browser, {
+      newEmail: 'finn@new.example',
+      currentPassword: password,
+    });
+    expect(response.status).toBe(429);
+    expect(auth.emailChanges.rows.size).toBe(0);
+  });
+
+  it('refuses forms without a valid CSRF token, also on the confirmation page', async () => {
+    const finnId = await signUp('finn');
+    const browser = await signIn('finn');
+    await browser.get('/account/email');
+    browser.token = '';
+    const response = await browser.post('/account/email', {
+      intent: 'request',
+      newEmail: 'finn@new.example',
+      currentPassword: password,
+    });
+    expect(response.status).toBe(403);
+
+    const owner = await signIn('finn');
+    await requestChange(owner, { newEmail: 'finn@new.example', currentPassword: password });
+    const link = await linkFor(finnId, 'old');
+    const stranger = new Browser(handle);
+    await stranger.get(link);
+    stranger.token = '';
+    const token = new URL(link, 'http://x').searchParams.get('token') ?? '';
+    expect((await stranger.post('/confirm-email-change', { token })).status).toBe(403);
+    expect(auth.emailChanges.rows.get(finnId)?.stage).toBe('confirm_old');
+  });
+
+  it('shows a malformed or unknown link as dead', async () => {
+    const html = await (await new Browser(handle).get('/confirm-email-change?token=abc')).text();
+    expect(html).toContain('This link no longer works');
   });
 });

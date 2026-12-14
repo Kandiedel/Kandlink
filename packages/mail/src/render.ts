@@ -1,13 +1,19 @@
 import { getTranslator } from '@kandlink/i18n';
 
 import { accountExistsLayout } from './templates/account-exists.ts';
+import {
+  emailChangedLayout,
+  emailChangeNewLayout,
+  emailChangeOldLayout,
+  emailChangeTakenLayout,
+} from './templates/email-change.ts';
 import { emailVerificationLayout } from './templates/email-verification.ts';
 import { renderLayout } from './templates/layout.ts';
 import { passwordChangedLayout } from './templates/password-changed.ts';
 import { passwordResetLayout } from './templates/password-reset.ts';
 
 import type { MailBrand } from './templates/brand.ts';
-import type { MailLayout } from './templates/layout.ts';
+import type { EmailChangeLayout } from './templates/email-change.ts';
 import type { MailContent, MailRenderer } from '@kandlink/core';
 import type { AppTranslator } from '@kandlink/i18n';
 
@@ -16,7 +22,7 @@ function layoutOf(
   content: MailContent,
   translator: AppTranslator,
   brand: MailBrand,
-): Omit<MailLayout, 'footer'> {
+): EmailChangeLayout {
   switch (content.kind) {
     case 'account_exists':
       return accountExistsLayout(content, translator, brand);
@@ -26,18 +32,33 @@ function layoutOf(
       return passwordResetLayout(content, translator, brand);
     case 'password_changed':
       return passwordChangedLayout(content, translator, brand);
+    case 'email_change_old':
+      return emailChangeOldLayout(content, translator, brand);
+    case 'email_change_new':
+      return emailChangeNewLayout(content, translator, brand);
+    case 'email_change_taken':
+      return emailChangeTakenLayout(content, translator, brand);
+    case 'email_changed':
+      return emailChangedLayout(content, translator, brand);
   }
 }
+
+const reasonMessages = {
+  account: 'mail.footer.reason',
+  newAddress: 'mail.footer.reasonNewAddress',
+  previousAddress: 'mail.footer.reasonPreviousAddress',
+} as const;
 
 /** Renders every kind of account mail in the requested language. */
 export function createMailRenderer(brand: MailBrand): MailRenderer {
   return (content, locale) => {
     const translator = getTranslator(locale);
     const { t } = translator;
+    const { reason, ...layout } = layoutOf(content, translator, brand);
     return renderLayout({
-      ...layoutOf(content, translator, brand),
+      ...layout,
       footer: [
-        t('mail.footer.reason', { brand: brand.name }),
+        t(reasonMessages[reason ?? 'account'], { brand: brand.name }),
         t('mail.footer.product', { brand: brand.name, parent: brand.parentName }),
       ],
     });

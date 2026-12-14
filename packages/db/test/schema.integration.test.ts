@@ -141,7 +141,7 @@ describe('auth tables', () => {
 
     expect(
       await sqlState(
-        db.insert(userTokens).values({ ...base, purpose: 'email_change', tokenHash: digest() }),
+        db.insert(userTokens).values({ ...base, purpose: 'email_change_old', tokenHash: digest() }),
       ),
     ).toBe(CHECK_VIOLATION);
     expect(
@@ -158,7 +158,7 @@ describe('auth tables', () => {
       await sqlState(
         db.insert(userTokens).values({
           ...base,
-          purpose: 'email_change',
+          purpose: 'email_change_old',
           tokenHash: digest(),
           newEmail: 'new@example.com',
         }),

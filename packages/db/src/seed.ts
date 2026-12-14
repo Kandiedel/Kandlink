@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import { hashPassword } from '@kandlink/core';
-import { inArray, sql } from 'drizzle-orm';
+import { inArray, or, sql } from 'drizzle-orm';
 
 import { clicks, linkDailyBreakdowns, linkDailyStats, links, users } from './schema/index.ts';
 
@@ -98,7 +98,8 @@ function seedLinks(now: Date): SeedLink[] {
  * Replaces the seed accounts and their data with a fixed, realistic data set for local
  * development: links in every state, 30 days of raw clicks and older daily aggregates with
  * their breakdowns.
- * Idempotent and safe to run concurrently; other accounts are never touched.
+ * Idempotent and safe to run concurrently; other accounts keep everything except links that
+ * use one of the seed codes.
  */
 export async function seedDevelopmentData(db: Database, now = new Date()): Promise<void> {
   const random = createRandom(20_261_211);
@@ -110,10 +111,28 @@ export async function seedDevelopmentData(db: Database, now = new Date()): Promi
     // run one after another; it is released when the transaction ends.
     await tx.execute(sql`SELECT pg_advisory_xact_lock(${SEED_LOCK_KEY})`);
 
+    // By email or username: either can be changed in the account settings, and a seed
+    // account that kept its links under a new address would block the links' codes.
     await tx.delete(users).where(
+      or(
+        inArray(
+          users.email,
+          SEED_USERS.map((user) => user.email),
+        ),
+        inArray(
+          users.username,
+          SEED_USERS.map((user) => user.username),
+        ),
+      ),
+    );
+
+    // The link codes are fixed. If a seed account was renamed in both email and username,
+    // it survives the delete above and still holds them, so free the codes explicitly.
+    const seedLinkRows = seedLinks(now);
+    await tx.delete(links).where(
       inArray(
-        users.email,
-        SEED_USERS.map((user) => user.email),
+        links.code,
+        seedLinkRows.map((link) => link.code),
       ),
     );
 
@@ -133,7 +152,7 @@ export async function seedDevelopmentData(db: Database, now = new Date()): Promi
 
     const seededLinks = await tx
       .insert(links)
-      .values(seedLinks(now).map((link) => ({ ...link, userId: demo.id })))
+      .values(seedLinkRows.map((link) => ({ ...link, userId: demo.id })))
       .returning({ id: links.id });
 
     const clickRows = seededLinks.flatMap((link, linkIndex) =>

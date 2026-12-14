@@ -1,4 +1,5 @@
 import {
+  createEmailChangeMails,
   createEmailVerificationMail,
   createMailOutbox,
   createPasswordResetMail,
@@ -14,6 +15,7 @@ import type {
   MailKind,
   MailQueue,
   MailWorker,
+  PendingEmailChangeRepository,
   UserRepository,
   UserTokenRepository,
 } from '@kandlink/core';
@@ -53,6 +55,32 @@ export const recipientLimits = {
     windowSeconds: 60 * 60,
     whenUnavailable: 'deny',
   }),
+  /** Each one needs the password and the per-account limit of the form; a backstop too. */
+  email_change_old: defineRateLimitRule({
+    name: 'mail-email-change-old',
+    limit: 3,
+    windowSeconds: 60 * 60,
+    whenUnavailable: 'deny',
+  }),
+  email_change_new: defineRateLimitRule({
+    name: 'mail-email-change-new',
+    limit: 3,
+    windowSeconds: 60 * 60,
+    whenUnavailable: 'deny',
+  }),
+  /** Goes to a stranger's address, so as rarely as the notice for a taken sign-up address. */
+  email_change_taken: defineRateLimitRule({
+    name: 'mail-email-change-taken',
+    limit: 1,
+    windowSeconds: 6 * 60 * 60,
+    whenUnavailable: 'deny',
+  }),
+  email_changed: defineRateLimitRule({
+    name: 'mail-email-changed',
+    limit: 3,
+    windowSeconds: 60 * 60,
+    whenUnavailable: 'deny',
+  }),
 } as const satisfies Record<MailKind, RateLimitRule>;
 
 export interface AppMail {
@@ -67,6 +95,7 @@ export interface AppMailOptions {
   readonly db: Database;
   readonly users: Pick<UserRepository, 'findById'>;
   readonly tokens: Pick<UserTokenRepository, 'issue'>;
+  readonly emailChanges: Pick<PendingEmailChangeRepository, 'find'>;
   readonly rateLimiter: RateLimiter;
   readonly logger: Pick<Logger, 'info' | 'warn' | 'error'>;
 }
@@ -81,9 +110,17 @@ export function createAppMail({
   db,
   users,
   tokens,
+  emailChanges,
   rateLimiter,
   logger,
 }: AppMailOptions): AppMail {
+  const signInUrl = absoluteUrl(site.origins.app, '/login');
+  const emailChange = createEmailChangeMails({
+    changes: emailChanges,
+    tokens,
+    confirmUrl: (token) => absoluteUrl(site.origins.app, `/confirm-email-change?token=${token}`),
+    signInUrl,
+  });
   const outbox = createMailOutbox({
     outbox: createMailOutboxRepository(db),
     users,
@@ -93,7 +130,7 @@ export function createAppMail({
       account_exists: (user) => ({
         kind: 'account_exists',
         username: user.username,
-        signInUrl: absoluteUrl(site.origins.app, '/login'),
+        signInUrl,
       }),
       email_verification: createEmailVerificationMail({
         tokens,
@@ -108,7 +145,9 @@ export function createAppMail({
         username: user.username,
         resetUrl: absoluteUrl(site.origins.app, '/forgot-password'),
       }),
+      ...emailChange.prepare,
     },
+    recipients: emailChange.recipients,
     recipientLimit: async (kind, recipient) => {
       // Case does not make a different inbox. The limiter stores only an HMAC of it.
       const decision = await rateLimiter.check(recipientLimits[kind], recipient.toLowerCase());

@@ -178,6 +178,63 @@ export const en = {
       missing: 'This device was already signed out.',
       onlyThis: 'No other device is signed in.',
     },
+    changeUsername: {
+      title: 'Change username',
+      link: 'Change username',
+      body: 'You sign in with your username or your email address. Your old username is free for others right away.',
+      new: 'New username',
+      required: 'Enter a username.',
+      submit: 'Save username',
+      busy: 'Saving username',
+      done: 'Your username is changed.',
+    },
+    changeEmail: {
+      title: 'Change email address',
+      link: 'Change email address',
+      body: 'Enter your new address and your current password. First your current address confirms the change, then the new one. Your address changes once both have confirmed.',
+      bodyUnconfirmed:
+        'Enter your new address and your current password. Your current address is not confirmed, so only the new address has to confirm the change.',
+      new: 'New email address',
+      current: 'Current password',
+      submit: 'Send confirmation link',
+      busy: 'Sending link',
+      pendingTitle: 'Change in progress',
+      pendingOld:
+        'We sent a link to your current address {email}. Once you confirm there, we send a second link to {newEmail}.',
+      pendingNew: 'We sent a link to {newEmail}. Your address changes once you confirm there.',
+      pendingValidity: 'Each link works for a day. A new request replaces this one.',
+      cancel: 'Cancel change',
+      cancelled: 'The change is cancelled. Your email address stays as it is.',
+      overviewPending: 'Change to {newEmail} waiting for confirmation.',
+      done: 'Your email address is changed.',
+      errors: {
+        newRequired: 'Enter your new email address.',
+        unchanged: 'This is already your email address.',
+        currentRequired: 'Enter your current password.',
+        incorrect: 'The current password is not correct.',
+      },
+    },
+    confirmEmailChange: {
+      oldTitle: 'Confirm the change',
+      oldBody:
+        'Confirm that your account should use a new email address. We then send a second link to the new address.',
+      oldSubmit: 'Confirm change',
+      newTitle: 'Confirm your new address',
+      newBody: 'Confirm this address as the new email address of your account.',
+      newSubmit: 'Confirm new address',
+      busy: 'Confirming',
+      oldDoneTitle: 'Almost done',
+      oldDoneBody:
+        'Thank you. We sent a link to the new address. Your address changes once you confirm there.',
+      newDoneTitle: 'Email address changed',
+      newDoneBody:
+        'Your account uses the new address from now on. Sign in with it or with your username.',
+      invalidTitle: 'This link no longer works',
+      invalidBody:
+        'Each link works only once and for a day. It also stops working when the change is cancelled or a newer request replaces it. You can start the change again in your account.',
+      accountLink: 'Go to your account',
+      signInLink: 'Go to sign in',
+    },
   },
   stats: {
     title: 'Statistics',
@@ -438,6 +495,10 @@ export const en = {
   mail: {
     footer: {
       reason: 'You are receiving this email because a {brand} account uses this address.',
+      reasonNewAddress:
+        'You are receiving this email because someone asked to use this address for a {brand} account.',
+      reasonPreviousAddress:
+        'You are receiving this email because a {brand} account used this address until now.',
       product: '{brand} · a {parent} product',
     },
     accountExists: {
@@ -485,6 +546,51 @@ export const en = {
       ifNotYou:
         'If it was not you, reset your password right away and check who has access to your email inbox.',
       action: 'Reset password',
+    },
+    emailChangeOld: {
+      subject: 'Change the email address of your {brand} account?',
+      preview: 'Confirm the change to {newEmail} with one click.',
+      greeting: 'Hi {username},',
+      body: 'Someone signed in to your {brand} account asked to change its email address to {newEmail}. Confirm the change with the button below. We then send a second link to the new address.',
+      validity: plural({
+        one: 'The link works once and for {count} hour.',
+        other: 'The link works once and for {count} hours.',
+      }),
+      ifNotYou:
+        'If that was not you, do not use the button: your address stays as it is. Someone may know your password, so change it and sign out the other devices in your account.',
+      action: 'Confirm change',
+    },
+    emailChangeNew: {
+      subject: 'Confirm your new email address for {brand}',
+      preview: 'One click makes this the address of your {brand} account.',
+      greeting: 'Hi {username},',
+      body: 'Please confirm that this should be the new email address of your {brand} account. It takes effect when you use the button below.',
+      validity: plural({
+        one: 'The link works once and for {count} hour.',
+        other: 'The link works once and for {count} hours.',
+      }),
+      ifNotYou:
+        'If you did not ask for this, you can ignore this email. Nothing changes without confirmation.',
+      action: 'Confirm new address',
+    },
+    emailChangeTaken: {
+      subject: 'Someone tried to use your address on {brand}',
+      preview: 'Nothing has changed: this address stays with your account.',
+      greeting: 'Hello,',
+      body: 'Someone asked to move another {brand} account to this email address. The address already belongs to an account, so nothing has changed.',
+      ifYou:
+        'If that was you, sign in with this address, or use a different address for the other account.',
+      action: 'Sign in',
+    },
+    emailChanged: {
+      subject: 'The email address of your {brand} account was changed',
+      preview: 'Your account now uses {newEmail}.',
+      greeting: 'Hi {username},',
+      body: 'The email address of your {brand} account was changed to {newEmail}. Emails about your account no longer come to this address.',
+      ifYou: 'If that was you, there is nothing else to do.',
+      ifNotYou:
+        'If it was not you, sign in right away, change your password and your email address back, and sign out the other devices.',
+      action: 'Sign in',
     },
   },
   redirect: {

@@ -125,3 +125,69 @@ describe('password changed mail', () => {
     expect(german.text).toContain('Passwort zurücksetzen: https://app.example.com/forgot-password');
   });
 });
+
+describe('email change mails', () => {
+  it('asks the current address to agree and names the new one', () => {
+    const mail = render(
+      {
+        kind: 'email_change_old',
+        username: 'finn',
+        newEmail: 'new@example.org',
+        confirmUrl: 'https://app.example.com/confirm-email-change?token=abc',
+        validForHours: 24,
+      },
+      'en',
+    );
+    expect(mail.subject).toBe('Change the email address of your Testbrand account?');
+    expect(mail.text).toContain('change its email address to new@example.org');
+    expect(mail.text).toContain(
+      'Confirm change: https://app.example.com/confirm-email-change?token=abc',
+    );
+    expect(mail.text).toContain('The link works once and for 24 hours.');
+    expect(mail.text).toContain('because a Testbrand account uses this address');
+  });
+
+  it('asks the new address in German, with a footer that fits an address not yet in use', () => {
+    const mail = render(
+      {
+        kind: 'email_change_new',
+        username: 'finn',
+        confirmUrl: 'https://app.example.com/confirm-email-change?token=xyz',
+        validForHours: 24,
+      },
+      'de',
+    );
+    expect(mail.subject).toBe('Bestätige deine neue E-Mail-Adresse für Testbrand');
+    expect(mail.text).toContain(
+      'Neue Adresse bestätigen: https://app.example.com/confirm-email-change?token=xyz',
+    );
+    expect(mail.text).toContain(
+      'weil jemand diese Adresse für ein Testbrand-Konto verwenden möchte',
+    );
+  });
+
+  it('tells the owner of a taken address without naming the other account', () => {
+    const mail = render(
+      { kind: 'email_change_taken', signInUrl: 'https://app.example.com/login' },
+      'en',
+    );
+    expect(mail.subject).toBe('Someone tried to use your address on Testbrand');
+    expect(mail.text).toContain('Hello,');
+    expect(mail.text).toContain('nothing has changed');
+  });
+
+  it('tells the previous address where the account went', () => {
+    const mail = render(
+      {
+        kind: 'email_changed',
+        username: 'finn',
+        newEmail: 'new@example.org',
+        signInUrl: 'https://app.example.com/login',
+      },
+      'en',
+    );
+    expect(mail.subject).toBe('The email address of your Testbrand account was changed');
+    expect(mail.text).toContain('was changed to new@example.org');
+    expect(mail.text).toContain('because a Testbrand account used this address until now');
+  });
+});

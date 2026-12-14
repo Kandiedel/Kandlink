@@ -37,9 +37,51 @@ export interface PasswordChangedMail {
   readonly resetUrl: string;
 }
 
+/** Sent to the current address first: confirms that its owner wants to move to `newEmail`. */
+export interface EmailChangeOldMail {
+  readonly kind: 'email_change_old';
+  readonly username: string;
+  readonly newEmail: string;
+  readonly confirmUrl: string;
+  readonly validForHours: number;
+}
+
+/** Sent to the new address once the old one agreed (or was never confirmed). */
+export interface EmailChangeNewMail {
+  readonly kind: 'email_change_new';
+  readonly username: string;
+  readonly confirmUrl: string;
+  readonly validForHours: number;
+}
+
+/**
+ * Sent to the new address instead of the link when another account already uses it. Names
+ * no account: the requester learns nothing, the owner of the address learns that someone
+ * tried and that nothing changed.
+ */
+export interface EmailChangeTakenMail {
+  readonly kind: 'email_change_taken';
+  readonly signInUrl: string;
+}
+
+/** Sent to the previous address after the change, so a change nobody wanted gets noticed. */
+export interface EmailChangedMail {
+  readonly kind: 'email_changed';
+  readonly username: string;
+  readonly newEmail: string;
+  readonly signInUrl: string;
+}
+
 /** Everything a template needs, by kind. Links are absolute URLs. */
 export type MailContent =
-  AccountExistsMail | EmailVerificationMail | PasswordResetMail | PasswordChangedMail;
+  | AccountExistsMail
+  | EmailVerificationMail
+  | PasswordResetMail
+  | PasswordChangedMail
+  | EmailChangeOldMail
+  | EmailChangeNewMail
+  | EmailChangeTakenMail
+  | EmailChangedMail;
 
 export type MailKind = MailContent['kind'];
 
@@ -48,6 +90,10 @@ export const mailKinds = [
   'email_verification',
   'password_reset',
   'password_changed',
+  'email_change_old',
+  'email_change_new',
+  'email_change_taken',
+  'email_changed',
 ] as const satisfies readonly MailKind[];
 
 export interface RenderedMail {
@@ -91,6 +137,12 @@ export interface MailRequest {
   readonly userId: string;
   /** The language the mail is written in, usually the one the visitor used. */
   readonly locale: Locale;
+  /**
+   * Only for mails to an address the account no longer has (`email_changed`): the address
+   * itself, kept until the mail is delivered or given up. All other mails find their
+   * recipient through the account at delivery time.
+   */
+  readonly recipient?: string;
 }
 
 /** Queues a mail; delivery happens in the background (see `createMailOutbox`). */
@@ -99,8 +151,9 @@ export interface MailQueue {
 }
 
 /**
- * A queued mail. Holds no address and no token: the recipient is read from the account at
- * delivery time, and links with tokens are created then, so neither is ever stored here.
+ * A queued mail. Holds no token and, except for `recipient` (see `MailRequest`), no
+ * address: the recipient is read from the account at delivery time, and links with tokens
+ * are created then.
  */
 export interface QueuedMail extends MailRequest {
   readonly id: string;
@@ -140,6 +193,20 @@ export type MailPreparers = {
     | Extract<MailContent, { kind: Kind }>
     | null;
 };
+
+/**
+ * Where a mail goes when it is not the account's current address: the requested new
+ * address of an email change, or the address stored with the mail. `null` means there is
+ * nobody to send it to any more (e.g. the change was cancelled); the mail is dropped.
+ */
+export type MailRecipients = Readonly<
+  Partial<
+    Record<
+      MailKind,
+      (user: AccountUser, mail: QueuedMail) => Promise<string | null> | string | null
+    >
+  >
+>;
 
 /**
  * Limits mails per recipient address, independent of who triggered them, so nobody can
