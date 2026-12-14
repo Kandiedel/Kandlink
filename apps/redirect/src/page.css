@@ -1,0 +1,114 @@
+/* The error pages of the redirect service (docs/design.md: the ticket). Tokens only. */
+
+.page {
+  display: grid;
+  gap: var(--space-10);
+  align-content: start;
+  width: min(100%, 40rem);
+  margin-inline: auto;
+  padding-block: max(var(--space-10), env(safe-area-inset-top))
+    max(var(--space-10), env(safe-area-inset-bottom));
+  padding-inline: max(var(--space-gutter), env(safe-area-inset-left))
+    max(var(--space-gutter), env(safe-area-inset-right));
+}
+
+/* Wordmark lockup at the md size (24 px mark), as in packages/ui Logo.module.css. */
+.brand {
+  display: inline-flex;
+  justify-self: start;
+  gap: 9.6px;
+  min-height: var(--touch-target);
+  align-items: center;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.mark {
+  width: auto;
+  height: 24px;
+  flex: none;
+}
+
+.name {
+  font-size: 15.36px;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+/* Inverted surface with the diagonal cut, like the Ticket component. */
+.ticket {
+  --color-text: var(--color-ticket-text);
+  --color-muted: var(--color-ticket-muted);
+
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-6);
+  border-radius: var(--radius-ticket);
+  clip-path: var(--clip-cut-lg);
+  background: var(--color-ticket);
+  color: var(--color-ticket-text);
+}
+
+.status {
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.code {
+  font-family: var(--font-mono);
+  font-size: var(--text-code-lg-size);
+  line-height: var(--text-code-lg-line-height);
+  letter-spacing: var(--text-code-lg-tracking);
+  overflow-wrap: anywhere;
+}
+
+.tear {
+  border-top: var(--border-tear) dashed var(--color-ticket-muted);
+  opacity: 0.5;
+}
+
+.title {
+  font-size: var(--text-h1-size);
+  line-height: var(--text-h1-line-height);
+  letter-spacing: var(--text-h1-tracking);
+}
+
+.body {
+  max-width: 34rem;
+  color: var(--color-ticket-text);
+}
+
+.home {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  min-height: var(--touch-target);
+  padding: 0 var(--space-5);
+  border: var(--border-control) solid var(--color-control-border);
+  border-radius: var(--radius-ctrl);
+  color: var(--color-text);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  transition: background-color var(--motion-duration) var(--motion-easing);
+}
+
+.home:hover {
+  background: var(--color-surface-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home {
+    transition: none;
+  }
+}
+
+/* clip-path hides the outline in forced colours, so draw a real border there instead. */
+@media (forced-colors: active) {
+  .ticket {
+    border: var(--border-hairline) solid CanvasText;
+    clip-path: none;
+  }
+}

@@ -1,7 +1,7 @@
 import { InvalidEnvironmentError } from '@kandlink/site-config';
 import { describe, expect, it } from 'vitest';
 
-import { loadDatabaseUrl, loadMigrationEnv } from '../src/env.ts';
+import { loadDatabaseUrl, loadMigrationEnv, loadRedirectDatabaseUrl } from '../src/env.ts';
 
 describe('database environment', () => {
   it('reads the app connection URL', () => {
@@ -10,14 +10,23 @@ describe('database environment', () => {
     );
   });
 
-  it('reads app and owner URLs for operational scripts', () => {
+  it('reads the redirect connection URL', () => {
+    expect(
+      loadRedirectDatabaseUrl({ REDIRECT_DATABASE_URL: 'postgres://redirect:pw@localhost/db' }),
+    ).toBe('postgres://redirect:pw@localhost/db');
+    expect(() => loadRedirectDatabaseUrl({})).toThrow('REDIRECT_DATABASE_URL: is required');
+  });
+
+  it('reads the role and owner URLs for operational scripts', () => {
     expect(
       loadMigrationEnv({
         DATABASE_URL: 'postgresql://app:pw@db:5432/db',
+        REDIRECT_DATABASE_URL: 'postgresql://redirect:pw@db:5432/db',
         DATABASE_MIGRATION_URL: 'postgresql://owner:pw@db:5432/db',
       }),
     ).toEqual({
       appUrl: 'postgresql://app:pw@db:5432/db',
+      redirectUrl: 'postgresql://redirect:pw@db:5432/db',
       ownerUrl: 'postgresql://owner:pw@db:5432/db',
     });
   });

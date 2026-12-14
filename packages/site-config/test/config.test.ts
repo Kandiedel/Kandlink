@@ -165,6 +165,25 @@ describe('loadSiteConfig', () => {
     ]);
   });
 
+  it('requires distinct ports for local origins, which all run on this machine', () => {
+    const local = {
+      ...validEnv,
+      NODE_ENV: 'development',
+      MAIL_PROVIDER: 'file',
+      SITE_ORIGIN: 'http://site.localhost:5174',
+      APP_ORIGIN: 'http://app.site.localhost:5173',
+      API_ORIGIN: 'https://api.example.com',
+      SHORT_LINK_ORIGIN: 'http://short.localhost:5173',
+    } satisfies EnvSource;
+    expect(issuesFor(local)).toEqual([
+      'SITE_ORIGIN, APP_ORIGIN, API_ORIGIN and SHORT_LINK_ORIGIN: local origins (localhost, *.localhost) must use different ports',
+    ]);
+    expect(
+      loadSiteConfig({ ...local, SHORT_LINK_ORIGIN: 'http://short.localhost:5176' }).origins
+        .shortLink,
+    ).toBe('http://short.localhost:5176');
+  });
+
   it('requires the app to be a subdomain of the site', () => {
     expect(issuesFor({ ...validEnv, APP_ORIGIN: 'https://app.other.example' })).toEqual([
       'APP_ORIGIN: must be a subdomain of SITE_ORIGIN so that preferences can be shared',

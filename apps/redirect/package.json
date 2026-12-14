@@ -1,0 +1,32 @@
+{
+  "name": "@kandlink/redirect",
+  "version": "0.0.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "description": "The redirect service on the short link domain: looks up short codes and redirects.",
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file=../../.env server.ts --dev",
+    "start": "node server.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource/host-grotesk": "5.3.1",
+    "@fontsource/ibm-plex-mono": "5.3.2",
+    "@kandlink/core": "workspace:*",
+    "@kandlink/db": "workspace:*",
+    "@kandlink/i18n": "workspace:*",
+    "@kandlink/logger": "workspace:*",
+    "@kandlink/rate-limit": "workspace:*",
+    "@kandlink/server": "workspace:*",
+    "@kandlink/site-config": "workspace:*",
+    "@kandlink/ui": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@kandlink/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

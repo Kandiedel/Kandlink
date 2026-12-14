@@ -294,6 +294,30 @@ export const de = {
       action: 'Passwort zurücksetzen',
     },
   },
+  redirect: {
+    shortLink: 'Kurzlink',
+    home: 'Zu {brandName}',
+    notFound: {
+      title: 'Diesen Kurzlink gibt es nicht',
+      body: 'Prüfe die Adresse auf Tippfehler: Bei Kurzcodes zählt die Groß- und Kleinschreibung. Vielleicht wurde der Link auch gelöscht.',
+    },
+    expired: {
+      title: 'Dieser Kurzlink ist abgelaufen',
+      body: 'Für diesen Link wurde ein Ablaufdatum festgelegt, und das ist vorbei. Frag die Person, die ihn geteilt hat, nach einem aktuellen Link.',
+    },
+    disabled: {
+      title: 'Dieser Kurzlink ist pausiert',
+      body: 'Der Link wurde vorerst pausiert. Versuch es später noch einmal oder frag die Person, die ihn geteilt hat.',
+    },
+    tooManyRequests: {
+      title: 'Zu viele Anfragen',
+      body: 'Warte einen Moment und öffne den Link dann noch einmal.',
+    },
+    unavailable: {
+      title: 'Vorübergehend nicht erreichbar',
+      body: 'Der Kurzlink konnte gerade nicht nachgeschlagen werden. Versuch es gleich noch einmal.',
+    },
+  },
   preferences: {
     title: 'Einstellungen',
     language: {

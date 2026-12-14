@@ -9,7 +9,8 @@
     ".": "./src/index.ts",
     "./fonts": "./src/fonts.ts",
     "./tokens": "./src/tokens/index.ts",
-    "./styles.css": "./src/styles/index.css"
+    "./styles.css": "./src/styles/index.css",
+    "./mark": "./src/brand/mark.ts"
   },
   "scripts": {
     "brand:assets": "node scripts/generate-brand-assets.ts",
@@ -23,6 +24,11 @@
   },
   "peerDependencies": {
     "react": "^19.3.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@kandlink/site-config": "workspace:*",

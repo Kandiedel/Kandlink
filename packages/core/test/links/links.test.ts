@@ -8,7 +8,7 @@ import {
   linkState,
   NotFoundError,
 } from '../../src/index.ts';
-import { InMemoryLinks } from '../../src/testing.ts';
+import { InMemoryLinkCache, InMemoryLinks } from '../../src/testing.ts';
 
 import type { AccountUser, RandomIndex } from '../../src/index.ts';
 
@@ -31,8 +31,14 @@ function setup(randomIndex?: RandomIndex) {
   let clock = Date.UTC(2026, 0, 1);
   const now = () => new Date(clock);
   const links = new InMemoryLinks(now);
+  const cache = new InMemoryLinkCache();
+  const cacheErrors: unknown[] = [];
   const service = createLinkService({
     links,
+    cache,
+    onCacheError: (error) => {
+      cacheErrors.push(error);
+    },
     policy: { ownHostnames: ['short.example', 'app.example.com'], blockedDomains: ['bad.example'] },
     extraReservedAliases: new Set(['testbrand']),
     now,
@@ -41,7 +47,7 @@ function setup(randomIndex?: RandomIndex) {
   const advance = (ms: number) => {
     clock += ms;
   };
-  return { links, service, now, advance };
+  return { links, cache, cacheErrors, service, now, advance };
 }
 
 async function fieldErrorsOf(promise: Promise<unknown>): Promise<unknown> {
@@ -255,6 +261,37 @@ describe('authorization', () => {
     }
     expect(links.rows).toMatchObject([{ id: link.id, title: 'Mine' }]);
     expect(await service.list(mallory)).toEqual([]);
+  });
+});
+
+describe('redirect cache', () => {
+  it('drops the cached copy of every created, changed and deleted code', async () => {
+    const { service, cache } = setup();
+    const generated = await service.create(finn, { targetUrl: 'example.com' });
+    const alias = await service.create(finn, { targetUrl: 'example.com', alias: 'launch' });
+    await service.update(finn, alias.id, { status: 'disabled' });
+    await service.delete(finn, generated.id);
+    expect(cache.invalidated).toEqual([generated.code, 'launch', 'launch', generated.code]);
+  });
+
+  it('leaves the cache alone when nothing changed', async () => {
+    const { service, cache } = setup();
+    const link = await service.create(finn, { targetUrl: 'example.com' });
+    cache.invalidated.length = 0;
+    await expect(service.update(finn, link.id, { targetUrl: 'ftp://x' })).rejects.toThrow();
+    await expect(service.delete(mallory, link.id)).rejects.toThrow(NotFoundError);
+    await expect(service.create(finn, { targetUrl: 'example.com', alias: 'x' })).rejects.toThrow();
+    expect(cache.invalidated).toEqual([]);
+  });
+
+  it('saves the change and reports a failing cache', async () => {
+    const { service, cache, cacheErrors, links } = setup();
+    cache.failing = true;
+    const link = await service.create(finn, { targetUrl: 'example.com' });
+    await service.update(finn, link.id, { title: 'Kept' });
+    await service.delete(finn, link.id);
+    expect(links.rows).toEqual([]);
+    expect(cacheErrors).toHaveLength(3);
   });
 });
 

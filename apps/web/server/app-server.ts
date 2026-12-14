@@ -1,3 +1,4 @@
+import { resolveClientAddress } from '@kandlink/server';
 import { createRequestListener } from '@remix-run/node-fetch-server';
 import { createRequestHandler, RouterContextProvider } from 'react-router';
 
@@ -7,7 +8,6 @@ import {
 } from '../app/lib/security-headers.server.ts';
 
 import { appContextsOf } from './build.ts';
-import { resolveClientAddress } from './client-address.ts';
 import { plainResponse, rejectOversizedBody } from './request-limits.ts';
 
 import type { StaticFileHandler } from './static-files.ts';

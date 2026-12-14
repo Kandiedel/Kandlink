@@ -2,7 +2,7 @@
 const INVALID_PASSWORD = '28P01';
 
 /** Which configured role made the failed connection. */
-export type DatabaseRole = 'owner' | 'app';
+export type DatabaseRole = 'owner' | 'app' | 'redirect';
 
 /**
  * Returns a setup hint for errors that are commonly hit locally, or `undefined` when there
@@ -17,11 +17,12 @@ export function connectionErrorHint(
   if (sqlState(error) !== INVALID_PASSWORD) {
     return undefined;
   }
-  if (role === 'app') {
+  if (role !== 'owner') {
+    const variable = role === 'app' ? 'DATABASE_URL' : 'REDIRECT_DATABASE_URL';
     return (
-      'The database rejected the app role password from DATABASE_URL. `pnpm db:provision` ' +
-      'creates the app role and sets its password from DATABASE_URL, so run it again ' +
-      'after recreating the local volume or changing DATABASE_URL. See "Troubleshooting" ' +
+      `The database rejected the ${role} role password from ${variable}. \`pnpm db:provision\` ` +
+      `creates the role and sets its password from ${variable}, so run it again ` +
+      `after recreating the local volume or changing ${variable}. See "Troubleshooting" ` +
       'in README.md.'
     );
   }

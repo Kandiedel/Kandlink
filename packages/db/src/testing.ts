@@ -7,7 +7,7 @@ import { randomBytes } from 'node:crypto';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 
 import { runMigrations } from './migrate.ts';
-import { provisionAppRole } from './provision.ts';
+import { provisionAppRole, provisionRedirectRole } from './provision.ts';
 
 /** Must match the postgres image in docker-compose.yml (checked by a unit test). */
 export const POSTGRES_TEST_IMAGE =
@@ -16,12 +16,14 @@ export const POSTGRES_TEST_IMAGE =
 export interface TestDatabase {
   /** Owner role: may run DDL. Use only for setup and assertions about privileges. */
   readonly ownerUrl: string;
-  /** Least-privilege app role, exactly like the running apps use it. */
+  /** Least-privilege app role, exactly like the web app uses it. */
   readonly appUrl: string;
+  /** The redirect service's role: reads the redirect columns of links only. */
+  readonly redirectUrl: string;
   stop(): Promise<void>;
 }
 
-/** Starts PostgreSQL, applies all migrations and provisions the app role. */
+/** Starts PostgreSQL, applies all migrations and provisions the app and redirect roles. */
 export async function startTestDatabase(): Promise<TestDatabase> {
   const container = await new PostgreSqlContainer(POSTGRES_TEST_IMAGE)
     .withDatabase('kandlink_test')
@@ -34,12 +36,18 @@ export async function startTestDatabase(): Promise<TestDatabase> {
   appUrl.username = 'kandlink_app';
   appUrl.password = randomBytes(16).toString('hex');
 
+  const redirectUrl = new URL(ownerUrl);
+  redirectUrl.username = 'kandlink_redirect';
+  redirectUrl.password = randomBytes(16).toString('hex');
+
   await provisionAppRole(ownerUrl, appUrl.href);
   await runMigrations(ownerUrl);
+  await provisionRedirectRole(ownerUrl, redirectUrl.href);
 
   return {
     ownerUrl,
     appUrl: appUrl.href,
+    redirectUrl: redirectUrl.href,
     stop: async () => {
       await container.stop();
     },

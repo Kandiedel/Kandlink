@@ -4,6 +4,8 @@ import { createServer } from 'node:http';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
+import { connectValkey, createValkeyLinkCache } from '@kandlink/server';
+
 import { siteConfig } from './app/lib/config.server.ts';
 import { logger } from './app/lib/logger.server.ts';
 import { createAppRequestListener } from './server/app-server.ts';
@@ -20,11 +22,13 @@ const { values } = parseArgs({ options: { dev: { type: 'boolean', default: false
 const development = values.dev;
 const config = loadServerConfig(process.env, { development });
 const appRoot = fileURLToPath(new URL('.', import.meta.url));
-const { limiter: rateLimiter } = createAppRateLimiter(process.env, siteConfig.environment, logger);
+const valkey = connectValkey(process.env, logger);
+const rateLimiter = createAppRateLimiter(valkey, process.env, siteConfig.environment, logger);
 const { services: authServices } = createAppAuthServices({
   env: process.env,
   site: siteConfig,
   rateLimiter,
+  linkCache: createValkeyLinkCache(valkey),
   logger,
 });
 

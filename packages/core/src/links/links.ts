@@ -5,6 +5,7 @@ import { checkTargetUrl } from './target-url.ts';
 import type { AccountUser } from '../accounts/ports.ts';
 import type { AliasError, RandomIndex } from './codes.ts';
 import type { Link, LinkChanges, LinkRepository, LinkStatus } from './ports.ts';
+import type { LinkCacheInvalidation } from './redirects.ts';
 import type { TargetUrlError, TargetUrlPolicy } from './target-url.ts';
 
 export const linkTitleMaxLength = 200;
@@ -72,6 +73,13 @@ export interface LinkServiceOptions {
   readonly extraReservedAliases?: ReadonlySet<string>;
   readonly randomIndex?: RandomIndex;
   readonly now?: () => Date;
+  /**
+   * Told about every created, changed and deleted code, so the redirect service drops its
+   * cached copy. A failure is reported and otherwise ignored: the change is saved, and the
+   * cached copy expires on its own after a few minutes.
+   */
+  readonly cache?: LinkCacheInvalidation;
+  readonly onCacheError?: (error: unknown) => void;
 }
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -82,7 +90,23 @@ export function createLinkService({
   extraReservedAliases = new Set(),
   randomIndex,
   now = () => new Date(),
+  cache,
+  onCacheError = () => undefined,
 }: LinkServiceOptions): LinkService {
+  async function invalidate(code: string): Promise<void> {
+    try {
+      await cache?.invalidate(code);
+    } catch (error) {
+      onCacheError(error);
+    }
+  }
+
+  /** A new code may be cached as unknown, from a visit before it existed. */
+  async function created(link: Link): Promise<Link> {
+    await invalidate(link.code);
+    return link;
+  }
+
   async function owned(user: AccountUser, id: string): Promise<Link> {
     // A malformed ID cannot exist; the database is not asked.
     const link = uuidPattern.test(id) ? await links.findOwned(user.id, id) : null;
@@ -120,7 +144,7 @@ export function createLinkService({
         if (!result.created) {
           throw new ValidationError({ alias: ['alias.taken'] } satisfies LinkFieldErrors);
         }
-        return result.link;
+        return created(result.link);
       }
       // About 1.95 trillion codes: a collision is rare but certain to happen eventually, so
       // a taken code is simply replaced. Five collisions in a row are practically impossible
@@ -132,7 +156,7 @@ export function createLinkService({
           isAlias: false,
         });
         if (result.created) {
-          return result.link;
+          return created(result.link);
         }
       }
       throw new Error(`No free short code after ${String(codeAttempts)} attempts`);
@@ -177,14 +201,16 @@ export function createLinkService({
         // Deleted in the meantime.
         throw new NotFoundError('link');
       }
+      await invalidate(updated.code);
       return updated;
     },
 
     async delete(user, id) {
-      const deleted = uuidPattern.test(id) && (await links.deleteOwned(user.id, id));
-      if (!deleted) {
+      const { code } = await owned(user, id);
+      if (!(await links.deleteOwned(user.id, id))) {
         throw new NotFoundError('link');
       }
+      await invalidate(code);
     },
   };
 }

@@ -21,7 +21,7 @@ import { z } from 'zod';
 import { createAppMail } from './mail.ts';
 
 import type { AuthServices } from '../app/lib/session.server.ts';
-import type { MailWorker } from '@kandlink/core';
+import type { LinkCacheInvalidation, MailWorker } from '@kandlink/core';
 import type { Logger } from '@kandlink/logger';
 import type { RateLimiter } from '@kandlink/rate-limit';
 import type { EnvSource, SiteConfig } from '@kandlink/site-config';
@@ -42,6 +42,8 @@ export interface AppAuthServicesOptions {
   readonly env: EnvSource;
   readonly site: SiteConfig;
   readonly rateLimiter: RateLimiter;
+  /** Told about changed links, so the redirect service does not serve them stale. */
+  readonly linkCache: LinkCacheInvalidation;
   readonly logger: Pick<Logger, 'info' | 'warn' | 'error'>;
 }
 
@@ -55,6 +57,7 @@ export function createAppAuthServices({
   env,
   site,
   rateLimiter,
+  linkCache,
   logger,
 }: AppAuthServicesOptions): AppAuthServices {
   const { PASSWORD_BREACH_CHECK } = parseEnv(authEnvSchema, env);
@@ -88,6 +91,13 @@ export function createAppAuthServices({
     links: createLinkRepository(connection.db),
     policy: { ownHostnames: site.ownHostnames, blockedDomains: site.links.blockedDomains },
     extraReservedAliases: brandNames(site.brand),
+    cache: linkCache,
+    onCacheError: (error) => {
+      logger.warn(
+        { err: error },
+        'Link cache could not be updated; the redirect may be stale for a few minutes',
+      );
+    },
   });
   return {
     services: { accounts, sessions, emailVerification, passwordReset, links },

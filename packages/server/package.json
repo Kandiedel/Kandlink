@@ -1,0 +1,27 @@
+{
+  "name": "@kandlink/server",
+  "version": "0.0.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "description": "Shared parts of the Node.js servers: listen configuration, client addresses, the Valkey connection and the link cache.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@kandlink/core": "workspace:*",
+    "@kandlink/logger": "workspace:*",
+    "@kandlink/rate-limit": "workspace:*",
+    "@kandlink/site-config": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@kandlink/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -293,6 +293,30 @@ export const en = {
       action: 'Reset password',
     },
   },
+  redirect: {
+    shortLink: 'Short link',
+    home: 'Go to {brandName}',
+    notFound: {
+      title: 'This short link does not exist',
+      body: 'Check the address for typos: short codes are case-sensitive. The link may also have been deleted.',
+    },
+    expired: {
+      title: 'This short link has expired',
+      body: 'Its owner gave it an end date, and that date has passed. Ask whoever shared it for a current link.',
+    },
+    disabled: {
+      title: 'This short link is paused',
+      body: 'Its owner has paused it for now. Try again later, or ask whoever shared it.',
+    },
+    tooManyRequests: {
+      title: 'Too many requests',
+      body: 'Wait a moment, then open the link again.',
+    },
+    unavailable: {
+      title: 'Temporarily unavailable',
+      body: 'The short link could not be looked up right now. Try again in a moment.',
+    },
+  },
   preferences: {
     title: 'Preferences',
     language: {

@@ -37,5 +37,15 @@ export type {
   LinkStatus,
   NewLink,
 } from './ports.ts';
+export { createRedirectResolver } from './redirects.ts';
+export type {
+  LinkCacheInvalidation,
+  RedirectCache,
+  RedirectOutcome,
+  RedirectResolver,
+  RedirectResolverOptions,
+  RedirectTarget,
+  RedirectTargetSource,
+} from './redirects.ts';
 export { checkTargetUrl, targetUrlMaxLength } from './target-url.ts';
 export type { TargetUrlError, TargetUrlPolicy, TargetUrlResult } from './target-url.ts';

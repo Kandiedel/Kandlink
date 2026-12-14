@@ -70,6 +70,7 @@ export function loadSiteConfig(source: EnvSource): SiteConfig {
   const issues = [
     ...requireHttpsInProduction(env.NODE_ENV, { ...urls, brandParent: env.BRAND_PARENT_URL }),
     ...requireDistinctHosts(urls),
+    ...requireDistinctLocalPorts(urls),
     ...requireRealMailInProduction(env.NODE_ENV, env.MAIL_PROVIDER),
   ];
   const cookieDomain = derivePreferenceCookieDomain(urls.site, urls.app);
@@ -146,6 +147,22 @@ function requireDistinctHosts(urls: Readonly<Record<keyof Origins, URL>>): strin
   return new Set(hosts).size === hosts.length
     ? []
     : ['SITE_ORIGIN, APP_ORIGIN, API_ORIGIN and SHORT_LINK_ORIGIN must use different hosts'];
+}
+
+/**
+ * `*.localhost` names all resolve to this machine, so local origins are told apart only by
+ * their ports. Two of them on one port would reach the same server, e.g. short links answered
+ * by the web app's dev server with its 404 page.
+ */
+function requireDistinctLocalPorts(urls: Readonly<Record<keyof Origins, URL>>): string[] {
+  const ports = Object.values(urls)
+    .filter((url) => url.hostname === 'localhost' || url.hostname.endsWith('.localhost'))
+    .map((url) => url.port || (url.protocol === 'https:' ? '443' : '80'));
+  return new Set(ports).size === ports.length
+    ? []
+    : [
+        'SITE_ORIGIN, APP_ORIGIN, API_ORIGIN and SHORT_LINK_ORIGIN: local origins (localhost, *.localhost) must use different ports',
+      ];
 }
 
 /**

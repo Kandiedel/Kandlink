@@ -6,19 +6,20 @@ A production-grade, privacy-friendly URL shortener.
 
 ## Repository layout
 
-| Path                     | Purpose                                        |
-| ------------------------ | ---------------------------------------------- |
-| `apps/`                  | Deployable applications (added in later steps) |
-| `packages/site-config`   | Domains, origins, brand and provider settings  |
-| `packages/core`          | Domain logic shared by all apps                |
-| `packages/db`            | Database schema, migrations and client         |
-| `packages/logger`        | Structured logging with redaction              |
-| `packages/mail`          | Mail templates (EN/DE), Resend and file sender |
-| `packages/ui`            | Design tokens and shared UI components         |
-| `packages/i18n`          | Typed translations (EN/DE), preference cookies |
-| `packages/tsconfig`      | Shared TypeScript configurations               |
-| `packages/eslint-config` | Shared ESLint flat configurations              |
-| `assets/brand`           | Original brand assets (logo)                   |
+| Path                     | Purpose                                         |
+| ------------------------ | ----------------------------------------------- |
+| `apps/`                  | Deployable applications (added in later steps)  |
+| `packages/site-config`   | Domains, origins, brand and provider settings   |
+| `packages/core`          | Domain logic shared by all apps                 |
+| `packages/db`            | Database schema, migrations and client          |
+| `packages/logger`        | Structured logging with redaction               |
+| `packages/server`        | Shared HTTP server parts: listen, Valkey, cache |
+| `packages/mail`          | Mail templates (EN/DE), Resend and file sender  |
+| `packages/ui`            | Design tokens and shared UI components          |
+| `packages/i18n`          | Typed translations (EN/DE), preference cookies  |
+| `packages/tsconfig`      | Shared TypeScript configurations                |
+| `packages/eslint-config` | Shared ESLint flat configurations               |
+| `assets/brand`           | Original brand assets (logo)                    |
 
 ## Requirements
 
@@ -43,8 +44,8 @@ PostgreSQL and Valkey run in Docker for local development:
 ```sh
 cp .env.example .env          # local placeholder credentials
 docker compose up -d          # PostgreSQL 18 and Valkey 9, bound to 127.0.0.1
-pnpm db:provision             # create the least-privilege app role
 pnpm db:migrate               # apply migrations as the owner role
+pnpm db:provision             # create the least-privilege app and redirect roles
 pnpm db:seed                  # optional: demo accounts, links and clicks (development only)
 ```
 
@@ -75,9 +76,11 @@ docker compose up -d
 ```
 
 **`password authentication failed for user "kandlink_app"`** (for example from the web
-app's mail worker): the app role does not exist or has another password than the one in
-`DATABASE_URL`. This happens after `docker compose down -v` or a change of `DATABASE_URL`.
-`pnpm db:provision` creates the role or resets its password from `DATABASE_URL`:
+app's mail worker) or **`"kandlink_redirect"`**: the role does not exist or has another
+password than the one in `DATABASE_URL` or `REDIRECT_DATABASE_URL`. This happens after
+`docker compose down -v` or a change of these URLs. `pnpm db:provision` creates both roles
+or resets their passwords (run it after `pnpm db:migrate`; the redirect role is granted
+on existing tables only):
 
 ```sh
 pnpm db:provision
@@ -107,8 +110,8 @@ pnpm dev:web                  # http://app.kandlink.localhost:5173
 
 The web app needs PostgreSQL for accounts and sessions (`DATABASE_URL`, the least-privilege
 role) and Valkey for rate limiting (`VALKEY_URL`). Start both and prepare the database first,
-as described in "Local services" (`docker compose up -d`, `pnpm db:provision`,
-`pnpm db:migrate`, optionally `pnpm db:seed` for the demo accounts). When Valkey is down the
+as described in "Local services" (`docker compose up -d`, `pnpm db:migrate`,
+`pnpm db:provision`, optionally `pnpm db:seed` for the demo accounts). When Valkey is down the
 app keeps working, logs a warning and skips the limits that allow it; sign-in and sign-up
 answer 503 until it is back (see SECURITY.md, "Rate limiting").
 
@@ -141,6 +144,27 @@ Generate each one separately per environment and never reuse the placeholders:
 openssl rand -base64 32
 ```
 
+## Redirect service
+
+The redirect service (`apps/redirect`) answers the short links on `SHORT_LINK_ORIGIN`:
+`/<code>` redirects to the target (302), `/` leads to the product website, and unknown,
+paused or expired links get a small error page in English or German. It is a plain
+`node:http` server without a framework.
+
+```sh
+pnpm dev:redirect             # http://kandl.localhost:5176/<code>
+```
+
+It reads links with its own database role (`REDIRECT_DATABASE_URL`, see "Local services")
+and caches them in Valkey for five minutes (one minute for unknown codes). The web app drops
+the cached copy whenever a link is created, changed or deleted, so changes apply at once.
+Without Valkey it keeps redirecting from the database. Behind the proxy, set
+`TRUST_PROXY_HOPS=1` as for the web app; it also needs `RATE_LIMIT_KEY_SECRET`.
+
+```sh
+pnpm --filter @kandlink/redirect start   # listens on HOST:PORT (default 0.0.0.0:3000)
+```
+
 ## Email
 
 The web app sends account mails through an outbox in PostgreSQL and a background worker
@@ -162,21 +186,22 @@ fails if a configured domain is written anywhere outside `.env.example`,
 
 ## Scripts
 
-| Command                 | Description                                                                   |
-| ----------------------- | ----------------------------------------------------------------------------- |
-| `pnpm lint`             | Generates React Router route types, then ESLint (strict, type-aware, a11y)    |
-| `pnpm format`           | Format all files with Prettier                                                |
-| `pnpm format:check`     | Check formatting without writing                                              |
-| `pnpm typecheck`        | TypeScript type check of all packages                                         |
-| `pnpm test`             | Run all Vitest test projects once                                             |
-| `pnpm build`            | Build all packages that have a build step                                     |
-| `pnpm verify`           | Run all of the above checks in CI order                                       |
-| `pnpm test:integration` | Integration tests against real PostgreSQL and Valkey (needs Docker)           |
-| `pnpm test:e2e`         | Builds the web app and runs the Playwright tests (see "End-to-end tests")     |
-| `pnpm dev:web`          | Web app dev server on `APP_ORIGIN` (needs `.env`, see "Web app")              |
-| `pnpm ui:preview`       | Component preview of `packages/ui` on localhost:5180 (needs `.env`)           |
-| `pnpm ui:tokens`        | Regenerate `packages/ui/src/styles/tokens.css` from the tokens                |
-| `pnpm brand:assets`     | Regenerate favicons, app icons and the social image in `assets/brand/public/` |
+| Command                 | Description                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------ |
+| `pnpm lint`             | Generates React Router route types, then ESLint (strict, type-aware, a11y)     |
+| `pnpm format`           | Format all files with Prettier                                                 |
+| `pnpm format:check`     | Check formatting without writing                                               |
+| `pnpm typecheck`        | TypeScript type check of all packages                                          |
+| `pnpm test`             | Run all Vitest test projects once                                              |
+| `pnpm build`            | Build all packages that have a build step                                      |
+| `pnpm verify`           | Run all of the above checks in CI order                                        |
+| `pnpm test:integration` | Integration tests against real PostgreSQL and Valkey (needs Docker)            |
+| `pnpm test:e2e`         | Builds the web app and runs the Playwright tests (see "End-to-end tests")      |
+| `pnpm dev:web`          | Web app dev server on `APP_ORIGIN` (needs `.env`, see "Web app")               |
+| `pnpm dev:redirect`     | Redirect service on `SHORT_LINK_ORIGIN` (needs `.env`, see "Redirect service") |
+| `pnpm ui:preview`       | Component preview of `packages/ui` on localhost:5180 (needs `.env`)            |
+| `pnpm ui:tokens`        | Regenerate `packages/ui/src/styles/tokens.css` from the tokens                 |
+| `pnpm brand:assets`     | Regenerate favicons, app icons and the social image in `assets/brand/public/`  |
 
 ## End-to-end tests
 

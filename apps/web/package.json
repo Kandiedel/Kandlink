@@ -20,6 +20,7 @@
     "@kandlink/logger": "workspace:*",
     "@kandlink/mail": "workspace:*",
     "@kandlink/rate-limit": "workspace:*",
+    "@kandlink/server": "workspace:*",
     "@kandlink/site-config": "workspace:*",
     "@kandlink/ui": "workspace:*",
     "@react-router/node": "8.5.4",

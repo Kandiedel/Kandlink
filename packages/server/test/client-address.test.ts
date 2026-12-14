@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { resolveClientAddress } from '../../server/client-address.ts';
+import { resolveClientAddress } from '../src/client-address.ts';
 
 describe('resolveClientAddress', () => {
   it('uses the socket address when no proxy is trusted, ignoring forwarded headers', () => {

@@ -12,8 +12,10 @@ describe('connectionErrorHint', () => {
     expect(connectionErrorHint(rejectedPassword(), 'owner')).toMatch(/DATABASE_MIGRATION_URL/);
   });
 
-  it('points to db:provision for a rejected app role password', () => {
+  it('points to db:provision for a rejected app or redirect role password', () => {
     expect(connectionErrorHint(rejectedPassword(), 'app')).toMatch(/pnpm db:provision/);
+    expect(connectionErrorHint(rejectedPassword(), 'app')).toMatch(/ DATABASE_URL/);
+    expect(connectionErrorHint(rejectedPassword(), 'redirect')).toMatch(/REDIRECT_DATABASE_URL/);
   });
 
   it('finds the error code in the cause of a wrapping error', () => {

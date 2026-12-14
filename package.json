@@ -16,6 +16,7 @@
     "db:provision": "node --env-file=.env packages/db/scripts/provision-app-role.ts",
     "db:seed": "node --env-file=.env packages/db/scripts/seed.ts",
     "dev:web": "pnpm --filter @kandlink/web dev",
+    "dev:redirect": "pnpm --filter @kandlink/redirect dev",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "pnpm typegen && eslint --flag unstable_native_nodejs_ts_config --max-warnings=0 .",

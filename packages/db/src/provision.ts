@@ -5,32 +5,78 @@ const TABLE_PRIVILEGES = 'SELECT, INSERT, UPDATE, DELETE';
 const SEQUENCE_PRIVILEGES = 'USAGE, SELECT';
 
 /**
- * Creates or updates the least-privilege role the apps connect with. User name and
- * password are taken from `appUrl`; the statements run as the owner role from `ownerUrl`.
- * Idempotent: safe to run on every deploy, also before or after migrations, because
- * default privileges cover tables that migrations create later.
+ * Columns of `links` the redirect service may read: what it needs to redirect, and nothing
+ * about the owner (`user_id`) or the title.
+ */
+const REDIRECT_LINK_COLUMNS = ['id', 'code', 'target_url', 'status', 'expires_at'] as const;
+
+/**
+ * Creates or updates the least-privilege role the web app (and later the API) connects
+ * with. User name and password are taken from `appUrl`; the statements run as the owner
+ * role from `ownerUrl`. Idempotent: safe to run on every deploy, also before or after
+ * migrations, because default privileges cover tables that migrations create later.
  *
  * The owner role needs the CREATEROLE attribute (or superuser rights) for this.
  */
 export async function provisionAppRole(ownerUrl: string, appUrl: string): Promise<void> {
-  const app = new URL(appUrl);
+  await provisionRole(ownerUrl, appUrl, async (client, role, owner) => {
+    await client.query(`GRANT ${TABLE_PRIVILEGES} ON ALL TABLES IN SCHEMA public TO ${role}`);
+    await client.query(`GRANT ${SEQUENCE_PRIVILEGES} ON ALL SEQUENCES IN SCHEMA public TO ${role}`);
+    await client.query(
+      `ALTER DEFAULT PRIVILEGES FOR ROLE ${owner} IN SCHEMA public GRANT ${TABLE_PRIVILEGES} ON TABLES TO ${role}`,
+    );
+    await client.query(
+      `ALTER DEFAULT PRIVILEGES FOR ROLE ${owner} IN SCHEMA public GRANT ${SEQUENCE_PRIVILEGES} ON SEQUENCES TO ${role}`,
+    );
+  });
+}
+
+/**
+ * Creates or updates the role of the redirect service, which may only read the redirect
+ * columns of `links`. Every other privilege is revoked first, so the role has exactly these
+ * rights after each run. Run it after the migrations: it grants on existing tables only.
+ */
+export async function provisionRedirectRole(ownerUrl: string, redirectUrl: string): Promise<void> {
+  await provisionRole(ownerUrl, redirectUrl, async (client, role) => {
+    const tables = await client.query<{ ready: boolean }>(
+      "SELECT to_regclass('public.links') IS NOT NULL AS ready",
+    );
+    if (tables.rows[0]?.ready !== true) {
+      throw new Error('The links table does not exist yet: run the migrations first');
+    }
+    await client.query(`REVOKE ALL ON ALL TABLES IN SCHEMA public FROM ${role}`);
+    await client.query(`REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM ${role}`);
+    const columns = REDIRECT_LINK_COLUMNS.map((column) => client.escapeIdentifier(column));
+    await client.query(`GRANT SELECT (${columns.join(', ')}) ON links TO ${role}`);
+  });
+}
+
+type GrantPrivileges = (client: Client, role: string, owner: string) => Promise<void>;
+
+/** The shared part: the login role itself, its connection rights and the checks. */
+async function provisionRole(
+  ownerUrl: string,
+  roleUrl: string,
+  grant: GrantPrivileges,
+): Promise<void> {
+  const target = new URL(roleUrl);
   const owner = new URL(ownerUrl);
-  const appRole = decodeURIComponent(app.username);
+  const roleName = decodeURIComponent(target.username);
   const ownerRole = decodeURIComponent(owner.username);
-  if (appRole === ownerRole) {
-    throw new Error('DATABASE_URL must use a different role than DATABASE_MIGRATION_URL');
+  if (roleName === ownerRole) {
+    throw new Error('The app roles must use a different role than DATABASE_MIGRATION_URL');
   }
 
   const client = new Client({ connectionString: ownerUrl, application_name: 'provision' });
   await client.connect();
   try {
-    const role = client.escapeIdentifier(appRole);
+    const role = client.escapeIdentifier(roleName);
     const ownerIdentifier = client.escapeIdentifier(ownerRole);
     const database = client.escapeIdentifier(decodeURIComponent(owner.pathname.slice(1)));
-    const password = client.escapeLiteral(decodeURIComponent(app.password));
+    const password = client.escapeLiteral(decodeURIComponent(target.password));
 
     await client.query('BEGIN');
-    const existing = await client.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [appRole]);
+    const existing = await client.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [roleName]);
     // New roles get no special attributes by default. Changing attributes of an existing
     // role would need superuser rights, so they are verified below instead.
     await client.query(
@@ -38,18 +84,11 @@ export async function provisionAppRole(ownerUrl: string, appUrl: string): Promis
         ? `CREATE ROLE ${role} LOGIN PASSWORD ${password}`
         : `ALTER ROLE ${role} WITH LOGIN PASSWORD ${password}`,
     );
-    await assertNoElevatedAttributes(client, appRole);
+    await assertNoElevatedAttributes(client, roleName);
     await client.query(`GRANT CONNECT ON DATABASE ${database} TO ${role}`);
     await client.query('REVOKE CREATE ON SCHEMA public FROM PUBLIC');
     await client.query(`GRANT USAGE ON SCHEMA public TO ${role}`);
-    await client.query(`GRANT ${TABLE_PRIVILEGES} ON ALL TABLES IN SCHEMA public TO ${role}`);
-    await client.query(`GRANT ${SEQUENCE_PRIVILEGES} ON ALL SEQUENCES IN SCHEMA public TO ${role}`);
-    await client.query(
-      `ALTER DEFAULT PRIVILEGES FOR ROLE ${ownerIdentifier} IN SCHEMA public GRANT ${TABLE_PRIVILEGES} ON TABLES TO ${role}`,
-    );
-    await client.query(
-      `ALTER DEFAULT PRIVILEGES FOR ROLE ${ownerIdentifier} IN SCHEMA public GRANT ${SEQUENCE_PRIVILEGES} ON SEQUENCES TO ${role}`,
-    );
+    await grant(client, role, ownerIdentifier);
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);

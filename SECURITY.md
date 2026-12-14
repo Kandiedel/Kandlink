@@ -42,6 +42,10 @@ finalized in the last project step. It will document, mapped to OWASP ASVS:
 - Two roles: the owner role runs migrations and provisioning only; the apps connect with a
   role that can only read and write rows (no DDL, no `TRUNCATE`, no access to the
   migration history). Provisioning refuses an app role with elevated attributes.
+- The redirect service has a third role (`kandlink_redirect`) that may only `SELECT` the
+  columns `id`, `code`, `target_url`, `status` and `expires_at` of `links`: no owner, no
+  title, no other table, no writes. Provisioning revokes every other privilege on each run,
+  so the role always has exactly these rights. Covered by integration tests.
 - Migrations run explicitly with an advisory lock, never implicitly on app start.
 - A statement timeout limits runaway queries.
 - Session IDs, email tokens and API keys are stored only as SHA-256 digests, passwords
@@ -187,7 +191,7 @@ a root middleware, so no action can opt out:
 - `CSRF_SECRET` is validated at startup (at least 32 characters; production refuses the
   `change-me` placeholder).
 
-### Rate limiting (in place, web app)
+### Rate limiting (in place, web app and redirect service)
 
 - Counters live in Valkey (`@kandlink/rate-limit`), so limits hold across app instances and
   restarts. A sliding window (current and previous fixed window, weighted) is checked and
@@ -216,6 +220,9 @@ a root middleware, so no action can opt out:
     on outage. Counted for every request with a valid address, known or not.
   - link creation per account (`link-create-account`, the user ID): 50 attempts per hour,
     `deny` on outage. Counted before the input is checked, so invalid attempts count too.
+  - short link requests per client address in the redirect service (`redirect-ip`, own
+    key prefix): 120 per minute, `allow` on outage, so an outage never breaks short links.
+    Only requests for valid codes are counted.
   - account mails per recipient address, whoever triggers them and from wherever, checked
     by the mail worker, not the request (see "Email"): 1 "account already exists" notice
     per 6 hours (`mail-account-exists`), 3 confirmation links per hour
@@ -292,6 +299,34 @@ a root middleware, so no action can opt out:
   Deleting asks for the exact code. Target URLs are shown as text, never rendered as
   markup, and links in the pages point only to the own short link host. Covered by
   server-side tests (`apps/web/test/links.test.ts`) and end-to-end tests.
+
+### Redirect service (in place)
+
+- A plain `node:http` server with a fixed set of routes: `GET`/`HEAD /<code>`, `/` (to the
+  product website), the hashed stylesheet and fonts of the error pages and the favicons,
+  all served from memory. Everything else is 404, other methods get 405. Request bodies
+  are never read, and request targets that are not a path (absolute URLs, `//`, longer
+  than 2048 characters) are treated as not found.
+- Paths that cannot be a short code are answered without a database or cache lookup and
+  without echoing the input.
+- **No SSRF:** the service never fetches target URLs; it only sends them as `Location`.
+- **Redirects:** 302 with `Cache-Control: private, max-age=0`, so shared caches never store
+  them and changes and deletions apply at once. No `Referrer-Policy` on redirects: the page
+  that holds the short link decides what its target sees.
+- **Error pages:** 404 for unknown and paused links (a paused link may come back), 410 for
+  expired ones, 429 and 503 with `Retry-After`. No scripts, no forms, no cookies; content
+  is built with an escaping template tag. CSP `default-src 'none'` with only `style-src`,
+  `font-src` and `img-src 'self'`, `frame-ancestors 'none'`, `Referrer-Policy: no-referrer`,
+  `Cache-Control: no-store`, `noindex`.
+- Every response gets `nosniff`, `X-Frame-Options: DENY`, `Permissions-Policy`,
+  `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy` and, over https, HSTS.
+- **Cache:** links are cached in Valkey for 5 minutes, unknown codes for 1 minute, with
+  only the fields a redirect needs. The web app deletes the entry after every create,
+  change and delete; if that fails, the change still applies after the entry expires.
+  Entries that do not match the expected shape count as a miss. When Valkey is down the
+  service answers from the database.
+- The client address is resolved like in the web app (`TRUST_PROXY_HOPS`) and only used,
+  pseudonymized, for the rate limit. Click recording follows in the next step.
 
 ### Error handling (in place)
 
