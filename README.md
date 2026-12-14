@@ -158,7 +158,9 @@ pnpm dev:redirect             # http://kandl.localhost:5176/<code>
 It reads links with its own database role (`REDIRECT_DATABASE_URL`, see "Local services")
 and caches them in Valkey for five minutes (one minute for unknown codes). The web app drops
 the cached copy whenever a link is created, changed or deleted, so changes apply at once.
-Without Valkey it keeps redirecting from the database. Behind the proxy, set
+Without Valkey it keeps redirecting from the database.
+Clicks are written in batches about once a second; bots, link previews, prefetches and HEAD
+requests are not counted (see SECURITY.md, "Click statistics"). Behind the proxy, set
 `TRUST_PROXY_HOPS=1` as for the web app; it also needs `RATE_LIMIT_KEY_SECRET`.
 
 ```sh

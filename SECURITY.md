@@ -43,9 +43,10 @@ finalized in the last project step. It will document, mapped to OWASP ASVS:
   role that can only read and write rows (no DDL, no `TRUNCATE`, no access to the
   migration history). Provisioning refuses an app role with elevated attributes.
 - The redirect service has a third role (`kandlink_redirect`) that may only `SELECT` the
-  columns `id`, `code`, `target_url`, `status` and `expires_at` of `links`: no owner, no
-  title, no other table, no writes. Provisioning revokes every other privilege on each run,
-  so the role always has exactly these rights. Covered by integration tests.
+  columns `id`, `code`, `target_url`, `status` and `expires_at` of `links` and `INSERT`
+  clicks (without `country` until GeoIP exists): no owner, no title, no other table, no
+  reading, changing or deleting clicks. Provisioning revokes every other privilege on each
+  run, so the role always has exactly these rights. Covered by integration tests.
 - Migrations run explicitly with an advisory lock, never implicitly on app start.
 - A statement timeout limits runaway queries.
 - Session IDs, email tokens and API keys are stored only as SHA-256 digests, passwords
@@ -325,8 +326,31 @@ a root middleware, so no action can opt out:
   change and delete; if that fails, the change still applies after the entry expires.
   Entries that do not match the expected shape count as a miss. When Valkey is down the
   service answers from the database.
-- The client address is resolved like in the web app (`TRUST_PROXY_HOPS`) and only used,
-  pseudonymized, for the rate limit. Click recording follows in the next step.
+- The client address is resolved like in the web app (`TRUST_PROXY_HOPS`) and used only
+  for the rate limit (pseudonymized) and the visitor hash. It is never stored or logged in
+  full.
+
+### Click statistics (in place)
+
+- **No raw IP addresses are stored.** A click stores the link, the time, the host name of
+  the referrer (never path or query), the device class, browser and operating system
+  family (no versions) and a visitor hash. `country` stays empty until GeoIP exists.
+- **Visitor hash:** SHA-256 over a random 32-byte salt of the UTC day, the client address
+  and the user agent. It only serves to count unique visitors per day. The salt is created
+  in Valkey by the first instance that needs it and expires after two days, so hashes
+  cannot be recomputed from an address afterwards and do not link visitors across days.
+  When Valkey is down, an instance uses its own random salt for the day (unique visitors
+  may then be counted once per instance). Salts are never written to the database or logs.
+- **Own user agent parser** with a fixed list of families instead of a dependency; user
+  agents longer than 512 characters are not parsed.
+- **Not counted:** HEAD requests, requests without a user agent, bots, crawlers and link
+  preview fetchers (`isbot`), and prefetches (`Sec-Purpose`, `Purpose` or `X-Moz` with
+  `prefetch`). Error pages are never counted.
+- **Never in the way of a redirect:** clicks are buffered in memory and written in batches
+  (every second or at 200 clicks, one statement each). If the database is down they stay
+  buffered, up to 10,000; beyond that, clicks are dropped and the number is logged. On
+  shutdown (`SIGTERM`/`SIGINT`) the service stops accepting requests and writes the buffer
+  first. Clicks of links deleted in the meantime are skipped.
 
 ### Error handling (in place)
 

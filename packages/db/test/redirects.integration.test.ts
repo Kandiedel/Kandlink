@@ -1,14 +1,18 @@
 import { randomUUID } from 'node:crypto';
 
 import { generateCode } from '@kandlink/core';
+import { eq } from 'drizzle-orm';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 
 import { createDatabase } from '../src/client.ts';
 import { provisionRedirectRole } from '../src/provision.ts';
+import { createClickWriter } from '../src/repositories/clicks.ts';
 import { createLinkRepository } from '../src/repositories/links.ts';
 import { createRedirectTargetSource } from '../src/repositories/redirects.ts';
-import { users } from '../src/schema/index.ts';
+import { clicks, users } from '../src/schema/index.ts';
+
+import type { NewClick } from '@kandlink/core';
 
 const { ownerUrl, appUrl, redirectUrl } = inject('databaseUrls');
 
@@ -61,6 +65,67 @@ describe('redirect lookups', () => {
   });
 });
 
+describe('click writer', () => {
+  const writer = createClickWriter(redirect.db);
+
+  function click(linkId: string, changes: Partial<NewClick> = {}): NewClick {
+    return {
+      linkId,
+      clickedAt: new Date(Date.UTC(2026, 11, 14, 10, 0, 0)),
+      referrerHost: 'news.example.org',
+      deviceType: 'mobile',
+      browser: 'Safari',
+      os: 'iOS',
+      visitorHash: Buffer.alloc(32, 1),
+      ...changes,
+    };
+  }
+
+  it('stores a batch with the redirect role in one statement', async () => {
+    const link = await createLink();
+    const stored = await writer.insertMany([
+      click(link.id),
+      click(link.id, {
+        referrerHost: null,
+        deviceType: 'other',
+        browser: null,
+        os: null,
+        visitorHash: Buffer.alloc(32, 2),
+      }),
+    ]);
+    expect(stored).toBe(2);
+    const rows = await app.db
+      .select()
+      .from(clicks)
+      .where(eq(clicks.linkId, link.id))
+      .orderBy(clicks.visitorHash);
+    expect(rows).toMatchObject([
+      {
+        clickedAt: new Date(Date.UTC(2026, 11, 14, 10, 0, 0)),
+        referrerHost: 'news.example.org',
+        country: null,
+        deviceType: 'mobile',
+        browser: 'Safari',
+        os: 'iOS',
+      },
+      { referrerHost: null, deviceType: 'other', browser: null, os: null },
+    ]);
+    expect(rows[0]?.visitorHash.equals(Buffer.alloc(32, 1))).toBe(true);
+    expect(rows[1]?.visitorHash.equals(Buffer.alloc(32, 2))).toBe(true);
+  });
+
+  it('skips clicks of deleted links instead of failing the batch', async () => {
+    const kept = await createLink();
+    const deleted = await createLink();
+    await createLinkRepository(app.db).deleteOwned(deleted.userId, deleted.id);
+    expect(await writer.insertMany([click(kept.id), click(deleted.id)])).toBe(1);
+  });
+
+  it('does nothing for an empty batch', async () => {
+    expect(await writer.insertMany([])).toBe(0);
+  });
+});
+
 describe('redirect role', () => {
   let client: Client;
 
@@ -88,6 +153,12 @@ describe('redirect role', () => {
     ['read users', 'SELECT id FROM users'],
     ['read sessions', 'SELECT 1 FROM sessions'],
     ['read clicks', 'SELECT 1 FROM clicks'],
+    ['change clicks', "UPDATE clicks SET os = 'x'"],
+    ['delete clicks', 'DELETE FROM clicks'],
+    [
+      'set the country of a click (not before GeoIP)',
+      "INSERT INTO clicks (link_id, device_type, visitor_hash, country) SELECT id, 'other', '\\x00', 'DE' FROM links LIMIT 1",
+    ],
     ['change links', "UPDATE links SET target_url = 'https://evil.example/'"],
     ['delete links', 'DELETE FROM links'],
     [

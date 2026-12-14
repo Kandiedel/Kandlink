@@ -21,6 +21,7 @@
     "@kandlink/server": "workspace:*",
     "@kandlink/site-config": "workspace:*",
     "@kandlink/ui": "workspace:*",
+    "isbot": "5.2.5",
     "zod": "catalog:"
   },
   "devDependencies": {

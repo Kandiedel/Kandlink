@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { createLinkService, createRedirectResolver } from '@kandlink/core';
 import {
+  createClickWriter,
   createDatabase,
   createLinkRepository,
   createRedirectTargetSource,
@@ -13,10 +14,13 @@ import { startTestValkey } from '@kandlink/rate-limit/testing';
 import { createValkeyLinkCache } from '@kandlink/server';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { createClickBuffer } from '../src/click-buffer.ts';
+import { createDailySalts, createValkeySaltStore, dailySaltSeconds } from '../src/daily-salt.ts';
 import { createRedirectHandler } from '../src/handler.ts';
 
 import { assets, FakeRateLimiter, site } from './support.ts';
 
+import type { ClickBuffer } from '../src/click-buffer.ts';
 import type { AccountUser, LinkService } from '@kandlink/core';
 import type { DatabaseConnection } from '@kandlink/db';
 import type { TestDatabase } from '@kandlink/db/testing';
@@ -29,7 +33,8 @@ let client: ValkeyClient;
 let app: DatabaseConnection;
 let redirect: DatabaseConnection;
 let links: LinkService;
-let send: (code: string) => ReturnType<ReturnType<typeof createRedirectHandler>>;
+let clicks: ClickBuffer;
+let send: (code: string, headers?: Headers) => ReturnType<ReturnType<typeof createRedirectHandler>>;
 const cacheErrors: unknown[] = [];
 
 beforeAll(async () => {
@@ -47,9 +52,20 @@ beforeAll(async () => {
       cacheErrors.push(error);
     },
   });
+  clicks = createClickBuffer({
+    writer: createClickWriter(redirect.db),
+    salts: createDailySalts({
+      store: createValkeySaltStore(client),
+      onUnavailable: (error) => {
+        cacheErrors.push(error);
+      },
+    }),
+    logger: { warn: () => undefined, error: () => undefined },
+  });
   const handler = createRedirectHandler({
     site,
     assets,
+    clicks,
     rateLimiter: new FakeRateLimiter(),
     resolve: createRedirectResolver({
       // The redirect service's own database role, as in production.
@@ -61,11 +77,12 @@ beforeAll(async () => {
     }),
     logger: { warn: () => undefined, error: () => undefined },
   });
-  send = (code) =>
-    handler({ method: 'GET', target: `/${code}`, headers: new Headers(), clientAddress: null });
+  send = (code, headers = new Headers()) =>
+    handler({ method: 'GET', target: `/${code}`, headers, clientAddress: '203.0.113.7' });
 });
 
 afterAll(async () => {
+  await clicks.close();
   client.destroy();
   await Promise.all([app.close(), redirect.close()]);
   await Promise.all([database.stop(), valkey.stop()]);
@@ -138,5 +155,47 @@ describe('redirect service with PostgreSQL and Valkey', () => {
     );
     await client.del(`link-cache:v1:${link.code}`);
     expect((await send(link.code)).status).toBe(410);
+  });
+
+  it('records clicks with the redirect role and a salt shared through Valkey', async () => {
+    const user = await createUser();
+    const link = await links.create(user, { targetUrl: 'https://example.org/counted' });
+    const browser = new Headers({
+      'User-Agent':
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0',
+      Referer: 'https://news.example.org/story?id=1',
+    });
+    await send(link.code, browser);
+    await send(link.code, browser);
+    await send(link.code, new Headers({ 'User-Agent': 'curl/8.11.0' }));
+    await clicks.flush();
+
+    const { rows } = await app.pool.query<{
+      referrer_host: string | null;
+      device_type: string;
+      browser: string | null;
+      os: string | null;
+      country: string | null;
+      visitor_hash: Buffer;
+    }>(
+      'SELECT referrer_host, device_type, browser, os, country, visitor_hash FROM clicks WHERE link_id = $1',
+      [link.id],
+    );
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({
+      referrer_host: 'news.example.org',
+      device_type: 'desktop',
+      browser: 'Firefox',
+      os: 'Windows',
+      country: null,
+    });
+    // Same visitor on the same day: same hash, so one unique visitor.
+    expect(rows[0]?.visitor_hash.equals(rows[1]?.visitor_hash ?? Buffer.alloc(0))).toBe(true);
+
+    const day = new Date().toISOString().slice(0, 10);
+    const ttl = await client.ttl(`visitor-salt:v1:${day}`);
+    expect(ttl).toBeGreaterThan(dailySaltSeconds - 10);
+    expect(ttl).toBeLessThanOrEqual(dailySaltSeconds);
+    expect(cacheErrors).toEqual([]);
   });
 });

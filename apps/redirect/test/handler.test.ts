@@ -68,6 +68,66 @@ describe('redirects', () => {
   });
 });
 
+describe('click counting', () => {
+  const browser =
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
+
+  it('records a redirect from a browser with what the statistics need', async () => {
+    const service = setup();
+    service.outcome = { kind: 'redirect', target };
+    await service.send({
+      target: '/launch',
+      headers: new Headers({ 'User-Agent': browser, Referer: 'https://news.example.org/a' }),
+    });
+    expect(service.clicks).toHaveLength(1);
+    expect(service.clicks[0]).toMatchObject({
+      linkId: target.id,
+      referer: 'https://news.example.org/a',
+      userAgent: browser,
+      clientAddress: '203.0.113.7',
+    });
+  });
+
+  it.each([
+    ['HEAD requests', { method: 'HEAD', headers: new Headers({ 'User-Agent': browser }) }],
+    ['requests without a user agent', { headers: new Headers() }],
+    [
+      'crawlers',
+      {
+        headers: new Headers({
+          'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
+        }),
+      },
+    ],
+    [
+      'link previews of messengers',
+      { headers: new Headers({ 'User-Agent': 'WhatsApp/2.23.20.0 A' }) },
+    ],
+    ['scripts', { headers: new Headers({ 'User-Agent': 'curl/8.11.0' }) }],
+    [
+      'prefetches (Sec-Purpose)',
+      { headers: new Headers({ 'User-Agent': browser, 'Sec-Purpose': 'prefetch;prerender' }) },
+    ],
+    [
+      'prefetches (Purpose)',
+      { headers: new Headers({ 'User-Agent': browser, Purpose: 'prefetch' }) },
+    ],
+  ] as const)('does not count %s', async (_label, request) => {
+    const service = setup();
+    service.outcome = { kind: 'redirect', target };
+    const response = await service.send({ target: '/launch', ...request });
+    expect(response.status).toBe(302);
+    expect(service.clicks).toEqual([]);
+  });
+
+  it('does not count error pages', async () => {
+    const service = setup();
+    service.outcome = { kind: 'expired' };
+    await service.send({ target: '/launch', headers: new Headers({ 'User-Agent': browser }) });
+    expect(service.clicks).toEqual([]);
+  });
+});
+
 describe('error pages', () => {
   it.each([
     ['notFound', 404],

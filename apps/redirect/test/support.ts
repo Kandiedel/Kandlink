@@ -3,6 +3,7 @@ import { loadSiteConfig } from '@kandlink/site-config';
 import { loadPageAssets } from '../src/assets.ts';
 import { createRedirectHandler } from '../src/handler.ts';
 
+import type { PendingClick } from '../src/click-buffer.ts';
 import type { RedirectRequest } from '../src/handler.ts';
 import type { RedirectOutcome } from '@kandlink/core';
 import type { RateLimitDecision, RateLimiter } from '@kandlink/rate-limit';
@@ -38,6 +39,7 @@ export interface HandlerSetup {
   /** What the resolver answers; an error makes the lookup fail. */
   outcome: RedirectOutcome | Error;
   readonly resolved: string[];
+  readonly clicks: PendingClick[];
   readonly rateLimiter: FakeRateLimiter;
   readonly warnings: unknown[];
   readonly errors: unknown[];
@@ -50,9 +52,11 @@ export function setup(): HandlerSetup {
   const rateLimiter = new FakeRateLimiter();
   const warnings: unknown[] = [];
   const errors: unknown[] = [];
+  const clicks: PendingClick[] = [];
   const state: HandlerSetup = {
     outcome: { kind: 'notFound' },
     resolved: [],
+    clicks,
     rateLimiter,
     warnings,
     errors,
@@ -68,6 +72,11 @@ export function setup(): HandlerSetup {
     site,
     assets,
     rateLimiter,
+    clicks: {
+      record: (click) => {
+        clicks.push(click);
+      },
+    },
     resolve: (code) => {
       state.resolved.push(code);
       const { outcome } = state;

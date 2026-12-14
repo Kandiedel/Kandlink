@@ -277,7 +277,11 @@ describe('deleting links', () => {
     const page = await (await finn.browser.get(`/links/${id}/delete`)).text();
     expect(page).toContain(`Type ${code} to confirm`);
 
-    const wrong = await finn.browser.post(`/links/${id}/delete`, { confirm: code.toUpperCase() });
+    // The code with every letter in the other case: random codes can be all upper case.
+    const swapped = code.replace(/[a-z]/gi, (letter) =>
+      letter === letter.toUpperCase() ? letter.toLowerCase() : letter.toUpperCase(),
+    );
+    const wrong = await finn.browser.post(`/links/${id}/delete`, { confirm: swapped });
     expect(wrong.status).toBe(400);
     expect(await wrong.text()).toContain('Type the code exactly as shown.');
     expect(auth.links.rows).toHaveLength(1);

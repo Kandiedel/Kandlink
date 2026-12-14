@@ -5,6 +5,7 @@ export { migrationsFolder, runMigrations } from './migrate.ts';
 export { provisionAppRole, provisionRedirectRole } from './provision.ts';
 export { createLinkRepository } from './repositories/links.ts';
 export { createMailOutboxRepository } from './repositories/mail-outbox.ts';
+export { createClickWriter } from './repositories/clicks.ts';
 export { createRedirectTargetSource } from './repositories/redirects.ts';
 export { createSessionRepository } from './repositories/sessions.ts';
 export { createUserTokenRepository } from './repositories/user-tokens.ts';

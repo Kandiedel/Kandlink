@@ -4,13 +4,15 @@ import { createServer } from 'node:http';
 import { parseArgs } from 'node:util';
 
 import { createRedirectResolver } from '@kandlink/core';
-import { createDatabase, createRedirectTargetSource } from '@kandlink/db';
+import { createClickWriter, createDatabase, createRedirectTargetSource } from '@kandlink/db';
 import { createLogger } from '@kandlink/logger';
 import { createRateLimiter, valkeyScriptRunner } from '@kandlink/rate-limit';
 import { connectValkey, createValkeyLinkCache, throttled } from '@kandlink/server';
 
 import { loadPageAssets } from './src/assets.ts';
+import { createClickBuffer } from './src/click-buffer.ts';
 import { loadRedirectConfig } from './src/config.ts';
+import { createDailySalts, createValkeySaltStore } from './src/daily-salt.ts';
 import { createRedirectHandler } from './src/handler.ts';
 import { createNodeListener } from './src/node.ts';
 
@@ -21,6 +23,18 @@ const warn = throttled(60_000);
 
 const database = createDatabase({ url: config.databaseUrl, applicationName: 'redirect' });
 const valkey = connectValkey(process.env, logger);
+const clicks = createClickBuffer({
+  writer: createClickWriter(database.db),
+  salts: createDailySalts({
+    store: createValkeySaltStore(valkey),
+    onUnavailable: (error) => {
+      warn(() => {
+        logger.warn({ err: error }, 'Visitor salt unavailable; using a salt of this instance');
+      });
+    },
+  }),
+  logger,
+});
 const handler = createRedirectHandler({
   site: config.site,
   resolve: createRedirectResolver({
@@ -43,6 +57,7 @@ const handler = createRedirectHandler({
     },
   }),
   assets: await loadPageAssets(),
+  clicks,
   logger,
 });
 
@@ -62,3 +77,38 @@ server.listen(config.listen.port, config.listen.host, () => {
     'Redirect server listening',
   );
 });
+
+/** Longer than this and the process ends anyway, so the orchestrator never waits forever. */
+const shutdownTimeoutMs = 10_000;
+
+/**
+ * Stops taking requests, finishes the running ones, writes the buffered clicks and closes
+ * the connections. Health checks for the orchestrator follow with the containers step.
+ */
+async function shutDown(signal: string): Promise<void> {
+  logger.info({ signal }, 'Shutting down');
+  setTimeout(() => {
+    logger.error('Shutdown timed out');
+    process.exit(1);
+  }, shutdownTimeoutMs).unref();
+  const closed = new Promise<void>((resolve) => {
+    server.close(() => {
+      resolve();
+    });
+  });
+  server.closeIdleConnections();
+  await closed;
+  await clicks.close();
+  await database.close();
+  valkey.destroy();
+  logger.info('Shut down');
+}
+
+for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+  process.once(signal, () => {
+    shutDown(signal).catch((error: unknown) => {
+      logger.error({ err: error }, 'Shutdown failed');
+      process.exitCode = 1;
+    });
+  });
+}

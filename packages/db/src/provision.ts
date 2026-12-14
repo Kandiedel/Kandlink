@@ -11,6 +11,20 @@ const SEQUENCE_PRIVILEGES = 'USAGE, SELECT';
 const REDIRECT_LINK_COLUMNS = ['id', 'code', 'target_url', 'status', 'expires_at'] as const;
 
 /**
+ * Columns of `clicks` the redirect service may write. `id` is generated; `country` follows
+ * with GeoIP in the statistics step.
+ */
+const REDIRECT_CLICK_COLUMNS = [
+  'link_id',
+  'clicked_at',
+  'referrer_host',
+  'device_type',
+  'browser',
+  'os',
+  'visitor_hash',
+] as const;
+
+/**
  * Creates or updates the least-privilege role the web app (and later the API) connects
  * with. User name and password are taken from `appUrl`; the statements run as the owner
  * role from `ownerUrl`. Idempotent: safe to run on every deploy, also before or after
@@ -33,21 +47,23 @@ export async function provisionAppRole(ownerUrl: string, appUrl: string): Promis
 
 /**
  * Creates or updates the role of the redirect service, which may only read the redirect
- * columns of `links`. Every other privilege is revoked first, so the role has exactly these
+ * columns of `links` and insert clicks (no reading, changing or deleting them). Every other privilege is revoked first, so the role has exactly these
  * rights after each run. Run it after the migrations: it grants on existing tables only.
  */
 export async function provisionRedirectRole(ownerUrl: string, redirectUrl: string): Promise<void> {
   await provisionRole(ownerUrl, redirectUrl, async (client, role) => {
     const tables = await client.query<{ ready: boolean }>(
-      "SELECT to_regclass('public.links') IS NOT NULL AS ready",
+      "SELECT to_regclass('public.links') IS NOT NULL AND to_regclass('public.clicks') IS NOT NULL AS ready",
     );
     if (tables.rows[0]?.ready !== true) {
-      throw new Error('The links table does not exist yet: run the migrations first');
+      throw new Error('The links and clicks tables do not exist yet: run the migrations first');
     }
     await client.query(`REVOKE ALL ON ALL TABLES IN SCHEMA public FROM ${role}`);
     await client.query(`REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM ${role}`);
     const columns = REDIRECT_LINK_COLUMNS.map((column) => client.escapeIdentifier(column));
     await client.query(`GRANT SELECT (${columns.join(', ')}) ON links TO ${role}`);
+    const clickColumns = REDIRECT_CLICK_COLUMNS.map((column) => client.escapeIdentifier(column));
+    await client.query(`GRANT INSERT (${clickColumns.join(', ')}) ON clicks TO ${role}`);
   });
 }
 

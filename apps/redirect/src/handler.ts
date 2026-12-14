@@ -1,6 +1,7 @@
 import { isShortCode } from '@kandlink/core';
 import { negotiateLocale } from '@kandlink/i18n';
 import { defineRateLimitRule } from '@kandlink/rate-limit';
+import { isbot } from 'isbot';
 
 import {
   baseHeaders,
@@ -10,6 +11,7 @@ import {
 import { pageStatus, renderPage } from './pages.ts';
 
 import type { PageAssets } from './assets.ts';
+import type { ClickRecorder } from './click-buffer.ts';
 import type { PageKind } from './pages.ts';
 import type { RedirectResolver } from '@kandlink/core';
 import type { Logger } from '@kandlink/logger';
@@ -54,6 +56,7 @@ export interface RedirectHandlerOptions {
   readonly resolve: RedirectResolver;
   readonly rateLimiter: RateLimiter;
   readonly assets: PageAssets;
+  readonly clicks: ClickRecorder;
   readonly logger: Pick<Logger, 'warn' | 'error'>;
 }
 
@@ -69,6 +72,7 @@ export function createRedirectHandler({
   resolve,
   rateLimiter,
   assets,
+  clicks,
   logger,
 }: RedirectHandlerOptions): RedirectHandler {
   const https = new URL(site.origins.shortLink).protocol === 'https:';
@@ -168,11 +172,43 @@ export function createRedirectHandler({
       return page(request, 'unavailable', code, { 'Retry-After': '30' });
     }
     if (outcome.kind === 'redirect') {
+      if (isCountedVisit(request)) {
+        clicks.record({
+          linkId: outcome.target.id,
+          clickedAt: new Date(),
+          referer: request.headers.get('referer'),
+          userAgent: request.headers.get('user-agent'),
+          clientAddress: request.clientAddress,
+        });
+      }
       // `private, max-age=0`: browsers must ask again every time, so every click is seen.
       return redirectTo(outcome.target.targetUrl, 'private, max-age=0');
     }
     return page(request, outcome.kind, code);
   };
+}
+
+/**
+ * Whether a redirect counts as a click: a GET from a browser. Not counted are HEAD requests
+ * (link checkers), requests without a user agent, known bots and crawlers (`isbot`, which
+ * includes link preview fetchers of messengers and social networks) and prefetches that a
+ * browser makes before anyone clicks.
+ */
+function isCountedVisit({ method, headers }: RedirectRequest): boolean {
+  const userAgent = headers.get('user-agent');
+  return (
+    method === 'GET' &&
+    userAgent !== null &&
+    userAgent.trim() !== '' &&
+    !isbot(userAgent) &&
+    !isPrefetch(headers)
+  );
+}
+
+/** `Sec-Purpose` (current browsers) and the older `Purpose` and `X-Moz` headers. */
+function isPrefetch(headers: Headers): boolean {
+  const purpose = [headers.get('sec-purpose'), headers.get('purpose'), headers.get('x-moz')];
+  return purpose.some((value) => value?.toLowerCase().includes('prefetch') === true);
 }
 
 /** The path of an origin-form request target (`/abc?x=1` → `/abc`); `null` for anything else. */
