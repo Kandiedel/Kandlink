@@ -21,6 +21,8 @@ export default [
   route('links/:id/delete', 'routes/link-delete.tsx'),
   route('stats', 'routes/stats.tsx'),
   route('account', 'routes/account.tsx'),
+  route('account/password', 'routes/account-password.tsx'),
+  route('account/sessions', 'routes/account-sessions.tsx'),
   route('preferences', 'routes/preferences.tsx'),
   route('manifest.webmanifest', 'routes/manifest.ts'),
   route('*', 'routes/not-found.tsx'),

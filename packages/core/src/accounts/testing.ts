@@ -73,6 +73,23 @@ export class InMemoryUsers implements UserRepository {
     }
   }
 
+  findStoredById(id: string) {
+    return Promise.resolve(this.rows.find((row) => row.id === id) ?? null);
+  }
+
+  /** Ends the sessions of the storage that `attachSessions` connected. */
+  async replacePassword(userId: string, passwordHash: string) {
+    await this.updatePasswordHash(userId, passwordHash);
+    await this.sessions?.deleteAllForUser(userId);
+  }
+
+  private sessions: InMemorySessions | undefined;
+
+  /** Connects the session storage that a password change clears. */
+  attachSessions(sessions: InMemorySessions): void {
+    this.sessions = sessions;
+  }
+
   updatePasswordHash(userId: string, passwordHash: string) {
     const index = this.rows.findIndex((row) => row.id === userId);
     const row = this.rows[index];
@@ -91,6 +108,7 @@ export class InMemorySessions implements SessionRepository {
 
   constructor(users: InMemoryUsers) {
     this.users = users;
+    users.attachSessions(this);
   }
 
   create(session: SessionRecord) {
@@ -102,6 +120,14 @@ export class InMemorySessions implements SessionRepository {
     const session = this.rows.get(id.toString('hex'));
     const user = session === undefined ? undefined : this.users.byId(session.userId);
     return Promise.resolve(session === undefined || user === undefined ? null : { session, user });
+  }
+
+  listForUser(userId: string, now: Date) {
+    return Promise.resolve(
+      [...this.rows.values()].filter(
+        (session) => session.userId === userId && session.expiresAt > now,
+      ),
+    );
   }
 
   touch(id: Buffer, lastSeenAt: Date) {

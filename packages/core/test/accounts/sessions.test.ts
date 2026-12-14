@@ -14,6 +14,13 @@ const user: AccountUser = {
 };
 const users = new InMemoryUsers();
 users.rows.push({ ...user, passwordHash: '!' });
+users.rows.push({
+  ...user,
+  id: 'someone-else',
+  email: 'mia@example.com',
+  username: 'mia',
+  passwordHash: '!',
+});
 const policy: SessionPolicy = {
   idleTimeoutMs: 1_000,
   absoluteLifetimeMs: 5_000,
@@ -106,5 +113,50 @@ describe('createSessionService', () => {
     expect(await service.resume(third.token)).not.toBeNull();
     await service.endAllForUser(user.id);
     expect(await service.resume(third.token)).toBeNull();
+  });
+
+  it('lists the active sessions of a user, the current one first, without secrets', async () => {
+    const { service, advance } = setup();
+    const old = await service.start(user.id, { userAgentLabel: 'Safari · iOS' });
+    advance(200);
+    const current = await service.start(user.id, { userAgentLabel: 'Firefox · Windows' });
+    advance(200);
+    await service.start(user.id, { userAgentLabel: 'Chrome · Android' });
+    await service.start('someone-else');
+    const list = await service.list(user.id, current.token);
+    expect(list.map((session) => [session.userAgentLabel, session.current])).toEqual([
+      ['Firefox · Windows', true],
+      ['Chrome · Android', false],
+      ['Safari · iOS', false],
+    ]);
+    const serialized = JSON.stringify(list);
+    expect(serialized).not.toContain(old.token);
+    expect(serialized).not.toContain(current.token);
+    expect(new Set(list.map((session) => session.handle)).size).toBe(3);
+  });
+
+  it('leaves idle and expired sessions out of the list', async () => {
+    const { service, advance } = setup();
+    await service.start(user.id);
+    advance(1_000);
+    expect(await service.list(user.id, null)).toEqual([]);
+  });
+
+  it('ends one own session by its handle, but never the current one or a foreign one', async () => {
+    const { service } = setup();
+    const current = await service.start(user.id);
+    const other = await service.start(user.id);
+    const foreign = await service.start('someone-else');
+    const [, otherSummary] = await service.list(user.id, current.token);
+    const [foreignSummary] = await service.list('someone-else', foreign.token);
+    const [currentSummary] = await service.list(user.id, current.token);
+
+    expect(await service.endOne(user.id, foreignSummary?.handle ?? '', current.token)).toBe(false);
+    expect(await service.resume(foreign.token)).not.toBeNull();
+    expect(await service.endOne(user.id, currentSummary?.handle ?? '', current.token)).toBe(false);
+    expect(await service.endOne(user.id, 'unknown', current.token)).toBe(false);
+    expect(await service.endOne(user.id, otherSummary?.handle ?? '', current.token)).toBe(true);
+    expect(await service.resume(other.token)).toBeNull();
+    expect(await service.resume(current.token)).not.toBeNull();
   });
 });

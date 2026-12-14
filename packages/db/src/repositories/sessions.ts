@@ -1,4 +1,4 @@
-import { and, eq, ne } from 'drizzle-orm';
+import { and, desc, eq, gt, ne } from 'drizzle-orm';
 
 import { sessions, users } from '../schema/index.ts';
 
@@ -35,6 +35,21 @@ export function createSessionRepository(db: Database): SessionRepository {
         .innerJoin(users, eq(users.id, sessions.userId))
         .where(eq(sessions.id, id));
       return row ?? null;
+    },
+
+    async listForUser(userId, now) {
+      return db
+        .select({
+          id: sessions.id,
+          userId: sessions.userId,
+          createdAt: sessions.createdAt,
+          lastSeenAt: sessions.lastSeenAt,
+          expiresAt: sessions.expiresAt,
+          userAgentLabel: sessions.userAgentLabel,
+        })
+        .from(sessions)
+        .where(and(eq(sessions.userId, userId), gt(sessions.expiresAt, now)))
+        .orderBy(desc(sessions.lastSeenAt));
     },
 
     async touch(id, lastSeenAt) {

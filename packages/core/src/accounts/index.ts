@@ -2,6 +2,8 @@ export { createAccountService } from './accounts.ts';
 export type {
   AccountService,
   AccountServiceOptions,
+  ChangePasswordFieldErrors,
+  ChangePasswordInput,
   SignInInput,
   SignInResult,
   SignUpFieldErrors,
@@ -81,5 +83,6 @@ export type {
   SessionPolicy,
   SessionService,
   SessionServiceOptions,
+  SessionSummary,
   StartSessionOptions,
 } from './sessions.ts';

@@ -92,6 +92,11 @@ export function currentUser(context: Readonly<RouterContextProvider>): AccountUs
   return context.get(currentSessionContext)?.user ?? null;
 }
 
+/** The token of the signed-in visitor's session, to tell it apart in the list of devices. */
+export function currentSessionToken(context: Readonly<RouterContextProvider>): string | null {
+  return context.get(currentSessionContext)?.token ?? null;
+}
+
 /** The token to end when a new session starts, so a planted cookie never gains access. */
 export function presentedSessionToken(context: Readonly<RouterContextProvider>): string | null {
   return context.get(presentedTokenContext);

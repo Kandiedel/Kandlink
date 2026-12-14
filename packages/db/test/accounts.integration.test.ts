@@ -195,4 +195,72 @@ describe('sessions with PostgreSQL', () => {
     await db.delete(users).where(eq(users.id, user.id));
     expect(await sessionService.resume(after.token)).toBeNull();
   });
+
+  it('lists the active sessions of one user and ends one of them by its handle', async () => {
+    const { user } = await signUpNew();
+    const { user: bystander } = await signUpNew();
+    const current = await sessionService.start(user.id, { userAgentLabel: 'Firefox · Linux' });
+    clock += 1_000;
+    const other = await sessionService.start(user.id, { userAgentLabel: 'Safari · iOS' });
+    const theirs = await sessionService.start(bystander.id);
+
+    const list = await sessionService.list(user.id, current.token);
+    expect(
+      list.map(({ userAgentLabel, current: isCurrent }) => [userAgentLabel, isCurrent]),
+    ).toEqual([
+      ['Firefox · Linux', true],
+      ['Safari · iOS', false],
+    ]);
+    const [theirSummary] = await sessionService.list(bystander.id, theirs.token);
+    expect(await sessionService.endOne(user.id, theirSummary?.handle ?? '', current.token)).toBe(
+      false,
+    );
+    expect(await sessionService.endOne(user.id, list[1]?.handle ?? '', current.token)).toBe(true);
+    expect(await sessionService.resume(other.token)).toBeNull();
+    expect(await sessionService.resume(current.token)).not.toBeNull();
+    expect(await sessionService.resume(theirs.token)).not.toBeNull();
+  });
+});
+
+describe('password change with PostgreSQL', () => {
+  const sessionService = createSessionService({ sessions: createSessionRepository(db) });
+
+  it("stores the new hash, ends every session of the account and no one else's", async () => {
+    const { input, user } = await signUpNew();
+    const { user: bystander } = await signUpNew();
+    const mine = await sessionService.start(user.id);
+    const theirs = await sessionService.start(bystander.id);
+    const newPassword = 'a brand new passphrase';
+
+    await accounts.changePassword(user, { currentPassword: password, newPassword, locale: 'de' });
+
+    expect(await sessionService.resume(mine.token)).toBeNull();
+    expect(await sessionService.resume(theirs.token)).not.toBeNull();
+    expect(await accounts.signIn({ identifier: input.username, password })).toEqual({ ok: false });
+    expect(await accounts.signIn({ identifier: input.username, password: newPassword })).toEqual({
+      ok: true,
+      user,
+    });
+    const notices = await db
+      .select({ kind: mailOutbox.kind, locale: mailOutbox.locale })
+      .from(mailOutbox)
+      .where(eq(mailOutbox.userId, user.id));
+    expect(notices).toContainEqual({ kind: 'password_changed', locale: 'de' });
+  });
+
+  it('changes nothing for a wrong current password', async () => {
+    const { input, user } = await signUpNew();
+    const session = await sessionService.start(user.id);
+    await expect(
+      accounts.changePassword(user, {
+        currentPassword: 'wrong password',
+        newPassword: 'a brand new passphrase',
+        locale: 'en',
+      }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(await sessionService.resume(session.token)).not.toBeNull();
+    expect(await accounts.signIn({ identifier: input.username, password })).toMatchObject({
+      ok: true,
+    });
+  });
 });

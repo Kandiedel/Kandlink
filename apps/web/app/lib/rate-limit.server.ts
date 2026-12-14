@@ -66,6 +66,16 @@ export const rateLimitRules = {
     windowSeconds: 60 * 60,
     whenUnavailable: 'deny',
   }),
+  /**
+   * Password changes per account (user ID). Each one checks the current password, so this
+   * also limits guessing it from a session left open. Without Valkey it is refused (503).
+   */
+  passwordChangeAccount: defineRateLimitRule({
+    name: 'password-change-account',
+    limit: 10,
+    windowSeconds: 15 * 60,
+    whenUnavailable: 'deny',
+  }),
   /** New accounts per client address, against mass registration. */
   signUpAddress: defineRateLimitRule({
     name: 'sign-up-ip',

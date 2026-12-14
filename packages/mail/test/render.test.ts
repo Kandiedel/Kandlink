@@ -115,7 +115,9 @@ describe('password changed mail', () => {
   it('tells the owner and links to a new reset, in English and German', () => {
     const english = render(changed, 'en');
     expect(english.subject).toBe('Your Testbrand password was changed');
-    expect(english.text).toContain('every device was signed out');
+    expect(english.text).toContain(
+      'Every device that was signed in with the old password is signed out.',
+    );
     expect(english.text).toContain('Reset password: https://app.example.com/forgot-password');
 
     const german = render(changed, 'de');

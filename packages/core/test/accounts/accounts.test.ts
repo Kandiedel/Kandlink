@@ -181,3 +181,62 @@ describe('signIn', () => {
     expect(stored).toContain('m=1024,t=1,p=1');
   });
 });
+
+describe('changePassword', () => {
+  const newPassword = 'a brand new passphrase';
+
+  async function signedUp() {
+    const context = setup();
+    const result = await context.accounts.signUp(validInput);
+    if (result.outcome !== 'created') {
+      throw new Error('sign-up failed');
+    }
+    context.mail.requests.length = 0;
+    context.isBreached.mockClear();
+    return { ...context, user: result.user };
+  }
+
+  it('replaces the hash and sends a notice in the given language', async () => {
+    const { users, accounts, mail, user } = await signedUp();
+    const before = users.rows[0]?.passwordHash;
+    await accounts.changePassword(user, {
+      currentPassword: validInput.password,
+      newPassword,
+      locale: 'de',
+    });
+    expect(users.rows[0]?.passwordHash).not.toBe(before);
+    expect(users.rows[0]?.passwordHash).toMatch(/^\$argon2id\$/);
+    expect(mail.requests).toEqual([{ kind: 'password_changed', userId: user.id, locale: 'de' }]);
+    const signIn = await accounts.signIn({ identifier: 'finn', password: newPassword });
+    expect(signIn.ok).toBe(true);
+  });
+
+  it('refuses a wrong current password before looking at the new one', async () => {
+    const { users, accounts, mail, isBreached, user } = await signedUp();
+    const before = users.rows[0]?.passwordHash;
+    expect(
+      await fieldErrorsOf(
+        accounts.changePassword(user, { currentPassword: 'wrong', newPassword: 'x', locale: 'en' }),
+      ),
+    ).toEqual({ currentPassword: ['password.incorrect'] });
+    expect(users.rows[0]?.passwordHash).toBe(before);
+    expect(isBreached).not.toHaveBeenCalled();
+    expect(mail.requests).toEqual([]);
+  });
+
+  it('applies the rules of sign-up to the new password', async () => {
+    const { accounts, user, isBreached } = await signedUp();
+    const change = (password: string) =>
+      fieldErrorsOf(
+        accounts.changePassword(user, {
+          currentPassword: validInput.password,
+          newPassword: password,
+          locale: 'en',
+        }),
+      );
+    expect(await change('too short')).toEqual({ newPassword: ['password.tooShort'] });
+    expect(await change('x'.repeat(257))).toEqual({ newPassword: ['password.tooLong'] });
+    isBreached.mockResolvedValue(true);
+    expect(await change(newPassword)).toEqual({ newPassword: ['password.breached'] });
+  });
+});

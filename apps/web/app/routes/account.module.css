@@ -43,3 +43,90 @@
 .body {
   color: var(--color-text-2);
 }
+
+/* Each setting: the link to its page and what it does. */
+.settings {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.setting {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.settingLink {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  min-height: var(--touch-target);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* The signed-in devices: one entry each, stacked; facts side by side where there is room. */
+.sessions {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block-start: var(--border-hairline) solid var(--color-line);
+}
+
+.session {
+  display: grid;
+  gap: var(--space-3);
+  padding-block: var(--space-4);
+  border-block-end: var(--border-hairline) solid var(--color-line);
+  container-type: inline-size;
+}
+
+.sessionHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+}
+
+.device {
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.currentTag {
+  padding: 0 var(--space-2);
+  border: var(--border-hairline) solid var(--color-accent);
+  border-radius: var(--radius-ctrl);
+  color: var(--color-text);
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-line-height);
+}
+
+.sessionFacts {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.sessionFacts dt {
+  color: var(--color-text-2);
+  font-size: var(--text-small-size);
+}
+
+.sessionFacts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.sessionAction {
+  justify-self: start;
+}
+
+@container (width >= 30rem) {
+  .sessionFacts {
+    grid-template-columns: repeat(2, minmax(0, max-content));
+    column-gap: var(--space-8);
+  }
+}

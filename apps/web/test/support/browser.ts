@@ -4,6 +4,8 @@ import { testAppOrigin as appOrigin } from './test-app.ts';
 export class Browser {
   readonly cookies = new Map<string, string>();
   token = '';
+  /** Sent as `User-Agent` when set, like a real browser. */
+  userAgent: string | undefined;
 
   readonly #handle: (request: Request) => Promise<Response>;
 
@@ -47,6 +49,11 @@ export class Browser {
 
   #init(): { headers: Record<string, string> } {
     const cookie = [...this.cookies].map(([name, value]) => `${name}=${value}`).join('; ');
-    return { headers: cookie === '' ? {} : { cookie } };
+    return {
+      headers: {
+        ...(cookie === '' ? {} : { cookie }),
+        ...(this.userAgent === undefined ? {} : { 'user-agent': this.userAgent }),
+      },
+    };
   }
 }

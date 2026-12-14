@@ -31,13 +31,21 @@ export type CreateUserResult =
 
 export interface UserRepository {
   findById(id: string): Promise<AccountUser | null>;
+  /** With the password hash, for checking the current password before a change. */
+  findStoredById(id: string): Promise<StoredUser | null>;
   /** Case-insensitive. */
   findByEmail(email: string): Promise<StoredUser | null>;
   /** Expects a normalized (lower-case) username. */
   findByUsername(username: string): Promise<StoredUser | null>;
   /** Reports unique violations as a conflict instead of throwing. */
   create(user: NewUser): Promise<CreateUserResult>;
+  /** Only the hash, as after a rehash on sign-in; sessions stay. */
   updatePasswordHash(userId: string, passwordHash: string): Promise<void>;
+  /**
+   * In one transaction: sets the new password hash and ends every session of the user, so a
+   * changed password locks out whoever else knew the old one.
+   */
+  replacePassword(userId: string, passwordHash: string): Promise<void>;
 }
 
 export type UserTokenPurpose = 'email_verification' | 'password_reset';
@@ -98,6 +106,8 @@ export interface SessionRepository {
   findWithUser(
     id: Buffer,
   ): Promise<{ readonly session: SessionRecord; readonly user: AccountUser } | null>;
+  /** The user's sessions that have not reached their absolute lifetime at `now`. */
+  listForUser(userId: string, now: Date): Promise<readonly SessionRecord[]>;
   touch(id: Buffer, lastSeenAt: Date): Promise<void>;
   delete(id: Buffer): Promise<void>;
   /** Ends every session of the user, optionally except one (the current one). */

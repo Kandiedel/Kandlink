@@ -120,9 +120,26 @@ finalized in the last project step. It will document, mapped to OWASP ASVS:
   other reset and confirmation links and ends every session of the account, in one
   statement. Nobody is signed in by the reset: the visitor signs in again with the new
   password. The owner then gets a "password changed" notice with a link to reset again.
+- **Password change (account settings):** needs the current password; the new one follows
+  the rules of sign-up, including the breach check. Attempts are limited per account (see
+  "Rate limiting") and counted before the current password is checked, so a session left
+  open cannot be used to guess it faster than signing in allows. Setting the new hash and
+  ending every session of the account happen in one transaction; the person who changed it
+  then gets a new session (new token and cookie), so an old session cookie is worthless.
+  The owner gets the "password changed" notice. A wrong current password is logged with the
+  user ID only.
+- **Signed-in devices:** the account lists its own active sessions with a coarse device
+  label (browser and operating system, derived when signing in), sign-in time and last
+  activity. Neither session IDs nor their digests reach the page: each session is named by
+  a handle, the first 128 bits of SHA-256 over a fixed prefix and the session ID, which
+  cannot be turned back into a session. Ending a session looks the handle up among the
+  user's own active sessions only, so a handle of someone else's session, of the current
+  session or an unknown one ends nothing and gets the same answer. "Sign out all other
+  devices" ends every session of the user but the current one.
 - **Redirect after sign-in** only to paths of the app itself (`/…`, never `//…`, `/\…` or
   absolute URLs).
-- **Logs:** sign-ins, sign-outs, created accounts and password resets are logged with the
+- **Logs:** sign-ins, sign-outs, created accounts, password resets and changes and ended
+  sessions are logged with the
   user ID; failed sign-ins and reset requests with the truncated client address only. Email addresses, usernames entered at
   sign-in and passwords are never logged.
 
@@ -208,7 +225,7 @@ a root middleware, so no action can opt out:
   requests:
   - `allow` for general endpoints, so an outage does not take the site down.
   - `deny` with 503 for endpoints where unlimited attempts are a security risk (sign-in,
-    sign-up, password reset requests, link creation).
+    sign-up, password reset requests, password changes, link creation).
 - Current rules:
   - all web app form submissions (`web-mutation`): 60 per minute per client address,
     `allow` on outage. GET requests are not limited here.
@@ -219,6 +236,9 @@ a root middleware, so no action can opt out:
   - sign-up per client address (`sign-up-ip`): 5 per hour, `deny` on outage.
   - password reset requests per client address (`password-reset-ip`): 5 per hour, `deny`
     on outage. Counted for every request with a valid address, known or not.
+  - password changes per account (`password-change-account`, the user ID): 10 per 15
+    minutes, like sign-in per account, `deny` on outage. Every attempt with both fields
+    filled counts, so wrong current passwords use up the budget.
   - link creation per account (`link-create-account`, the user ID): 50 attempts per hour,
     `deny` on outage. Counted before the input is checked, so invalid attempts count too.
   - short link requests per client address in the redirect service (`redirect-ip`, own

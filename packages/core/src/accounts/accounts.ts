@@ -54,6 +54,19 @@ export interface SignInInput {
 export type SignInResult =
   { readonly ok: true; readonly user: AccountUser } | { readonly ok: false };
 
+export interface ChangePasswordInput {
+  readonly currentPassword: string;
+  readonly newPassword: string;
+  /** Language of the notice mail. */
+  readonly locale: Locale;
+}
+
+/** The current password is checked first; the new one only once the current one is right. */
+export type ChangePasswordFieldErrors = Partial<{
+  currentPassword: readonly 'password.incorrect'[];
+  newPassword: readonly PasswordError[];
+}>;
+
 export interface AccountServiceOptions {
   readonly users: UserRepository;
   readonly breachedPasswords: BreachedPasswordCheck;
@@ -68,6 +81,12 @@ export interface AccountService {
   signUp(input: SignUpInput): Promise<SignUpResult>;
   /** Never says why it failed: unknown account and wrong password are the same result. */
   signIn(input: SignInInput): Promise<SignInResult>;
+  /**
+   * Replaces the password of a signed-in user and ends all of their sessions, the current
+   * one included (the caller starts a new one), then sends a notice to the address. Throws
+   * `ValidationError` with `ChangePasswordFieldErrors`.
+   */
+  changePassword(user: AccountUser, input: ChangePasswordInput): Promise<void>;
 }
 
 /** Longer identifiers cannot belong to an account; checking them would only waste time. */
@@ -133,6 +152,26 @@ export function createAccountService({
         await users.updatePasswordHash(user.id, await hashPassword(password, argon2Parameters));
       }
       return { ok: true, user: withoutPasswordHash(user) };
+    },
+
+    async changePassword(account, { currentPassword, newPassword, locale }) {
+      const user = await users.findStoredById(account.id);
+      if (user === null) {
+        throw new ValidationError({ currentPassword: ['password.incorrect'] });
+      }
+      const current = await verifyPassword(user.passwordHash, currentPassword, argon2Parameters);
+      if (!current.valid) {
+        throw new ValidationError({ currentPassword: ['password.incorrect'] });
+      }
+      const lengthError = checkPasswordLength(newPassword);
+      if (lengthError !== undefined) {
+        throw new ValidationError({ newPassword: [lengthError] });
+      }
+      if (await breachedPasswords.isBreached(newPassword)) {
+        throw new ValidationError({ newPassword: ['password.breached'] });
+      }
+      await users.replacePassword(user.id, await hashPassword(newPassword, argon2Parameters));
+      await mail.enqueue({ kind: 'password_changed', userId: user.id, locale });
     },
   };
 }

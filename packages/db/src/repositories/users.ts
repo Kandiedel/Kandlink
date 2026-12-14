@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 
-import { users } from '../schema/index.ts';
+import { sessions, users } from '../schema/index.ts';
 
 import type { Database } from '../client.ts';
 import type { AccountUser, StoredUser, UserRepository } from '@kandlink/core';
@@ -27,6 +27,11 @@ export function createUserRepository(db: Database): UserRepository {
     async findById(id) {
       const [row] = await db.select(storedUserColumns).from(users).where(eq(users.id, id));
       return row === undefined ? null : toAccountUser(row);
+    },
+
+    async findStoredById(id) {
+      const [row] = await db.select(storedUserColumns).from(users).where(eq(users.id, id));
+      return row ?? null;
     },
 
     async findByEmail(email) {
@@ -61,6 +66,13 @@ export function createUserRepository(db: Database): UserRepository {
 
     async updatePasswordHash(userId, passwordHash) {
       await db.update(users).set({ passwordHash }).where(eq(users.id, userId));
+    },
+
+    async replacePassword(userId, passwordHash) {
+      await db.transaction(async (tx) => {
+        await tx.update(users).set({ passwordHash }).where(eq(users.id, userId));
+        await tx.delete(sessions).where(eq(sessions.userId, userId));
+      });
     },
   };
 }
