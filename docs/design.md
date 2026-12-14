@@ -248,6 +248,11 @@ Base components are built in step 6. Each one defines these states, in both them
 - **Inputs and fields:** label above, helper or error text below, linked via
   `aria-describedby`. States: default, focus, invalid, disabled. Correct `type`, `inputmode` and
   `autocomplete` on every field.
+- **Select field:** native `<select>` in the look of the text fields (same focus state), with a
+  chevron in the text colour. Where the browser supports customizable selects
+  (`appearance: base-select`), the option list looks like the menu panel; elsewhere it stays
+  native. Filters that use it apply on change; a submit button appears only without
+  JavaScript.
 - **Alias input** with a fixed `kandl.ink/` prefix (taken from the config) and an availability
   hint.
 - **Status badges:** active, expired, disabled, blocked, alias. Always text plus shape: filled

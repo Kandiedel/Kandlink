@@ -1,13 +1,18 @@
 export { LogoMark, Wordmark, wordmarkSizes } from './brand/Logo.tsx';
 export { markAspectRatio, markPaths, markViewBox } from './brand/mark.ts';
 export { Badge, badgeStatuses } from './components/badge/Badge.tsx';
-export { Button, buttonVariants } from './components/button/Button.tsx';
+export { Button, ButtonLink, buttonVariants } from './components/button/Button.tsx';
 export { BarChart } from './components/chart/BarChart.tsx';
 export { Sparkline } from './components/chart/Sparkline.tsx';
 export { ConfirmDialog } from './components/dialog/ConfirmDialog.tsx';
 export { Dialog } from './components/dialog/Dialog.tsx';
 export { EmptyState } from './components/empty-state/EmptyState.tsx';
-export { AliasField, availabilityStates, TextField } from './components/field/Field.tsx';
+export {
+  AliasField,
+  availabilityStates,
+  SelectField,
+  TextField,
+} from './components/field/Field.tsx';
 export { LinkLedger } from './components/ledger/LinkLedger.tsx';
 export { Menu, MenuItem, MenuLinkItem } from './components/menu/Menu.tsx';
 export { TabBar, TicketNav } from './components/nav/AppNav.tsx';
@@ -21,7 +26,7 @@ export * from './tokens/index.ts';
 
 export type { LogoMarkProps, WordmarkProps, WordmarkSize } from './brand/Logo.tsx';
 export type { BadgeProps, BadgeStatus } from './components/badge/Badge.tsx';
-export type { ButtonProps, ButtonVariant } from './components/button/Button.tsx';
+export type { ButtonLinkProps, ButtonProps, ButtonVariant } from './components/button/Button.tsx';
 export type { BarChartProps, BarDatum } from './components/chart/BarChart.tsx';
 export type { SparklineProps } from './components/chart/Sparkline.tsx';
 export type { ConfirmDialogProps } from './components/dialog/ConfirmDialog.tsx';
@@ -30,6 +35,8 @@ export type { EmptyStateProps } from './components/empty-state/EmptyState.tsx';
 export type {
   AliasFieldProps,
   AvailabilityState,
+  SelectFieldOption,
+  SelectFieldProps,
   TextFieldProps,
 } from './components/field/Field.tsx';
 export type { LedgerRow, LinkLedgerProps } from './components/ledger/LinkLedger.tsx';

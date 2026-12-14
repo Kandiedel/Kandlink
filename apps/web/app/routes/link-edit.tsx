@@ -113,6 +113,7 @@ export default function EditLink({ loaderData, actionData }: Route.ComponentProp
     <AppShell
       brandName={loaderData.brandName}
       username={loaderData.username}
+      section="links"
       pageTitle={t('links.edit.title', { code: link.code })}
     >
       <div className={styles.page}>

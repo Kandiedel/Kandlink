@@ -105,6 +105,29 @@
   text-overflow: ellipsis;
 }
 
+/* With a title: title first in the text colour, the destination below it, smaller and muted.
+   Each line is shortened on its own. */
+.title,
+.url {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.title {
+  color: var(--color-text);
+  font-weight: var(--font-weight-medium);
+}
+
+.url {
+  font-size: var(--text-small-size);
+  color: var(--color-muted);
+}
+
+.row[data-inactive] .title {
+  color: var(--color-muted);
+}
+
 .trend {
   grid-area: trend;
 }
@@ -244,6 +267,10 @@
 
   .row[data-inactive] .target {
     color: var(--color-muted);
+  }
+
+  .title {
+    font-size: var(--text-body-size);
   }
 
   .clicks {

@@ -187,7 +187,7 @@ describe('managing links', () => {
     advance(1000);
     const newer = await service.create(finn, { targetUrl: 'https://example.org/2' });
     await service.create(mallory, { targetUrl: 'https://example.org/3' });
-    expect((await service.list(finn)).map((link) => link.id)).toEqual([newer.id, older.id]);
+    expect((await service.list(finn)).links.map((link) => link.id)).toEqual([newer.id, older.id]);
   });
 
   it('changes the target, title, status and expiry, but never the code', async () => {
@@ -260,7 +260,7 @@ describe('authorization', () => {
       await expect(service.delete(mallory, id)).rejects.toBeInstanceOf(NotFoundError);
     }
     expect(links.rows).toMatchObject([{ id: link.id, title: 'Mine' }]);
-    expect(await service.list(mallory)).toEqual([]);
+    expect((await service.list(mallory)).links).toEqual([]);
   });
 });
 

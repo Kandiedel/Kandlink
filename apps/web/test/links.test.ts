@@ -79,7 +79,7 @@ const linkForm = { targetUrl: 'https://example.com/a/long/path', alias: '', titl
 
 /** Creates a link through the form and returns its ID. */
 async function createLink(visitor: Visitor, form: Record<string, string> = {}): Promise<string> {
-  const response = await visitor.browser.post('/?index', { ...linkForm, ...form });
+  const response = await visitor.browser.post('/links/new', { ...linkForm, ...form });
   expect(response.status).toBe(303);
   const location = response.headers.get('location') ?? '';
   const id = /^\/links\/([0-9a-f-]+)\?created=1$/.exec(location)?.[1];
@@ -113,7 +113,7 @@ describe('creating links', () => {
 
   it('returns invalid input with the values and one message per field', async () => {
     const finn = await signedIn('finn');
-    const response = await finn.browser.post('/?index', {
+    const response = await finn.browser.post('/links/new', {
       targetUrl: 'ftp://example.com/file',
       alias: 'no spaces',
       title: '',
@@ -135,7 +135,7 @@ describe('creating links', () => {
     const finn = await signedIn('finn');
     await createLink(finn, { alias: 'taken' });
     const mia = await signedIn('mia');
-    const response = await mia.browser.post('/?index', { ...linkForm, alias: 'Taken' });
+    const response = await mia.browser.post('/links/new', { ...linkForm, alias: 'Taken' });
     expect(response.status).toBe(400);
     expect(await response.text()).toContain('This alias is already taken. Choose another one.');
     expect(auth.links.rows).toHaveLength(1);
@@ -146,7 +146,7 @@ describe('creating links', () => {
     ['https://www.blocked.example/x', 'Links to this domain cannot be shortened.'],
   ])('refuses %s', async (targetUrl, message) => {
     const finn = await signedIn('finn');
-    const response = await finn.browser.post('/?index', { ...linkForm, targetUrl });
+    const response = await finn.browser.post('/links/new', { ...linkForm, targetUrl });
     expect(response.status).toBe(400);
     expect(await response.text()).toContain(message);
     expect(auth.links.rows).toEqual([]);
@@ -173,7 +173,7 @@ describe('creating links', () => {
     ['2000-01-01T12:00', 'Choose a time in the future.'],
   ])('refuses the expiry %s', async (expiresAt, message) => {
     const finn = await signedIn('finn');
-    const response = await finn.browser.post('/?index', { ...linkForm, expiresAt });
+    const response = await finn.browser.post('/links/new', { ...linkForm, expiresAt });
     expect(response.status).toBe(400);
     const page = await response.text();
     expect(page).toContain(message);
@@ -187,7 +187,7 @@ describe('creating links', () => {
     expect(checks).toContainEqual({ rule: 'link-create-account', subject: finn.userId });
 
     refuseLinks = true;
-    const response = await finn.browser.post('/?index', linkForm);
+    const response = await finn.browser.post('/links/new', linkForm);
     expect(response.status).toBe(429);
     expect(response.headers.get('retry-after')).toBe('60');
     expect(auth.links.rows).toHaveLength(1);
@@ -199,7 +199,7 @@ describe('creating links', () => {
     expect(home).toContain('Confirm your email address');
     expect(home).not.toContain('name="targetUrl"');
 
-    const response = await finn.browser.post('/?index', linkForm);
+    const response = await finn.browser.post('/links/new', linkForm);
     expect(response.status).toBe(403);
     expect(auth.links.rows).toEqual([]);
   });
@@ -342,4 +342,103 @@ describe('authorization', () => {
     expect(home).not.toContain(linkForm.targetUrl);
     expect(home).toContain('No links yet');
   });
+
+  it('finds no foreign link through search or filters', async () => {
+    const { mia } = await foreignLink();
+    await createLink(mia, { targetUrl: 'https://example.org/mine' });
+    const code = auth.links.rows[0]?.code ?? '';
+    for (const query of [`q=${code}`, 'q=example.com', 'status=active', 'sort=clicks']) {
+      const html = await (await mia.browser.get(`/?${query}`)).text();
+      expect(html, query).not.toContain(linkForm.targetUrl);
+    }
+  });
+});
+
+describe('dashboard', () => {
+  /** The visible text of the page, without markup and React's text separators. */
+  async function pageText(visitor: Visitor, path: string): Promise<string> {
+    const response = await visitor.browser.get(path);
+    expect(response.status).toBe(200);
+    return (await response.text()).replaceAll('<!-- -->', '');
+  }
+
+  it('shows each link with its clicks in a ledger', async () => {
+    const finn = await signedIn('finn');
+    const id = await createLink(finn);
+    auth.links.addClicks(id, new Date(), 1234);
+    const html = await pageText(finn, '/');
+    expect(html).toContain('1 link');
+    expect(html).toContain('1,234');
+    expect(html).toContain('Last 14 days');
+    expect(html).toContain(`href="/links/${id}/edit"`);
+  });
+
+  it('searches, filters and sorts through the URL', async () => {
+    const finn = await signedIn('finn');
+    await createLink(finn, { targetUrl: 'https://example.com/spring', alias: 'spring-sale' });
+    await createLink(finn, { targetUrl: 'https://example.org/autumn', alias: 'autumn-sale' });
+
+    const found = await pageText(finn, '/?q=SPRING');
+    expect(found).toContain('1 link');
+    expect(found).toContain('https://example.com/spring');
+    expect(found).not.toContain('https://example.org/autumn');
+    expect(found).toContain('value="SPRING"');
+
+    const paused = await pageText(finn, '/?q=spring&status=disabled');
+    expect(paused).toContain('No matching links');
+
+    const sorted = await pageText(finn, '/?sort=code');
+    expect(sorted.indexOf('autumn-sale')).toBeLessThan(sorted.indexOf('spring-sale'));
+    expect(sorted).toMatch(/<option value="code" selected="">/);
+  });
+
+  it('ignores invalid list options instead of failing', async () => {
+    const finn = await signedIn('finn');
+    await createLink(finn);
+    const html = await pageText(finn, '/?status=gone&sort=random&page=-1&q=');
+    expect(html).toContain('1 link');
+  });
+
+  it('pages through more than 25 links and keeps the options in the page links', async () => {
+    const finn = await signedIn('finn');
+    for (let index = 0; index < 26; index += 1) {
+      await createLink(finn, { targetUrl: `https://example.com/page-${String(index)}` });
+    }
+    const first = await pageText(finn, '/?sort=oldest');
+    expect(first).toContain('Page 1 of 2');
+    expect(first).toContain('href="/?sort=oldest&amp;page=2"');
+    const second = await pageText(finn, '/?sort=oldest&page=2');
+    expect(second).toContain('https://example.com/page-25');
+    expect(second).toContain('href="/?sort=oldest"');
+    // A page beyond the last one shows the last one.
+    expect(await pageText(finn, '/?sort=oldest&page=9')).toContain('Page 2 of 2');
+  });
+
+  it('shows the form for a new link on its own page', async () => {
+    const finn = await signedIn('finn');
+    const html = await pageText(finn, '/links/new');
+    expect(html).toContain('Shorten a link');
+    expect(html).toContain('name="targetUrl"');
+  });
+});
+
+describe('account page', () => {
+  it('shows who is signed in and the way to sign out', async () => {
+    const finn = await signedIn('finn');
+    const response = await finn.browser.get('/account');
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    const html = await response.text();
+    expect(html).toContain('finn@example.com');
+    expect(html).toContain('action="/logout"');
+  });
+
+  it.each(['/account', '/links/new', '/?q=x'])(
+    'sends visitors without a session from %s to sign in',
+    async (path) => {
+      const response = await new Browser(handle).get(path);
+      expect(response.status).toBe(302);
+      expect(response.headers.get('location')).toMatch(/^\/login/);
+    },
+  );
 });

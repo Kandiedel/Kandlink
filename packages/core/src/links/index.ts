@@ -12,13 +12,7 @@ export {
   reservedAliases,
 } from './codes.ts';
 export type { AliasError, RandomIndex } from './codes.ts';
-export {
-  codeAttempts,
-  createLinkService,
-  linkListLimit,
-  linkState,
-  linkTitleMaxLength,
-} from './links.ts';
+export { codeAttempts, createLinkService, linkState, linkTitleMaxLength } from './links.ts';
 export type {
   CreateLinkInput,
   ExpiresAtError,
@@ -29,6 +23,28 @@ export type {
   TitleError,
   UpdateLinkInput,
 } from './links.ts';
+export {
+  defaultLinkListQuery,
+  escapeLikePattern,
+  linkPageSize,
+  linkSearchMaxLength,
+  linkSorts,
+  linkStateFilters,
+  linkTrendDays,
+  parseLinkListQuery,
+  toTrend,
+  trendDays,
+} from './listing.ts';
+export type {
+  LinkListQuery,
+  LinkPage,
+  LinkSort,
+  LinkStateFilter,
+  ListedLink,
+  ListedStoredLink,
+  OwnedLinkPageQuery,
+  StoredLinkPage,
+} from './listing.ts';
 export type {
   CreateLinkResult,
   Link,

@@ -56,6 +56,7 @@ export default function DeleteLink({ loaderData, actionData }: Route.ComponentPr
     <AppShell
       brandName={loaderData.brandName}
       username={loaderData.username}
+      section="links"
       pageTitle={t('links.delete.title', { code: link.code })}
     >
       <div className={styles.page}>

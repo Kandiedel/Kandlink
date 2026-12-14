@@ -295,6 +295,10 @@ a root middleware, so no action can opt out:
 - **Verified email required:** only accounts with a confirmed address can create links;
   the web app shows them the confirmation notice instead of the form and answers a sent
   form with 403.
+- **Dashboard list:** search, filter, sorting and pages run as one owner-scoped query; the
+  search term is bound as a parameter with `LIKE` wildcards escaped, and invalid list options
+  fall back to the defaults. Searching for another user's code finds nothing. Covered by
+  unit, integration and server-side tests.
 - **Web app:** every link page (`/links/:id`, `/edit`, `/delete`) loads the link through
   the owner-scoped service, so a foreign, unknown or malformed ID gives the same 404 page.
   Deleting asks for the exact code. Target URLs are shown as text, never rendered as

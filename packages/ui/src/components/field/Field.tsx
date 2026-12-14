@@ -3,7 +3,7 @@ import { useId } from 'react';
 import { cx } from '../../internal/cx.ts';
 import styles from './Field.module.css';
 
-import type { InputHTMLAttributes, ReactNode } from 'react';
+import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
 
 type NativeInputProps = Omit<
   InputHTMLAttributes<HTMLInputElement>,
@@ -72,7 +72,7 @@ export interface TextFieldProps extends NativeInputProps, FieldTextProps {
     'text' | 'email' | 'password' | 'url' | 'search' | 'tel' | 'number' | 'datetime-local';
   readonly name: string;
   /** Class for the outer wrapper. */
-  readonly className?: string;
+  readonly className?: string | undefined;
 }
 
 /** Labelled text input with helper and error text. */
@@ -87,6 +87,58 @@ export function TextField({ label, hint, error, className, ...inputProps }: Text
           aria-invalid={invalid || undefined}
           {...inputProps}
         />
+      )}
+    </FieldShell>
+  );
+}
+
+type NativeSelectProps = Omit<
+  SelectHTMLAttributes<HTMLSelectElement>,
+  'id' | 'aria-describedby' | 'aria-invalid' | 'children' | 'multiple' | 'size'
+>;
+
+export interface SelectFieldOption {
+  readonly value: string;
+  readonly label: ReactNode;
+}
+
+export interface SelectFieldProps extends NativeSelectProps, FieldTextProps {
+  readonly name: string;
+  readonly options: readonly SelectFieldOption[];
+  /** Class for the outer wrapper. */
+  readonly className?: string | undefined;
+}
+
+/**
+ * Labelled native select in the look of the text fields. It stays a real `<select>`, so it
+ * works without JavaScript and keeps the platform's own option list and keyboard handling.
+ */
+export function SelectField({
+  label,
+  hint,
+  error,
+  options,
+  className,
+  ...selectProps
+}: SelectFieldProps) {
+  return (
+    <FieldShell label={label} hint={hint} error={error} className={className}>
+      {({ id, describedBy, invalid }) => (
+        <div className={styles.selectWrap}>
+          <select
+            id={id}
+            className={cx(styles.input, styles.select)}
+            aria-describedby={describedBy}
+            aria-invalid={invalid || undefined}
+            {...selectProps}
+          >
+            {options.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
       )}
     </FieldShell>
   );
@@ -110,7 +162,7 @@ export interface AliasFieldProps extends Omit<NativeInputProps, 'type' | 'prefix
     readonly state: AvailabilityState;
     readonly message: ReactNode;
   };
-  readonly className?: string;
+  readonly className?: string | undefined;
 }
 
 /** Input for a custom short code with a fixed, non-editable prefix and an availability hint. */

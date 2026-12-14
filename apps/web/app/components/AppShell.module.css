@@ -1,23 +1,13 @@
 .shell {
   display: grid;
-  gap: var(--space-10);
+  gap: var(--space-8);
   align-content: start;
   width: min(100%, 80rem);
   margin-inline: auto;
-  padding-block: max(var(--space-6), env(safe-area-inset-top))
+  padding-block: max(var(--space-4), env(safe-area-inset-top))
     max(var(--space-10), env(safe-area-inset-bottom));
   padding-inline: max(var(--space-gutter), env(safe-area-inset-left))
     max(var(--space-gutter), env(safe-area-inset-right));
-}
-
-.header {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4);
-  align-items: center;
-  justify-content: space-between;
-  padding-block-end: var(--space-4);
-  border-block-end: var(--border-hairline) solid var(--color-line);
 }
 
 .brand {
@@ -28,27 +18,39 @@
   text-decoration: none;
 }
 
-.account {
+/* Below lg: the brand on top, the sections in the tab bar at the bottom. */
+.mobileHeader {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
   align-items: center;
+  padding-block-end: var(--space-3);
+  border-block-end: var(--border-hairline) solid var(--color-line);
 }
 
 /* Usernames are identifiers: set like short codes. */
 .user {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding-inline: var(--space-5);
   color: var(--color-text-2);
-  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  text-decoration: none;
+  white-space: nowrap;
 }
 
-.username {
+.user:hover,
+.user[aria-current] {
   color: var(--color-text);
-  font-family: var(--font-mono);
+}
+
+.user:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-width) - 2px);
 }
 
 .main {
   display: grid;
   gap: var(--space-6);
+  min-width: 0;
 }
 
 .footer {
@@ -65,5 +67,12 @@
   .preferences {
     grid-template-columns: repeat(2, minmax(0, max-content));
     column-gap: var(--space-10);
+  }
+}
+
+/* The navigation breakpoint lg, as in the navigation components of @kandlink/ui. */
+@media (width >= 64rem) {
+  .mobileHeader {
+    display: none;
   }
 }

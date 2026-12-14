@@ -55,6 +55,126 @@
   cursor: not-allowed;
 }
 
+/* Select: the native control in the look of the text fields, with a chevron drawn in the text
+   colour, so it follows the theme. */
+.selectWrap {
+  position: relative;
+  display: grid;
+}
+
+.selectWrap::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: var(--space-4);
+  width: 0.45em;
+  height: 0.45em;
+  border-inline-end: 2px solid var(--color-text-2);
+  border-block-end: 2px solid var(--color-text-2);
+  rotate: 45deg;
+  translate: 0 -70%;
+  pointer-events: none;
+}
+
+.selectWrap:has(:disabled)::after {
+  border-color: var(--color-muted);
+}
+
+.select {
+  padding-inline-end: calc(var(--space-4) + var(--space-6));
+  font-family: inherit;
+  line-height: inherit;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  appearance: none;
+}
+
+.select option {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+/* Browsers with customizable selects get an option list in the look of the menu panel. The
+   others keep their native list, which still works the same. */
+@supports (appearance: base-select) {
+  .select,
+  .select::picker(select) {
+    appearance: base-select;
+  }
+
+  .select {
+    display: flex;
+    align-items: center;
+  }
+
+  /* The wrapper draws the chevron, so it looks the same with and without this support. */
+  .select::picker-icon {
+    display: none;
+  }
+
+  .select::picker(select) {
+    min-width: anchor-size(width);
+    margin-block: var(--space-1);
+    padding: var(--space-1);
+    border: var(--border-hairline) solid var(--color-line-strong);
+    border-radius: var(--radius-tail);
+    background: var(--color-surface-2);
+    color: var(--color-text);
+    box-shadow: var(--color-shadow-overlay);
+  }
+
+  .select option {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: var(--touch-target);
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-ctrl);
+    background: transparent;
+    font-size: 0.9375rem;
+    cursor: pointer;
+  }
+
+  .select option:hover,
+  .select option:focus-visible {
+    background: var(--color-line-strong);
+  }
+
+  .select option:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .select option:checked {
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .select option::checkmark {
+    order: 1;
+    margin-inline-start: auto;
+    color: var(--color-accent);
+  }
+}
+
+@supports selector(:open) {
+  /* While the list is open, focus sits on an option, so the select keeps its focus look. */
+  .select:open {
+    border-color: var(--color-accent);
+    outline: var(--focus-ring-width) solid var(--color-accent);
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  .selectWrap:has(.select:open)::after {
+    rotate: 225deg;
+    translate: 0 -20%;
+  }
+}
+
+@media (forced-colors: active) {
+  .select::picker(select) {
+    border-color: CanvasText;
+  }
+}
+
 /* The wrapper draws the focus ring, so prefix and input read as one control. */
 .affix {
   display: flex;

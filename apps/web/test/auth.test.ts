@@ -269,7 +269,7 @@ describe('signed-in pages', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store');
     const html = await response.text();
-    expect(html).toMatch(/Signed in as(<!-- -->)? <span[^>]*>finn<\/span>/);
+    expect(html).toMatch(/<a[^>]*href="\/account"[^>]*>finn<\/a>/);
     expect(html).toContain('<title>Links · Testbrand</title>');
   });
 

@@ -1,9 +1,11 @@
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { escapeLikePattern } from '@kandlink/core';
+import { and, asc, desc, eq, gt, gte, ilike, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 
-import { links, retiredCodes } from '../schema/index.ts';
+import { clicks, linkDailyStats, links, retiredCodes } from '../schema/index.ts';
 
 import type { Database } from '../client.ts';
-import type { LinkRepository } from '@kandlink/core';
+import type { LinkRepository, OwnedLinkPageQuery } from '@kandlink/core';
+import type { SQL } from 'drizzle-orm';
 
 /**
  * Key space of the advisory locks on short codes (the first argument of the two-key
@@ -59,13 +61,45 @@ export function createLinkRepository(db: Database): LinkRepository {
       return row ?? null;
     },
 
-    listOwned(userId, { limit }) {
-      return db
-        .select(linkColumns)
-        .from(links)
-        .where(eq(links.userId, userId))
-        .orderBy(desc(links.createdAt), desc(links.id))
-        .limit(limit);
+    async pageOwned(userId, query) {
+      const where = and(eq(links.userId, userId), ...listConditions(query));
+      // Raw clicks plus the daily aggregates of days whose raw clicks were removed.
+      // Written out with table names: inside a subquery, drizzle leaves columns unqualified,
+      // and a bare "id" would mean the clicks' own ID.
+      const totalClicks = sql<number>`(
+        (SELECT count(*) FROM clicks WHERE clicks.link_id = links.id)
+        + (SELECT coalesce(sum(link_daily_stats.clicks), 0) FROM link_daily_stats
+            WHERE link_daily_stats.link_id = links.id)
+      )::integer`;
+      const order: Record<OwnedLinkPageQuery['sort'], SQL[]> = {
+        newest: [desc(links.createdAt), desc(links.id)],
+        oldest: [asc(links.createdAt), asc(links.id)],
+        clicks: [desc(totalClicks), desc(links.createdAt), desc(links.id)],
+        // Case-insensitive A–Z with a stable tie-break between `Abc` and `abc`.
+        code: [asc(sql`lower(${links.code})`), asc(sql`${links.code} COLLATE "C"`)],
+      };
+      const [counted, rows] = await Promise.all([
+        db
+          .select({ total: sql<number>`count(*)::integer` })
+          .from(links)
+          .where(where),
+        db
+          .select({ ...linkColumns, clicks: totalClicks })
+          .from(links)
+          .where(where)
+          .orderBy(...order[query.sort])
+          .limit(query.limit)
+          .offset(query.offset),
+      ]);
+      const daily = await dailyClicksOf(
+        db,
+        rows.map((row) => row.id),
+        query.trendSince,
+      );
+      return {
+        total: counted[0]?.total ?? 0,
+        links: rows.map((row) => ({ ...row, dailyClicks: daily.get(row.id) ?? [] })),
+      };
     },
 
     async updateOwned(userId, id, changes) {
@@ -102,4 +136,72 @@ export function createLinkRepository(db: Database): LinkRepository {
       });
     },
   };
+}
+
+/** Search and state filter of the dashboard list; the same rules as `linkState`. */
+function listConditions({ search, state, now }: OwnedLinkPageQuery): SQL[] {
+  const conditions: SQL[] = [];
+  if (search !== null) {
+    const pattern = `%${escapeLikePattern(search)}%`;
+    const matches = or(
+      ilike(links.code, pattern),
+      ilike(links.targetUrl, pattern),
+      ilike(links.title, pattern),
+    );
+    if (matches !== undefined) {
+      conditions.push(matches);
+    }
+  }
+  const notExpired = or(isNull(links.expiresAt), gt(links.expiresAt, now));
+  const filters: Record<OwnedLinkPageQuery['state'], SQL | undefined> = {
+    all: undefined,
+    active: and(eq(links.status, 'active'), notExpired),
+    expired: and(eq(links.status, 'active'), lte(links.expiresAt, now)),
+    disabled: eq(links.status, 'disabled'),
+  };
+  const filter = filters[state];
+  if (filter !== undefined) {
+    conditions.push(filter);
+  }
+  return conditions;
+}
+
+/** Clicks per link and UTC day since `since`, from raw clicks and daily aggregates. */
+async function dailyClicksOf(
+  db: Database,
+  linkIds: readonly string[],
+  since: Date,
+): Promise<Map<string, { day: string; clicks: number }[]>> {
+  const result = new Map<string, { day: string; clicks: number }[]>();
+  if (linkIds.length === 0) {
+    return result;
+  }
+  const sinceDay = since.toISOString().slice(0, 10);
+  const day = sql<string>`to_char(${clicks.clickedAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD')`;
+  const [raw, aggregated] = await Promise.all([
+    db
+      .select({ linkId: clicks.linkId, day, clicks: sql<number>`count(*)::integer` })
+      .from(clicks)
+      .where(and(inArray(clicks.linkId, [...linkIds]), gte(clicks.clickedAt, since)))
+      .groupBy(clicks.linkId, day),
+    db
+      .select({
+        linkId: linkDailyStats.linkId,
+        day: linkDailyStats.day,
+        clicks: linkDailyStats.clicks,
+      })
+      .from(linkDailyStats)
+      .where(and(inArray(linkDailyStats.linkId, [...linkIds]), gte(linkDailyStats.day, sinceDay))),
+  ]);
+  for (const row of [...raw, ...aggregated]) {
+    const days = result.get(row.linkId) ?? [];
+    const existing = days.find((entry) => entry.day === row.day);
+    if (existing === undefined) {
+      days.push({ day: row.day, clicks: row.clicks });
+    } else {
+      existing.clicks += row.clicks;
+    }
+    result.set(row.linkId, days);
+  }
+  return result;
 }

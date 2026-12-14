@@ -1,9 +1,11 @@
 import { ForbiddenError, NotFoundError, ValidationError } from '../errors.ts';
 import { checkAlias, generateCode, normalizeAlias } from './codes.ts';
+import { defaultLinkListQuery, linkPageSize, toTrend, trendDays } from './listing.ts';
 import { checkTargetUrl } from './target-url.ts';
 
 import type { AccountUser } from '../accounts/ports.ts';
 import type { AliasError, RandomIndex } from './codes.ts';
+import type { LinkListQuery, LinkPage } from './listing.ts';
 import type { Link, LinkChanges, LinkRepository, LinkStatus } from './ports.ts';
 import type { LinkCacheInvalidation } from './redirects.ts';
 import type { TargetUrlError, TargetUrlPolicy } from './target-url.ts';
@@ -11,8 +13,6 @@ import type { TargetUrlError, TargetUrlPolicy } from './target-url.ts';
 export const linkTitleMaxLength = 200;
 /** Generated codes tried before giving up; see `createLinkService`. */
 export const codeAttempts = 5;
-/** Links shown by `list` until the dashboard pages through them (step 13). */
-export const linkListLimit = 100;
 
 export type TitleError = 'title.tooLong';
 export type ExpiresAtError = 'expiresAt.past';
@@ -57,7 +57,11 @@ export interface LinkService {
    */
   create(user: AccountUser, input: CreateLinkInput): Promise<Link>;
   /** The user's links, newest first. */
-  list(user: AccountUser): Promise<Link[]>;
+  /**
+   * One page of the user's links with their clicks. A page beyond the last one answers the
+   * last page instead.
+   */
+  list(user: AccountUser, query?: LinkListQuery): Promise<LinkPage>;
   /** Throws `NotFoundError` for unknown IDs and for links of other users alike. */
   get(user: AccountUser, id: string): Promise<Link>;
   /** Like `get`; validates changed fields like `create`. The code never changes. */
@@ -162,8 +166,36 @@ export function createLinkService({
       throw new Error(`No free short code after ${String(codeAttempts)} attempts`);
     },
 
-    list(user) {
-      return links.listOwned(user.id, { limit: linkListLimit });
+    async list(user, query = defaultLinkListQuery) {
+      const at = now();
+      const days = trendDays(at);
+      const fetch = (page: number) =>
+        links.pageOwned(user.id, {
+          search: query.search,
+          state: query.state,
+          sort: query.sort,
+          offset: (page - 1) * linkPageSize,
+          limit: linkPageSize,
+          now: at,
+          trendSince: new Date(`${days[0] ?? ''}T00:00:00.000Z`),
+        });
+      let page = query.page;
+      let stored = await fetch(page);
+      const pageCount = Math.max(1, Math.ceil(stored.total / linkPageSize));
+      if (page > pageCount) {
+        page = pageCount;
+        stored = await fetch(page);
+      }
+      return {
+        links: stored.links.map(({ dailyClicks, ...link }) => ({
+          ...link,
+          trend: toTrend(dailyClicks, days),
+        })),
+        total: stored.total,
+        page,
+        pageCount,
+        pageSize: linkPageSize,
+      };
     },
 
     get: owned,

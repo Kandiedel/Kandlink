@@ -15,8 +15,10 @@ import type { FieldErrors, Link } from '@kandlink/core';
 export {
   aliasMaxLength,
   isValidationError,
-  linkListLimit,
+  linkSorts,
+  linkStateFilters,
   linkTitleMaxLength,
+  parseLinkListQuery,
   targetUrlMaxLength,
 } from '@kandlink/core';
 export type { LinkView } from './link-view.ts';

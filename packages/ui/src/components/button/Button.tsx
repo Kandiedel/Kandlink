@@ -1,6 +1,8 @@
 import { cx } from '../../internal/cx.ts';
+import { PlainLink } from '../../internal/link.tsx';
 import styles from './Button.module.css';
 
+import type { LinkComponent, LinkProps } from '../../internal/link.tsx';
 import type { ButtonHTMLAttributes, MouseEvent } from 'react';
 
 export const buttonVariants = ['primary', 'secondary', 'destructive'] as const;
@@ -62,5 +64,29 @@ export function Button({
       <span className={styles.label}>{children}</span>
       {busy ? <span className="visually-hidden">{busyLabel}</span> : null}
     </button>
+  );
+}
+
+export type ButtonLinkProps = LinkProps & {
+  readonly variant?: ButtonVariant;
+  /** Router link to use instead of `<a>` (see `LinkComponent`). */
+  readonly linkComponent?: LinkComponent;
+};
+
+/**
+ * A link that looks like a button, for actions that lead to a page, such as "New link".
+ * It stays a link for assistive technology, because activating it navigates.
+ */
+export function ButtonLink({
+  variant = 'primary',
+  linkComponent: Link = PlainLink,
+  className,
+  children,
+  ...linkProps
+}: ButtonLinkProps) {
+  return (
+    <Link className={cx(styles.button, styles[variant], className)} {...linkProps}>
+      <span className={styles.label}>{children}</span>
+    </Link>
   );
 }

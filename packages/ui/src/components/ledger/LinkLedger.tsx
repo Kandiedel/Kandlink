@@ -19,6 +19,11 @@ export interface LedgerRow {
   readonly href: string;
   /** Destination URL as display text. Long values are shortened visually, never in the DOM. */
   readonly target: string;
+  /**
+   * Optional title of the link. When set, it leads the cell and the destination moves to a
+   * smaller second line, so rows with and without a title share one column.
+   */
+  readonly title?: string | null | undefined;
   /** Total clicks, already formatted for the user's locale. */
   readonly clicks: string;
   /** Click counts for the sparkline. The exact numbers are on the detail page. */
@@ -114,7 +119,14 @@ export function LinkLedger({
                   </span>
                 </td>
                 <td role="cell" className={styles.target}>
-                  {row.target}
+                  {row.title ? (
+                    <>
+                      <span className={styles.title}>{row.title}</span>
+                      <span className={styles.url}>{row.target}</span>
+                    </>
+                  ) : (
+                    row.target
+                  )}
                 </td>
                 <td role="cell" className={styles.trend}>
                   <Sparkline values={row.trend} tone={inactive ? 'muted' : 'accent'} />

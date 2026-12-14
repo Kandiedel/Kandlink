@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { Button } from '../src/components/button/Button.tsx';
+import { Button, ButtonLink } from '../src/components/button/Button.tsx';
 
 afterEach(cleanup);
 
@@ -64,5 +64,35 @@ describe('Button', () => {
       </Button>,
     );
     expect(screen.getByRole('button').hasAttribute('disabled')).toBe(true);
+  });
+});
+
+describe('ButtonLink', () => {
+  it('is a link with the button look', () => {
+    render(
+      <ButtonLink href="/links/new" variant="secondary">
+        New link
+      </ButtonLink>,
+    );
+    const link = screen.getByRole('link', { name: 'New link' });
+    expect(link.getAttribute('href')).toBe('/links/new');
+    expect(link.className).toMatch(/button/);
+    expect(link.className).toMatch(/secondary/);
+  });
+
+  it('renders through the given link component', () => {
+    render(
+      <ButtonLink
+        href="/links/new"
+        linkComponent={({ href, children, ...props }) => (
+          <a data-router="" href={href} {...props}>
+            {children}
+          </a>
+        )}
+      >
+        New link
+      </ButtonLink>,
+    );
+    expect(screen.getByRole('link').hasAttribute('data-router')).toBe(true);
   });
 });

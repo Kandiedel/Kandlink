@@ -1,50 +1,68 @@
-import { Button, Wordmark } from '@kandlink/ui';
-import { Form } from 'react-router';
+import { TabBar, TicketNav, Wordmark } from '@kandlink/ui';
+import { Link } from 'react-router';
 
 import { useTranslator } from '../lib/i18n.ts';
 import styles from './AppShell.module.css';
-import { CsrfField } from './CsrfField.tsx';
 import { PreferencesForm } from './PreferencesForm.tsx';
+import { RouterLink } from './RouterLink.tsx';
 
+import type { AppNavItem } from '@kandlink/ui';
 import type { ReactNode } from 'react';
+
+/** The sections of the app. Statistics, API keys and settings join in their steps. */
+export type AppSection = 'links' | 'account';
 
 export interface AppShellProps {
   readonly brandName: string;
   readonly username: string;
   /** The page's own title, in front of the brand name in the browser tab. */
   readonly pageTitle: string;
+  /** The section the page belongs to, marked as current in the navigation. */
+  readonly section: AppSection;
   readonly children: ReactNode;
 }
 
 /**
- * Frame of the pages for signed-in users: brand, account and sign-out on top, language and
- * theme at the bottom. The app navigation with its sections replaces the header in step 13.
+ * Frame of the pages for signed-in users. From `lg` the ticket strip on top holds brand,
+ * sections and account; below it a slim header holds the brand and the tab bar at the bottom
+ * the sections, within thumb reach. Language and theme are at the end of every page.
  */
-export function AppShell({ brandName, username, pageTitle, children }: AppShellProps) {
+export function AppShell({ brandName, username, pageTitle, section, children }: AppShellProps) {
   const { t } = useTranslator();
+  const items: AppNavItem[] = [
+    { id: 'links', href: '/', label: t('nav.links'), current: section === 'links' },
+    { id: 'account', href: '/account', label: t('nav.account'), current: section === 'account' },
+  ];
+  const brand = (
+    <Link to="/" className={styles.brand}>
+      <Wordmark name={brandName} size="md" />
+    </Link>
+  );
   return (
     <div className={styles.shell}>
       <title>{`${pageTitle} · ${brandName}`}</title>
-      <header className={styles.header}>
-        <a href="/" className={styles.brand}>
-          <Wordmark name={brandName} size="md" />
-        </a>
-        <section className={styles.account} aria-label={t('home.accountLabel')}>
-          <p className={styles.user}>
-            {t('home.signedInAs')} <span className={styles.username}>{username}</span>
-          </p>
-          <Form method="post" action="/logout">
-            <CsrfField />
-            <Button type="submit" variant="secondary">
-              {t('auth.signOut')}
-            </Button>
-          </Form>
-        </section>
-      </header>
+      <TicketNav
+        label={t('nav.label')}
+        items={items}
+        brand={brand}
+        account={
+          <Link
+            to="/account"
+            className={styles.user}
+            aria-current={section === 'account' ? 'page' : undefined}
+            translate="no"
+          >
+            {username}
+          </Link>
+        }
+        linkComponent={RouterLink}
+      />
+      <header className={styles.mobileHeader}>{brand}</header>
       <main className={styles.main}>{children}</main>
       <footer className={styles.footer}>
         <PreferencesForm className={styles.preferences} />
       </footer>
+      <TabBar label={t('nav.label')} items={items} linkComponent={RouterLink} />
     </div>
   );
 }

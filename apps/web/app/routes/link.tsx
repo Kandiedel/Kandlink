@@ -41,6 +41,7 @@ export default function LinkPage({ loaderData }: Route.ComponentProps) {
     <AppShell
       brandName={loaderData.brandName}
       username={loaderData.username}
+      section="links"
       pageTitle={link.shortText}
     >
       <div className={styles.page}>

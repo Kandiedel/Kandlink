@@ -6,7 +6,15 @@ import { afterAll, describe, expect, inject, it } from 'vitest';
 
 import { createDatabase } from '../src/client.ts';
 import { createLinkRepository } from '../src/repositories/links.ts';
-import { clicks, links as linkTable, retiredCodes, users } from '../src/schema/index.ts';
+import {
+  clicks,
+  linkDailyStats,
+  links as linkTable,
+  retiredCodes,
+  users,
+} from '../src/schema/index.ts';
+
+import type { OwnedLinkPageQuery } from '@kandlink/core';
 
 // Runs as the least-privilege app role, like the web app.
 const connection = createDatabase({ url: inject('databaseUrls').appUrl, applicationName: 'test' });
@@ -100,21 +108,114 @@ describe('links with PostgreSQL', () => {
     expect(await links.deleteOwned(userId, link.id)).toBe(false);
   });
 
-  it('lists the own links newest first, up to the limit', async () => {
-    const userId = await createUser();
-    const first = await createOwned(userId);
-    const second = await createOwned(userId);
-    const third = await createOwned(userId);
-    await createOwned(await createUser());
-    const listed = await links.listOwned(userId, { limit: 2 });
-    // Same transaction time is possible; the ID decides then, so the order is stable.
-    expect(listed).toHaveLength(2);
-    expect(new Set([first.id, second.id, third.id])).toEqual(
-      new Set([
-        ...listed.map((link) => link.id),
-        (await links.listOwned(userId, { limit: 3 }))[2]?.id,
-      ]),
+  describe('pages of links', () => {
+    const now = new Date();
+    const trendSince = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 13),
     );
+    const query = (changes: Partial<OwnedLinkPageQuery> = {}): OwnedLinkPageQuery => ({
+      search: null,
+      state: 'all',
+      sort: 'newest',
+      offset: 0,
+      limit: 25,
+      now,
+      trendSince,
+      ...changes,
+    });
+    const today = now.toISOString().slice(0, 10);
+
+    async function click(linkId: string, at: Date, count = 1) {
+      await db.insert(clicks).values(
+        Array.from({ length: count }, () => ({
+          linkId,
+          clickedAt: at,
+          deviceType: 'desktop' as const,
+          visitorHash: Buffer.alloc(32),
+        })),
+      );
+    }
+
+    it('pages through the own links with a stable order', async () => {
+      const userId = await createUser();
+      const created = [
+        await createOwned(userId),
+        await createOwned(userId),
+        await createOwned(userId),
+      ];
+      await createOwned(await createUser());
+      const first = await links.pageOwned(userId, query({ limit: 2 }));
+      const second = await links.pageOwned(userId, query({ limit: 2, offset: 2 }));
+      expect(first.total).toBe(3);
+      expect(second.total).toBe(3);
+      expect(new Set([...first.links, ...second.links].map((link) => link.id))).toEqual(
+        new Set(created.map((link) => link.id)),
+      );
+    });
+
+    it('counts raw clicks and daily aggregates and groups the trend by UTC day', async () => {
+      const userId = await createUser();
+      const link = await createOwned(userId);
+      await click(link.id, now, 3);
+      await click(link.id, new Date(trendSince.getTime() - 1000), 2);
+      await db
+        .insert(linkDailyStats)
+        .values({ linkId: link.id, day: '2020-01-01', clicks: 10, uniqueVisitors: 4 });
+      const [listed] = (await links.pageOwned(userId, query())).links;
+      expect(listed?.clicks).toBe(15);
+      expect(listed?.dailyClicks).toEqual([{ day: today, clicks: 3 }]);
+    });
+
+    it('searches code, target and title case-insensitively, with wildcards taken literally', async () => {
+      const userId = await createUser();
+      const titled = await links.create({ ...newLink(userId), title: 'Spring SALE 50%' });
+      const other = await links.create({ ...newLink(userId), title: 'Spring sale 500' });
+      if (!titled.created || !other.created) {
+        throw new Error('not created');
+      }
+      const found = await links.pageOwned(userId, query({ search: 'sale 50%' }));
+      expect(found.links.map((link) => link.id)).toEqual([titled.link.id]);
+      expect((await links.pageOwned(userId, query({ search: '_' }))).total).toBe(0);
+      expect(
+        (await links.pageOwned(userId, query({ search: titled.link.code.toUpperCase() }))).total,
+      ).toBeGreaterThanOrEqual(1);
+      expect((await links.pageOwned(userId, query({ search: 'EXAMPLE.ORG' }))).total).toBe(2);
+    });
+
+    it('filters by state like linkState', async () => {
+      const userId = await createUser();
+      const active = await createOwned(userId);
+      const expired = await createOwned(userId);
+      const paused = await createOwned(userId);
+      const past = new Date(now.getTime() - 60_000);
+      await links.updateOwned(userId, expired.id, { expiresAt: past });
+      await links.updateOwned(userId, paused.id, { status: 'disabled', expiresAt: past });
+      const ids = async (state: OwnedLinkPageQuery['state']) =>
+        (await links.pageOwned(userId, query({ state }))).links.map((link) => link.id);
+      expect(await ids('active')).toEqual([active.id]);
+      expect(await ids('expired')).toEqual([expired.id]);
+      expect(await ids('disabled')).toEqual([paused.id]);
+    });
+
+    it('sorts by clicks and by code', async () => {
+      const userId = await createUser();
+      const quiet = await links.create({
+        ...newLink(userId, `b-${randomUUID().slice(0, 6)}`),
+        isAlias: true,
+      });
+      const busy = await links.create({
+        ...newLink(userId, `a-${randomUUID().slice(0, 6)}`),
+        isAlias: true,
+      });
+      if (!quiet.created || !busy.created) {
+        throw new Error('not created');
+      }
+      await click(busy.link.id, now, 2);
+      const order = async (sort: OwnedLinkPageQuery['sort']) =>
+        (await links.pageOwned(userId, query({ sort }))).links.map((link) => link.id);
+      expect(await order('clicks')).toEqual([busy.link.id, quiet.link.id]);
+      expect(await order('code')).toEqual([busy.link.id, quiet.link.id]);
+    });
   });
 
   it('changes only the given fields and the update time', async () => {
@@ -163,7 +264,17 @@ describe('links with PostgreSQL', () => {
         await links.updateOwned(other, link.id, { targetUrl: 'https://evil.example/' }),
       ).toBeNull();
       expect(await links.deleteOwned(other, link.id)).toBe(false);
-      expect(await links.listOwned(other, { limit: 100 })).toEqual([]);
+      expect(
+        await links.pageOwned(other, {
+          search: link.code,
+          state: 'all',
+          sort: 'newest',
+          offset: 0,
+          limit: 25,
+          now: new Date(),
+          trendSince: new Date(),
+        }),
+      ).toEqual({ total: 0, links: [] });
 
       expect(await links.findOwned(owner, link.id)).toEqual(link);
       const retired = await db.select().from(retiredCodes).where(eq(retiredCodes.code, link.code));

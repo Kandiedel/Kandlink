@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { AliasField, TextField } from '../src/components/field/Field.tsx';
+import { AliasField, SelectField, TextField } from '../src/components/field/Field.tsx';
 
 afterEach(cleanup);
 
@@ -84,5 +84,31 @@ describe('AliasField', () => {
     expect(screen.getByRole('status')).toBe(status);
     expect(status.getAttribute('data-state')).toBe('unavailable');
     expect(describedText(screen.getByLabelText('Short code'))).toContain('Already taken.');
+  });
+});
+
+describe('SelectField', () => {
+  it('renders a labelled native select with its options and default value', () => {
+    render(
+      <SelectField
+        label="Sort"
+        name="sort"
+        defaultValue="clicks"
+        hint="Applies to all pages"
+        options={[
+          { value: 'newest', label: 'Newest first' },
+          { value: 'clicks', label: 'Most clicks' },
+        ]}
+      />,
+    );
+    const select = screen.getByLabelText<HTMLSelectElement>('Sort');
+    expect(select.tagName).toBe('SELECT');
+    expect(select.name).toBe('sort');
+    expect(select.value).toBe('clicks');
+    expect([...select.options].map((option) => option.textContent)).toEqual([
+      'Newest first',
+      'Most clicks',
+    ]);
+    expect(describedText(select)).toBe('Applies to all pages');
   });
 });

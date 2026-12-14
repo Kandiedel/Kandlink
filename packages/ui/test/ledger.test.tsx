@@ -78,6 +78,28 @@ describe('LinkLedger', () => {
     expect(screen.getByRole('button', { name: 'More for k7xQp2m' })).toBeTruthy();
   });
 
+  it('shows the title above the target when a link has one', () => {
+    render(
+      <LinkLedger
+        caption="Your links"
+        columns={columns}
+        rows={[
+          {
+            id: '3',
+            code: 'summer',
+            href: '/links/summer',
+            target: 'shop.example.com/sale',
+            title: 'Summer sale',
+            clicks: '12',
+            trend: [1, 2, 3],
+          },
+        ]}
+      />,
+    );
+    const cell = screen.getByText('Summer sale').closest('td');
+    expect(cell?.textContent).toBe('Summer saleshop.example.com/sale');
+  });
+
   it('mutes inactive links and shows their status as text', () => {
     renderLedger();
     const row = screen.getByRole('link', { name: 'old-promo' }).closest('tr');

@@ -4,6 +4,10 @@
  */
 import { randomUUID } from 'node:crypto';
 
+import { linkState } from './links.ts';
+import { utcDay } from '../clicks/visitors.ts';
+
+import type { ListedStoredLink, OwnedLinkPageQuery, StoredLinkPage } from './listing.ts';
 import type { CreateLinkResult, Link, LinkChanges, LinkRepository, NewLink } from './ports.ts';
 import type {
   LinkCacheInvalidation,
@@ -16,6 +20,8 @@ import type {
 export class InMemoryLinks implements LinkRepository, RedirectTargetSource {
   rows: Link[] = [];
   readonly retiredCodes = new Set<string>();
+  /** Clicks per link and UTC day, as stored by the redirect service. */
+  readonly clicks = new Map<string, Map<string, number>>();
 
   private readonly now: () => Date;
 
@@ -46,13 +52,55 @@ export class InMemoryLinks implements LinkRepository, RedirectTargetSource {
     return Promise.resolve(this.rows.find((row) => row.id === id && row.userId === userId) ?? null);
   }
 
-  listOwned(userId: string, { limit }: { readonly limit: number }) {
-    return Promise.resolve(
-      this.rows
-        .filter((row) => row.userId === userId)
-        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-        .slice(0, limit),
-    );
+  /** Adds clicks of a link on a day (`YYYY-MM-DD` or a date in that day). */
+  addClicks(linkId: string, day: string | Date, count = 1): void {
+    const key = typeof day === 'string' ? day : utcDay(day);
+    const days = this.clicks.get(linkId) ?? new Map<string, number>();
+    days.set(key, (days.get(key) ?? 0) + count);
+    this.clicks.set(linkId, days);
+  }
+
+  pageOwned(userId: string, query: OwnedLinkPageQuery): Promise<StoredLinkPage> {
+    const search = query.search?.toLowerCase() ?? null;
+    const since = utcDay(query.trendSince);
+    const matching: ListedStoredLink[] = this.rows
+      .filter((row) => row.userId === userId)
+      .filter(
+        (row) =>
+          search === null ||
+          [row.code, row.targetUrl, row.title ?? ''].some((text) =>
+            text.toLowerCase().includes(search),
+          ),
+      )
+      .filter((row) => query.state === 'all' || linkState(row, query.now) === query.state)
+      .map((row) => {
+        const days = [...(this.clicks.get(row.id) ?? new Map<string, number>())];
+        return {
+          ...row,
+          clicks: days.reduce((sum, [, clicks]) => sum + clicks, 0),
+          dailyClicks: days
+            .filter(([day]) => day >= since)
+            .map(([day, clicks]) => ({ day, clicks })),
+        };
+      });
+    const newest = (a: Link, b: Link) =>
+      b.createdAt.getTime() - a.createdAt.getTime() || b.id.localeCompare(a.id);
+    const order: Record<
+      OwnedLinkPageQuery['sort'],
+      (a: ListedStoredLink, b: ListedStoredLink) => number
+    > = {
+      newest,
+      oldest: (a, b) => newest(b, a),
+      clicks: (a, b) => b.clicks - a.clicks || newest(a, b),
+      // Like PostgreSQL with `lower(code), code COLLATE "C"`.
+      code: (a, b) =>
+        compare(a.code.toLowerCase(), b.code.toLowerCase()) || compare(a.code, b.code),
+    };
+    matching.sort(order[query.sort]);
+    return Promise.resolve({
+      total: matching.length,
+      links: matching.slice(query.offset, query.offset + query.limit),
+    });
   }
 
   updateOwned(userId: string, id: string, changes: LinkChanges) {
@@ -75,6 +123,10 @@ export class InMemoryLinks implements LinkRepository, RedirectTargetSource {
     this.retiredCodes.add(row.code);
     return Promise.resolve(true);
   }
+}
+
+function compare(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 /** A link cache in memory that records what was invalidated; `failing` makes it throw. */

@@ -1,3 +1,5 @@
+import type { OwnedLinkPageQuery, StoredLinkPage } from './listing.ts';
+
 /**
  * What the link services need from storage. `@kandlink/db` implements this with
  * PostgreSQL; unit tests use the in-memory version from `@kandlink/core/testing`.
@@ -51,8 +53,8 @@ export interface LinkRepository {
    */
   create(link: NewLink): Promise<CreateLinkResult>;
   findOwned(userId: string, id: string): Promise<Link | null>;
-  /** Newest first. */
-  listOwned(userId: string, options: { readonly limit: number }): Promise<Link[]>;
+  /** One page of the owner's links that match search and filter, with their clicks. */
+  pageOwned(userId: string, query: OwnedLinkPageQuery): Promise<StoredLinkPage>;
   updateOwned(userId: string, id: string, changes: LinkChanges): Promise<Link | null>;
   /** Deletes the link and its clicks and retires its code. `false` if there was none. */
   deleteOwned(userId: string, id: string): Promise<boolean>;
