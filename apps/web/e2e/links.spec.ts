@@ -68,7 +68,9 @@ test.describe('links', () => {
     const list = page.getByRole('region', { name: 'Your links' });
     await expect(list.getByText('1 link', { exact: true })).toBeVisible();
     await expect(list).toContainText(longUrl);
+    // The code in the ledger opens the page of the link on every screen.
     await list.getByRole('link', { name: code, exact: true }).click();
+    await expect(page).toHaveURL(/\/links\/[^/]+$/);
 
     // Pause it and change the target.
     await page.getByRole('link', { name: 'Edit link' }).click();
@@ -148,7 +150,7 @@ test.describe('links', () => {
     await signInConfirmed(page, account);
     await openNewLink(page);
     await shorten(page, 'https://example.com/stats');
-    await page.getByRole('link', { name: 'Statistics' }).click();
+    await page.getByRole('main').getByRole('link', { name: 'Statistics' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Statistics' })).toBeVisible();
     await expect(page.getByRole('link', { name: '30 days' })).toHaveAttribute(
       'aria-current',
@@ -363,6 +365,54 @@ test.describe('dashboard actions', () => {
   });
 });
 
+test.describe('statistics overview', () => {
+  test('shows the overview of all links in its own section', async ({ page, account }) => {
+    await signInConfirmed(page, account);
+    await openNewLink(page);
+    await shorten(page, 'https://example.com/overview');
+    await page.goto('/');
+    const statistics = page.getByRole('link', { name: 'Statistics', exact: true });
+    await statistics.filter({ visible: true }).click();
+    await expect(page).toHaveURL(/\/stats$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Statistics' })).toBeVisible();
+    await expect(
+      page.getByText('None of your links was clicked in this time range.'),
+    ).toBeVisible();
+  });
+
+  test('previews a link when its row is clicked', async ({ page, account, isMobile }) => {
+    test.skip(isMobile, 'Phones have no room for the preview; the row opens the link page.');
+    await signInConfirmed(page, account);
+    await openNewLink(page);
+    await shorten(page, 'https://example.com/preview');
+    await page.goto('/');
+    const target = page
+      .getByRole('table')
+      .getByRole('cell', { name: 'https://example.com/preview' });
+    await target.click();
+    const preview = page.getByRole('complementary', { name: /^Preview:/ });
+    await expect(preview).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(preview.getByRole('link', { name: 'Statistics' })).toBeVisible();
+    await preview.getByRole('button', { name: 'Close' }).click();
+    await expect(preview).toHaveCount(0);
+    await target.click();
+    await expect(preview).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(preview).toHaveCount(0);
+  });
+
+  test('opens the page of a link from its row', async ({ page, account }) => {
+    await signInConfirmed(page, account);
+    await openNewLink(page);
+    await shorten(page, 'https://example.com/row');
+    await page.goto('/');
+    await page.getByRole('table').getByRole('cell').getByRole('link').first().click();
+    await expect(page).toHaveURL(/\/links\/[^/]+$/);
+    await expect(page.getByRole('region', { name: 'Short link' })).toBeVisible();
+  });
+});
+
 test.describe('links without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 
@@ -406,7 +456,7 @@ test.describe('links without JavaScript', () => {
     await signInConfirmed(page, account);
     await openNewLink(page);
     await shorten(page, 'https://example.com/stats-without-script');
-    await page.getByRole('link', { name: 'Statistics' }).click();
+    await page.getByRole('main').getByRole('link', { name: 'Statistics' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Statistics' })).toBeVisible();
     await expect(page.getByText('No clicks in this time range yet.')).toBeVisible();
     await page.getByRole('link', { name: '24 hours' }).click();
@@ -445,7 +495,14 @@ test.describe('links layout', () => {
       `https://example.com/${'a-very-long-segment-without-any-break/'.repeat(8)}end`,
     );
     const linkPage = page.url();
-    const paths = ['/', '/links/new', '/account', linkPage, `${linkPage.split('?')[0] ?? ''}/edit`];
+    const paths = [
+      '/',
+      '/stats',
+      '/links/new',
+      '/account',
+      linkPage,
+      `${linkPage.split('?')[0] ?? ''}/edit`,
+    ];
     paths.push(`${linkPage.split('?')[0] ?? ''}/delete`, `${linkPage.split('?')[0] ?? ''}/stats`);
     for (const path of paths) {
       await page.goto(path);

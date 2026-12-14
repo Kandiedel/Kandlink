@@ -49,9 +49,25 @@ export interface StoredStatistics {
   }[];
 }
 
-/** Reads the statistics of one link. Ownership is checked before, by the service. */
+/** Whose clicks to read: one link, or every link of one user. */
+export type StatisticsScope = { readonly linkId: string } | { readonly userId: string };
+
+/** A link of the user with its clicks in a window, for the overview. */
+export interface TopLink {
+  readonly id: string;
+  readonly code: string;
+  readonly title: string | null;
+  readonly clicks: number;
+}
+
+/**
+ * Reads click statistics. Ownership of a single link is checked before, by the service; a
+ * user scope only ever covers that user's own links.
+ */
 export interface ClickStatisticsRepository {
-  read(linkId: string, window: StatisticsWindow): Promise<StoredStatistics>;
+  read(scope: StatisticsScope, window: StatisticsWindow): Promise<StoredStatistics>;
+  /** The user's links with the most clicks in the window (none without clicks), most first. */
+  topLinks(userId: string, window: StatisticsWindow, limit: number): Promise<readonly TopLink[]>;
 }
 
 export type StatisticsUnit = 'hour' | 'day' | 'week';
@@ -86,9 +102,16 @@ export interface LinkStatistics {
   readonly breakdowns: Readonly<Record<StatisticsDimension, Breakdown>>;
 }
 
+/** The statistics of all of a user's links together, with the most clicked ones. */
+export interface AccountStatistics extends LinkStatistics {
+  readonly topLinks: readonly TopLink[];
+}
+
 export interface LinkStatisticsService {
   /** Throws `NotFoundError` for unknown IDs and for links of other users alike. */
   get(user: AccountUser, linkId: string, range: StatisticsRange): Promise<LinkStatistics>;
+  /** All links of the user together. */
+  overview(user: AccountUser, range: StatisticsRange): Promise<AccountStatistics>;
 }
 
 export interface LinkStatisticsServiceOptions {
@@ -100,6 +123,8 @@ export interface LinkStatisticsServiceOptions {
 
 /** Values shown per breakdown; the rest is added up as "other". */
 export const breakdownSize = 8;
+/** Links listed in the overview. */
+export const topLinksSize = 5;
 /** With more days than this, "all time" is shown per week instead of per day. */
 export const maxDailyBuckets = 92;
 
@@ -111,24 +136,49 @@ export function createLinkStatisticsService({
   statistics,
   now = () => new Date(),
 }: LinkStatisticsServiceOptions): LinkStatisticsService {
-  return {
-    async get(user, linkId, range) {
-      const link = await links.get(user, linkId);
-      if (link.userId !== user.id) {
-        throw new NotFoundError('link');
-      }
-      const at = now();
-      const window = windowOf(range, at);
-      const stored = await statistics.read(link.id, window);
-      const plan = planBuckets(range, window, at, link.createdAt, stored.periods);
-      return {
+  async function summarize(
+    range: StatisticsRange,
+    scope: StatisticsScope,
+    at: Date,
+    since: Date,
+  ): Promise<{ readonly statistics: LinkStatistics; readonly window: StatisticsWindow }> {
+    const window = windowOf(range, at);
+    const stored = await statistics.read(scope, window);
+    const plan = planBuckets(range, window, at, since, stored.periods);
+    return {
+      window,
+      statistics: {
         range,
         unit: plan.unit,
         clicks: stored.clicks,
         uniqueVisitors: stored.uniqueVisitors,
         buckets: fillBuckets(plan, stored.periods),
         breakdowns: breakdownsOf(stored.breakdowns),
-      };
+      },
+    };
+  }
+
+  return {
+    async get(user, linkId, range) {
+      const link = await links.get(user, linkId);
+      if (link.userId !== user.id) {
+        throw new NotFoundError('link');
+      }
+      const { statistics: result } = await summarize(
+        range,
+        { linkId: link.id },
+        now(),
+        link.createdAt,
+      );
+      return result;
+    },
+
+    async overview(user, range) {
+      const at = now();
+      // "All time" starts with the first click; an account without clicks shows a week.
+      const { statistics: result, window } = await summarize(range, { userId: user.id }, at, at);
+      const top = await statistics.topLinks(user.id, window, topLinksSize);
+      return { ...result, topLinks: top };
     },
   };
 }

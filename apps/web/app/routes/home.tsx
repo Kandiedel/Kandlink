@@ -9,6 +9,7 @@ import {
   SearchField,
   SegmentedNav,
   SelectField,
+  cx,
 } from '@kandlink/ui';
 import { useEffect, useRef, useState } from 'react';
 import { Form, Link, useNavigate } from 'react-router';
@@ -20,6 +21,7 @@ import {
   QrCodeDialog,
   ShortcutsDialog,
 } from '../components/links/LinkDialogs.tsx';
+import { LinkPreview } from '../components/links/LinkPreview.tsx';
 import { useCopyLink } from '../components/links/useCopyLink.ts';
 import { ledgerShortcutKeys, useLedgerShortcuts } from '../components/links/useLedgerShortcuts.ts';
 import { RouterLink, StayingLink } from '../components/RouterLink.tsx';
@@ -102,6 +104,28 @@ function closeOwningPopover(element: HTMLElement) {
   element.closest<HTMLElement>('[popover]')?.hidePopover();
 }
 
+/** From this width on, the selected link is previewed next to the ledger. */
+const previewMedia = '(width >= 64rem)';
+
+/**
+ * The row that a click on the ledger selects: a primary click on a wide screen, anywhere in
+ * the row except on its links, buttons and menu (those keep doing what they do), and not the
+ * end of selecting text.
+ */
+function clickedRow(event: MouseEvent<HTMLElement>): Element | null {
+  const { target } = event;
+  if (
+    event.button !== 0 ||
+    !(target instanceof Element) ||
+    target.closest('a, button, input, select, textarea, label, summary, [popover]') !== null ||
+    (window.getSelection()?.toString() ?? '') !== '' ||
+    !window.matchMedia(previewMedia).matches
+  ) {
+    return null;
+  }
+  return target.closest('tbody tr');
+}
+
 /**
  * The dashboard: the user's links as a ledger with clicks and a 14-day trend, with search,
  * filter, sorting and pages. Every option is part of the URL, so it works without
@@ -161,6 +185,27 @@ function Dashboard({ loaderData }: Pick<Route.ComponentProps, 'loaderData'>) {
     openDialog(next, event.currentTarget);
   };
   const linkById = (id: string) => links.find((link) => link.id === id);
+  const selectedLink = selectedId === null ? undefined : linkById(selectedId);
+
+  // Escape closes the preview, unless a dialog or a menu takes it first.
+  useEffect(() => {
+    if (selectedId === null) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.key === 'Escape' &&
+        !event.defaultPrevented &&
+        document.querySelector('dialog[open], :popover-open') === null
+      ) {
+        setSelectedId(null);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [selectedId]);
 
   useLedgerShortcuts({
     ledger: ledgerRef,
@@ -393,19 +438,44 @@ function Dashboard({ loaderData }: Pick<Route.ComponentProps, 'loaderData'>) {
               {t('links.list.noMatchBody')}
             </EmptyState>
           ) : (
-            <div ref={ledgerRef}>
-              <LinkLedger
-                caption={t('links.list.title')}
-                columns={{
-                  code: t('links.list.columns.code'),
-                  target: t('links.list.columns.target'),
-                  trend: t('links.list.columns.trend'),
-                  clicks: t('links.list.columns.clicks'),
-                  actions: t('links.list.columns.actions'),
+            <div className={cx(styles.workspace, selectedLink !== undefined && styles.withPreview)}>
+              {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- A click in a row selects it for the preview; on the keyboard, j and k do the same. */}
+              <div
+                ref={ledgerRef}
+                className={cx(styles.ledger, hydrated && styles.selectable)}
+                onClick={(event) => {
+                  const row = clickedRow(event);
+                  const rows = [...(ledgerRef.current?.querySelectorAll('tbody tr') ?? [])];
+                  const id = row === null ? undefined : links[rows.indexOf(row)]?.id;
+                  if (id !== undefined) {
+                    setSelectedId((current) => (current === id ? null : id));
+                  }
                 }}
-                rows={rows}
-                linkComponent={RouterLink}
-              />
+              >
+                <LinkLedger
+                  caption={t('links.list.title')}
+                  columns={{
+                    code: t('links.list.columns.code'),
+                    target: t('links.list.columns.target'),
+                    trend: t('links.list.columns.trend'),
+                    clicks: t('links.list.columns.clicks'),
+                    actions: t('links.list.columns.actions'),
+                  }}
+                  rows={rows}
+                  linkComponent={RouterLink}
+                />
+              </div>
+              {selectedLink === undefined ? null : (
+                <LinkPreview
+                  link={selectedLink}
+                  onCopy={() => {
+                    copy(selectedLink);
+                  }}
+                  onClose={() => {
+                    setSelectedId(null);
+                  }}
+                />
+              )}
             </div>
           )}
           {loaderData.pageCount > 1 ? (

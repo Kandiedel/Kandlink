@@ -182,3 +182,72 @@ describe('link statistics', () => {
     },
   );
 });
+
+describe('account statistics', () => {
+  function overviewSetup() {
+    const links = new InMemoryLinks(() => now);
+    const linkService = createLinkService({
+      links,
+      policy: { ownHostnames: ['short.example'], blockedDomains: [] },
+    });
+    const statistics = new InMemoryClickStatistics(links);
+    const service = createLinkStatisticsService({
+      links: linkService,
+      statistics,
+      now: () => now,
+    });
+    const create = (owner: AccountUser, title: string | null = null) =>
+      linkService.create(owner, {
+        targetUrl: 'https://example.com/',
+        ...(title === null ? {} : { title }),
+      });
+    const click = (linkId: string, at: number, visitor = 'a') => {
+      statistics.add({ linkId, clickedAt: new Date(at), visitor, deviceType: 'desktop' });
+    };
+    return { service, create, click };
+  }
+
+  it('adds up the clicks of all own links and lists the most clicked ones', async () => {
+    const { service, create, click } = overviewSetup();
+    const first = await create(finn, 'First');
+    const second = await create(finn);
+    const quiet = await create(finn);
+    const foreign = await create(mallory);
+    click(first.id, now.getTime());
+    click(second.id, now.getTime(), 'b');
+    click(second.id, now.getTime() - dayMs, 'b');
+    click(foreign.id, now.getTime());
+    click(foreign.id, now.getTime());
+    const stats = await service.overview(finn, '7d');
+    expect(stats.clicks).toBe(3);
+    expect(stats.uniqueVisitors).toBe(3);
+    expect(stats.buckets.map((bucket) => bucket.clicks)).toEqual([0, 0, 0, 0, 0, 1, 2]);
+    expect(stats.topLinks).toEqual([
+      { id: second.id, code: second.code, title: null, clicks: 2 },
+      { id: first.id, code: first.code, title: 'First', clicks: 1 },
+    ]);
+    expect(stats.topLinks.some((link) => link.id === quiet.id || link.id === foreign.id)).toBe(
+      false,
+    );
+  });
+
+  it('counts only the clicks of the range for the top links', async () => {
+    const { service, create, click } = overviewSetup();
+    const old = await create(finn);
+    const recent = await create(finn);
+    click(old.id, now.getTime() - 3 * dayMs);
+    click(old.id, now.getTime() - 3 * dayMs);
+    click(recent.id, now.getTime() - hourMs);
+    const day = await service.overview(finn, '24h');
+    expect(day.topLinks.map((link) => link.id)).toEqual([recent.id]);
+    const week = await service.overview(finn, '7d');
+    expect(week.topLinks.map((link) => link.id)).toEqual([old.id, recent.id]);
+  });
+
+  it('is empty for an account without clicks', async () => {
+    const { service } = overviewSetup();
+    const stats = await service.overview(mallory, 'all');
+    expect(stats).toMatchObject({ clicks: 0, uniqueVisitors: 0, topLinks: [] });
+    expect(stats.buckets).toHaveLength(7);
+  });
+});

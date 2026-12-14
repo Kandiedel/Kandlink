@@ -9,8 +9,8 @@ import { RouterLink } from './RouterLink.tsx';
 import type { AppNavItem } from '@kandlink/ui';
 import type { ReactNode } from 'react';
 
-/** The sections of the app. Statistics, API keys and settings join in their steps. */
-export type AppSection = 'links' | 'account';
+/** The sections of the app. API keys and settings join in their steps. */
+export type AppSection = 'links' | 'stats' | 'account';
 
 export interface AppShellProps {
   readonly brandName: string;
@@ -32,6 +32,7 @@ export function AppShell({ brandName, username, pageTitle, section, children }: 
   const { t } = useTranslator();
   const items: AppNavItem[] = [
     { id: 'links', href: '/', label: t('nav.links'), current: section === 'links' },
+    { id: 'stats', href: '/stats', label: t('nav.stats'), current: section === 'stats' },
     { id: 'account', href: '/account', label: t('nav.account'), current: section === 'account' },
   ];
   const brand = (

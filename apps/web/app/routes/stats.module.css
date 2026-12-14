@@ -1,0 +1,24 @@
+/* The statistics of all links. */
+
+.page {
+  display: grid;
+  gap: var(--space-6);
+  max-width: 64rem;
+}
+
+.title {
+  font-size: var(--text-h1-size);
+  line-height: var(--text-h1-line-height);
+  letter-spacing: var(--text-h1-tracking);
+}
+
+.section {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.sectionTitle {
+  font-size: var(--text-h3-size);
+  line-height: var(--text-h3-line-height);
+  letter-spacing: var(--text-h3-tracking);
+}

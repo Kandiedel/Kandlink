@@ -19,9 +19,11 @@ export {
   planBuckets,
   statisticsDimensions,
   statisticsRanges,
+  topLinksSize,
   windowOf,
 } from './statistics.ts';
 export type {
+  AccountStatistics,
   Breakdown,
   BreakdownEntry,
   ClickStatisticsRepository,
@@ -31,7 +33,9 @@ export type {
   StatisticsBucket,
   StatisticsDimension,
   StatisticsRange,
+  StatisticsScope,
   StatisticsUnit,
   StatisticsWindow,
   StoredStatistics,
+  TopLink,
 } from './statistics.ts';

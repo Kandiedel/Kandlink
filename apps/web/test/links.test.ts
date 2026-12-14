@@ -576,6 +576,65 @@ describe('statistics', () => {
   });
 });
 
+describe('statistics overview', () => {
+  function click(linkId: string, minutesAgo: number) {
+    auth.clicks.add({
+      linkId,
+      clickedAt: new Date(Date.now() - minutesAgo * 60_000),
+      visitor: `visitor-${String(minutesAgo)}`,
+      referrer: 'news.example.org',
+      deviceType: 'mobile',
+      browser: 'Firefox',
+    });
+  }
+
+  /** Finn's clicked link and Mia's, so every page can show that only one of them counts. */
+  async function twoAccounts() {
+    const finn = await signedIn('finn');
+    const finnsLink = await createLink(finn, { title: 'Finns link' });
+    const mia = await signedIn('mia');
+    const miasLink = await createLink(mia, { title: 'Mias link' });
+    click(finnsLink, 5);
+    click(finnsLink, 6);
+    click(miasLink, 7);
+    return { finn, finnsLink, mia, miasLink };
+  }
+
+  it('counts only the links of the signed-in user', async () => {
+    const { finn, finnsLink } = await twoAccounts();
+    const response = await finn.browser.get('/stats');
+    expect(response.status).toBe(200);
+    const page = await response.text();
+    expect(page).toContain('Clicks on all links per day, last 30 days');
+    expect(page).toContain('Most clicked links');
+    expect(page).toContain(`href="/links/${finnsLink}/stats"`);
+    expect(page).toContain('2 clicks');
+    expect(page).not.toContain('Mias link');
+    expect(page).toContain('href="/stats"');
+  });
+
+  it('switches the time range through the URL', async () => {
+    const { finn } = await twoAccounts();
+    const page = await (await finn.browser.get('/stats?range=24h')).text();
+    expect(page).toContain('Clicks on all links per hour, last 24 hours');
+  });
+
+  it('says so when no link was clicked', async () => {
+    const finn = await signedIn('finn');
+    await createLink(finn);
+    const page = await (await finn.browser.get('/stats')).text();
+    expect(page).toContain('None of your links was clicked in this time range.');
+  });
+
+  it('sends visitors who are not signed in to the sign-in page', async () => {
+    const response = await new Browser(handle).get('/stats');
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe(
+      `/login?redirectTo=${encodeURIComponent('/stats')}`,
+    );
+  });
+});
+
 describe('account page', () => {
   it('shows who is signed in and the way to sign out', async () => {
     const finn = await signedIn('finn');

@@ -309,6 +309,10 @@ a root middleware, so no action can opt out:
   the page answers 404 like for a missing link. The statistics only show what is stored
   (counts per hour, day, referrer host, country, device class, browser and system), never
   single clicks. Covered by unit and server-side tests for every time range.
+- **Statistics overview:** the overview (`/stats`) reads clicks only of links whose
+  `user_id` is the signed-in user, in the same query that sums them, and lists the most
+  clicked of those links only. Covered by unit, integration and server-side tests with a
+  second account.
 
 ### Redirect service (in place)
 

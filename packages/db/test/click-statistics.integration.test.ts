@@ -26,7 +26,7 @@ afterAll(async () => {
   await app.close();
 });
 
-async function createLink(): Promise<string> {
+async function createUser(): Promise<string> {
   const suffix = randomUUID().slice(0, 8);
   const [user] = await app.db
     .insert(users)
@@ -37,8 +37,13 @@ async function createLink(): Promise<string> {
     })
     .returning({ id: users.id });
   createdUsers.push(user?.id ?? '');
+  return user?.id ?? '';
+}
+
+/** A link of the given user, or of a new one. */
+async function createLink(userId?: string): Promise<string> {
   const result = await links.create({
-    userId: user?.id ?? '',
+    userId: userId ?? (await createUser()),
     code: generateCode(),
     isAlias: false,
     targetUrl: 'https://example.org/target',
@@ -99,10 +104,13 @@ describe('click statistics', () => {
     await addClick(linkId, '2026-12-17T14:10:00Z', { visitor: 2 });
     await addClick(linkId, '2026-12-17T14:20:00Z', { visitor: 2 });
     await addClick(linkId, '2026-12-16T12:00:00Z');
-    const stats = await statistics.read(linkId, {
-      unit: 'hour',
-      since: new Date('2026-12-16T15:00:00Z'),
-    });
+    const stats = await statistics.read(
+      { linkId },
+      {
+        unit: 'hour',
+        since: new Date('2026-12-16T15:00:00Z'),
+      },
+    );
     expect(stats.clicks).toBe(3);
     expect(stats.uniqueVisitors).toBe(2);
     expect(stats.periods).toEqual([
@@ -124,7 +132,7 @@ describe('click statistics', () => {
     await addClick(linkId, '2026-12-17T23:59:59Z', { country: 'DE', visitor: 3 });
     await addClick(linkId, '2026-12-18T00:00:00Z', { visitor: 3 });
 
-    const recent = await statistics.read(linkId, { unit: 'day', sinceDay: '2026-12-10' });
+    const recent = await statistics.read({ linkId }, { unit: 'day', sinceDay: '2026-12-10' });
     expect(recent.clicks).toBe(6);
     expect(recent.uniqueVisitors).toBe(2 + 1 + 1 + 1);
     expect(recent.periods).toEqual([
@@ -142,7 +150,7 @@ describe('click statistics', () => {
       ]),
     );
 
-    const all = await statistics.read(linkId, { unit: 'day', sinceDay: null });
+    const all = await statistics.read({ linkId }, { unit: 'day', sinceDay: null });
     expect(all.clicks).toBe(11);
     expect(all.periods[0]).toEqual({ period: '2026-09-01', clicks: 5 });
   });
@@ -155,7 +163,10 @@ describe('click statistics', () => {
       browser: 'Safari',
     });
     await addClick(linkId, '2026-12-17T11:00:00Z');
-    const { breakdowns } = await statistics.read(linkId, { unit: 'day', sinceDay: '2026-12-17' });
+    const { breakdowns } = await statistics.read(
+      { linkId },
+      { unit: 'day', sinceDay: '2026-12-17' },
+    );
     const sorted = [...breakdowns].sort((a, b) =>
       `${a.dimension}|${a.value}`.localeCompare(`${b.dimension}|${b.value}`),
     );
@@ -176,7 +187,7 @@ describe('click statistics', () => {
     const other = await createLink();
     await addClick(other, '2026-12-17T10:00:00Z');
     await addAggregate(other, '2026-09-01', { clicks: 5, uniqueVisitors: 4, country: { DE: 5 } });
-    expect(await statistics.read(linkId, { unit: 'day', sinceDay: null })).toEqual({
+    expect(await statistics.read({ linkId }, { unit: 'day', sinceDay: null })).toEqual({
       clicks: 0,
       uniqueVisitors: 0,
       periods: [],
@@ -186,7 +197,59 @@ describe('click statistics', () => {
 
   it('refuses a malformed day', async () => {
     await expect(
-      statistics.read(randomUUID(), { unit: 'day', sinceDay: "2026-12-01' OR 1=1" }),
+      statistics.read({ linkId: randomUUID() }, { unit: 'day', sinceDay: "2026-12-01' OR 1=1" }),
     ).rejects.toThrow(RangeError);
+  });
+});
+
+describe('account statistics', () => {
+  it('adds up the clicks of all links of the user and of no one else', async () => {
+    const userId = await createUser();
+    const first = await createLink(userId);
+    const second = await createLink(userId);
+    const foreign = await createLink();
+    await addClick(first, '2026-12-17T10:00:00Z');
+    await addClick(second, '2026-12-17T11:00:00Z', { visitor: 2 });
+    await addAggregate(second, '2026-09-01', { clicks: 5, uniqueVisitors: 4, country: { DE: 5 } });
+    await addClick(foreign, '2026-12-17T10:00:00Z');
+    await addAggregate(foreign, '2026-09-01', { clicks: 7, uniqueVisitors: 7, country: { AT: 7 } });
+
+    const all = await statistics.read({ userId }, { unit: 'day', sinceDay: null });
+    expect(all.clicks).toBe(7);
+    expect(all.uniqueVisitors).toBe(2 + 4);
+    expect(all.periods).toEqual([
+      { period: '2026-09-01', clicks: 5 },
+      { period: '2026-12-17', clicks: 2 },
+    ]);
+    expect(all.breakdowns.some((row) => row.value === 'AT')).toBe(false);
+
+    const hours = await statistics.read(
+      { userId },
+      { unit: 'hour', since: new Date('2026-12-17T00:00:00Z') },
+    );
+    expect(hours.clicks).toBe(2);
+  });
+
+  it('lists the most clicked links of the user in the window', async () => {
+    const userId = await createUser();
+    const busy = await createLink(userId);
+    const quiet = await createLink(userId);
+    await createLink(userId);
+    const foreign = await createLink();
+    await addClick(quiet, '2026-12-17T10:00:00Z');
+    await addAggregate(busy, '2026-09-01', { clicks: 5, uniqueVisitors: 4, country: { DE: 5 } });
+    await addClick(foreign, '2026-12-17T10:00:00Z');
+    await addClick(foreign, '2026-12-17T10:00:00Z');
+
+    const all = await statistics.topLinks(userId, { unit: 'day', sinceDay: null }, 5);
+    expect(all.map((link) => [link.id, link.clicks])).toEqual([
+      [busy, 5],
+      [quiet, 1],
+    ]);
+    expect(all[0]).toMatchObject({ title: null });
+
+    const recent = await statistics.topLinks(userId, { unit: 'day', sinceDay: '2026-12-01' }, 5);
+    expect(recent.map((link) => link.id)).toEqual([quiet]);
+    expect(await statistics.topLinks(userId, { unit: 'day', sinceDay: null }, 1)).toHaveLength(1);
   });
 });

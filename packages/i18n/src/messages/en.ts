@@ -130,6 +130,7 @@ export const en = {
   nav: {
     label: 'App',
     links: 'Links',
+    stats: 'Statistics',
     account: 'Account',
   },
   account: {
@@ -139,6 +140,20 @@ export const en = {
     username: 'Username',
     signOutTitle: 'Sign out',
     signOutBody: 'Ends the session on this device. Your other devices stay signed in.',
+  },
+  stats: {
+    title: 'Statistics',
+    chartTitle: {
+      '24h': 'Clicks on all links per hour, last 24 hours',
+      '7d': 'Clicks on all links per day, last 7 days',
+      '30d': 'Clicks on all links per day, last 30 days',
+      all: 'Clicks on all links per day',
+    },
+    chartTitleWeeks: 'Clicks on all links per week',
+    empty: 'None of your links was clicked in this time range.',
+    topTitle: 'Most clicked links',
+    topEmpty: 'No clicks yet.',
+    topClicks: plural({ one: '{count} click', other: '{count} clicks' }),
   },
   home: {
     title: 'Links',
@@ -286,6 +301,14 @@ export const en = {
       enter: 'Enter',
       escape: 'Esc',
     },
+    preview: {
+      label: 'Preview:',
+      close: 'Close',
+      clicks: 'Total clicks',
+      recent: 'Last 14 days',
+      details: 'Details',
+      statistics: 'Statistics',
+    },
     ticket: {
       short: 'Short link',
       long: 'Long URL',
@@ -340,6 +363,7 @@ export const en = {
       },
       chartTitleWeeks: 'Clicks per week since the link was created',
       clicks: 'Clicks',
+      clickCount: plural({ one: '{count} click', other: '{count} clicks' }),
       visitors: 'Visitors per day, added up',
       visitorsHint:
         'Someone who clicks on two days counts twice. Visitors are not tracked across days.',
@@ -348,6 +372,7 @@ export const en = {
         day: 'Day',
         week: 'Week from',
       },
+      weekOf: 'Week from {date}',
       showTable: 'Show as table',
       utcDays: 'Days and weeks follow UTC.',
       utcHours: 'Hours in UTC.',

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { BarChart } from '../src/components/chart/BarChart.tsx';
@@ -58,9 +58,12 @@ describe('BarChart', () => {
   }
 
   it('scales bars to the largest value', () => {
-    renderChart();
-    const svg = screen.getByRole('img', { name: 'Clicks, 3 days' });
-    const heights = [...svg.querySelectorAll('rect')].map((rect) => rect.getAttribute('height'));
+    const { container } = renderChart();
+    const svg = container.querySelector('svg');
+    expect(svg?.getAttribute('aria-hidden')).toBe('true');
+    const heights = [...(svg?.querySelectorAll('rect') ?? [])].map((rect) =>
+      rect.getAttribute('height'),
+    );
     expect(heights).toEqual(['0.8', '0', '99']);
   });
 
@@ -100,5 +103,81 @@ describe('BarChart', () => {
   it('has no axis labels unless asked', () => {
     const { container } = renderChart();
     expect(container.querySelector('p')).toBeNull();
+  });
+
+  it('lists every bar with its period and value as tooltip text', () => {
+    render(
+      <BarChart
+        title="Clicks, 2 days"
+        data={[
+          { label: 'Mon', value: 1, tooltipLabel: 'Monday, 14 December', tooltipValue: '1 click' },
+          { label: 'Tue', value: 1200, displayValue: '1,200' },
+        ]}
+        tableToggleLabel="Show as table"
+        columnLabels={{ label: 'Day', value: 'Clicks' }}
+      />,
+    );
+    const items = screen.getAllByRole('listitem');
+    expect(screen.getByRole('list', { name: 'Clicks, 2 days' })).toBeDefined();
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Monday, 14 December: 1 click',
+      'Tue: 1,200',
+    ]);
+    expect(items[0]?.querySelector('[class*="tooltip"]')).not.toBeNull();
+  });
+
+  /** The bar columns, which the tooltip tests press keys on. */
+  function columns() {
+    const items = screen.getAllByRole('listitem');
+    return {
+      items,
+      at: (index: number): HTMLElement => {
+        const item = items[index];
+        if (item === undefined) {
+          throw new Error(`No column ${String(index)}`);
+        }
+        return item;
+      },
+    };
+  }
+
+  it('is one tab stop that the arrow keys, Home and End move along', () => {
+    renderChart(2);
+    const { items, at } = columns();
+    const tabStops = () => items.map((item) => item.getAttribute('tabindex'));
+    expect(tabStops()).toEqual(['-1', '-1', '0']);
+    at(2).focus();
+    fireEvent.keyDown(at(2), { key: 'ArrowLeft' });
+    expect(document.activeElement).toBe(items[1]);
+    expect(tabStops()).toEqual(['-1', '0', '-1']);
+    fireEvent.keyDown(at(1), { key: 'Home' });
+    expect(document.activeElement).toBe(items[0]);
+    fireEvent.keyDown(at(0), { key: 'ArrowLeft' });
+    expect(document.activeElement).toBe(items[0]);
+    fireEvent.keyDown(at(0), { key: 'End' });
+    expect(document.activeElement).toBe(items[2]);
+  });
+
+  it('hides the tooltip on Escape until the focus moves', () => {
+    renderChart();
+    const list = screen.getByRole('list');
+    const { at } = columns();
+    at(2).focus();
+    fireEvent.keyDown(at(2), { key: 'Escape' });
+    expect(list.getAttribute('class')).toContain('dismissed');
+    fireEvent.keyDown(at(2), { key: 'ArrowLeft' });
+    expect(list.getAttribute('class')).not.toContain('dismissed');
+  });
+
+  it('highlights only the bar under the pointer', () => {
+    const { container } = renderChart();
+    const { at } = columns();
+    const rectClass = (index: number) =>
+      container.querySelectorAll('rect')[index]?.getAttribute('class') ?? '';
+    fireEvent.pointerEnter(at(1));
+    expect(rectClass(1)).toContain('hovered');
+    expect(rectClass(0)).not.toContain('hovered');
+    fireEvent.pointerLeave(at(1));
+    expect(rectClass(1)).not.toContain('hovered');
   });
 });

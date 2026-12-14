@@ -130,6 +130,7 @@ export const de = {
   nav: {
     label: 'App',
     links: 'Links',
+    stats: 'Statistik',
     account: 'Konto',
   },
   account: {
@@ -139,6 +140,20 @@ export const de = {
     username: 'Benutzername',
     signOutTitle: 'Abmelden',
     signOutBody: 'Beendet die Sitzung auf diesem Gerät. Deine anderen Geräte bleiben angemeldet.',
+  },
+  stats: {
+    title: 'Statistik',
+    chartTitle: {
+      '24h': 'Klicks auf alle Links pro Stunde, letzte 24 Stunden',
+      '7d': 'Klicks auf alle Links pro Tag, letzte 7 Tage',
+      '30d': 'Klicks auf alle Links pro Tag, letzte 30 Tage',
+      all: 'Klicks auf alle Links pro Tag',
+    },
+    chartTitleWeeks: 'Klicks auf alle Links pro Woche',
+    empty: 'In diesem Zeitraum wurde keiner deiner Links geklickt.',
+    topTitle: 'Meistgeklickte Links',
+    topEmpty: 'Noch keine Klicks.',
+    topClicks: plural({ one: '{count} Klick', other: '{count} Klicks' }),
   },
   home: {
     title: 'Links',
@@ -287,6 +302,14 @@ export const de = {
       enter: 'Enter',
       escape: 'Esc',
     },
+    preview: {
+      label: 'Vorschau:',
+      close: 'Schließen',
+      clicks: 'Klicks gesamt',
+      recent: 'Letzte 14 Tage',
+      details: 'Details',
+      statistics: 'Statistik',
+    },
     ticket: {
       short: 'Kurzlink',
       long: 'Lange URL',
@@ -341,6 +364,7 @@ export const de = {
       },
       chartTitleWeeks: 'Klicks pro Woche seit Erstellung des Links',
       clicks: 'Klicks',
+      clickCount: plural({ one: '{count} Klick', other: '{count} Klicks' }),
       visitors: 'Besuchende pro Tag, summiert',
       visitorsHint:
         'Wer an zwei Tagen klickt, zählt doppelt. Besuche werden nicht über Tage hinweg verfolgt.',
@@ -349,6 +373,7 @@ export const de = {
         day: 'Tag',
         week: 'Woche ab',
       },
+      weekOf: 'Woche ab {date}',
       showTable: 'Als Tabelle zeigen',
       utcDays: 'Tage und Wochen richten sich nach UTC.',
       utcHours: 'Stunden in UTC.',

@@ -39,7 +39,7 @@ export function createTestAuth(
   const mail = new RecordingMailQueue();
   const tokens = new InMemoryUserTokens(users, sessions);
   const links = new InMemoryLinks();
-  const clicks = new InMemoryClickStatistics();
+  const clicks = new InMemoryClickStatistics(links);
   const linkService = createLinkService({
     links,
     policy: {

@@ -259,8 +259,7 @@ Base components are built in step 6. Each one defines these states, in both them
   dot (active), ring (expired), dash (disabled), diamond (blocked), slash (alias).
 - **Link ledger:** dense table on desktop with a sparkline per row. On small screens each row
   becomes a stacked entry with code and clicks first.
-- **Ticket:** selected link (desktop side panel and inline on mobile), link detail header with
-  QR code stub.
+- **Ticket:** link detail header with QR code stub.
 - **Tabs / segmented control** for time ranges (24 h, 7 days, 30 days, all time).
 - **Menu** for row actions, with keyboard hints. Built on the Popover API as a disclosure with
   buttons and links (not an ARIA `menu`), so it opens and every item is reachable with Tab

@@ -112,3 +112,33 @@
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
+
+/* The ledger and, once a row is selected on a wide screen, the preview of its link. */
+.workspace {
+  display: grid;
+  gap: var(--space-6);
+  align-items: start;
+  min-width: 0;
+}
+
+.ledger {
+  min-width: 0;
+}
+
+/* Rows can be selected by a click once JavaScript runs, and only where the preview fits. */
+@media (width >= 64rem) {
+  .selectable tbody tr {
+    cursor: pointer;
+  }
+
+  .withPreview {
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem);
+  }
+}
+
+/* Phones have no room for the preview; a tap on a row's link opens its page. */
+@media (width < 64rem) {
+  .workspace > aside {
+    display: none;
+  }
+}
