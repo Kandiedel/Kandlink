@@ -167,6 +167,15 @@ Clicks are written in batches about once a second; bots, link previews, prefetch
 requests are not counted (see SECURITY.md, "Click statistics"). Behind the proxy, set
 `TRUST_PROXY_HOPS=1` as for the web app; it also needs `RATE_LIMIT_KEY_SECRET`.
 
+The country of a click comes from a local copy of the free
+[DB-IP "IP to Country Lite"](https://db-ip.com/db/download/ip-to-country-lite) database
+(MMDB format, updated monthly). It is licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), so the privacy page and the docs
+have to credit DB-IP. The file is not part of the repository: download it at deployment,
+unpack it and set `GEOIP_DATABASE_PATH` to it. The lookup happens in memory, and no
+address leaves the service. Without the variable the service runs without countries and
+says so at startup; a path that cannot be read stops it.
+
 ```sh
 pnpm --filter @kandlink/redirect start   # listens on HOST:PORT (default 0.0.0.0:3000)
 ```

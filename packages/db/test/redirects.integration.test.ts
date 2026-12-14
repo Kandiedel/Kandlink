@@ -73,6 +73,7 @@ describe('click writer', () => {
       linkId,
       clickedAt: new Date(Date.UTC(2026, 11, 14, 10, 0, 0)),
       referrerHost: 'news.example.org',
+      country: 'DE',
       deviceType: 'mobile',
       browser: 'Safari',
       os: 'iOS',
@@ -87,6 +88,7 @@ describe('click writer', () => {
       click(link.id),
       click(link.id, {
         referrerHost: null,
+        country: null,
         deviceType: 'other',
         browser: null,
         os: null,
@@ -103,12 +105,12 @@ describe('click writer', () => {
       {
         clickedAt: new Date(Date.UTC(2026, 11, 14, 10, 0, 0)),
         referrerHost: 'news.example.org',
-        country: null,
+        country: 'DE',
         deviceType: 'mobile',
         browser: 'Safari',
         os: 'iOS',
       },
-      { referrerHost: null, deviceType: 'other', browser: null, os: null },
+      { referrerHost: null, country: null, deviceType: 'other', browser: null, os: null },
     ]);
     expect(rows[0]?.visitorHash.equals(Buffer.alloc(32, 1))).toBe(true);
     expect(rows[1]?.visitorHash.equals(Buffer.alloc(32, 2))).toBe(true);
@@ -146,6 +148,14 @@ describe('redirect role', () => {
     expect(result.rowCount).toBe(1);
   });
 
+  it('inserts clicks with the redirect columns, the country included', async () => {
+    const result = await client.query(
+      "INSERT INTO clicks (link_id, referrer_host, country, device_type, browser, os, visitor_hash) SELECT id, NULL, 'DE', 'other', NULL, NULL, $1 FROM links LIMIT 1",
+      [Buffer.alloc(32, 9)],
+    );
+    expect(result.rowCount).toBe(1);
+  });
+
   it.each([
     ['read the owner of a link', 'SELECT user_id FROM links'],
     ['read the title of a link', 'SELECT title FROM links'],
@@ -155,10 +165,6 @@ describe('redirect role', () => {
     ['read clicks', 'SELECT 1 FROM clicks'],
     ['change clicks', "UPDATE clicks SET os = 'x'"],
     ['delete clicks', 'DELETE FROM clicks'],
-    [
-      'set the country of a click (not before GeoIP)',
-      "INSERT INTO clicks (link_id, device_type, visitor_hash, country) SELECT id, 'other', '\\x00', 'DE' FROM links LIMIT 1",
-    ],
     ['change links', "UPDATE links SET target_url = 'https://evil.example/'"],
     ['delete links', 'DELETE FROM links'],
     [

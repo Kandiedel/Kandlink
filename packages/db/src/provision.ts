@@ -10,14 +10,12 @@ const SEQUENCE_PRIVILEGES = 'USAGE, SELECT';
  */
 const REDIRECT_LINK_COLUMNS = ['id', 'code', 'target_url', 'status', 'expires_at'] as const;
 
-/**
- * Columns of `clicks` the redirect service may write. `id` is generated; `country` follows
- * with GeoIP in the statistics step.
- */
+/** Columns of `clicks` the redirect service may write. `id` is generated. */
 const REDIRECT_CLICK_COLUMNS = [
   'link_id',
   'clicked_at',
   'referrer_host',
+  'country',
   'device_type',
   'browser',
   'os',

@@ -44,9 +44,9 @@ finalized in the last project step. It will document, mapped to OWASP ASVS:
   migration history). Provisioning refuses an app role with elevated attributes.
 - The redirect service has a third role (`kandlink_redirect`) that may only `SELECT` the
   columns `id`, `code`, `target_url`, `status` and `expires_at` of `links` and `INSERT`
-  clicks (without `country` until GeoIP exists): no owner, no title, no other table, no
-  reading, changing or deleting clicks. Provisioning revokes every other privilege on each
-  run, so the role always has exactly these rights. Covered by integration tests.
+  clicks: no owner, no title, no other table, no reading, changing or deleting clicks.
+  Provisioning revokes every other privilege on each run, so the role always has exactly
+  these rights. Covered by integration tests.
 - Migrations run explicitly with an advisory lock, never implicitly on app start.
 - A statement timeout limits runaway queries.
 - Session IDs, email tokens and API keys are stored only as SHA-256 digests, passwords
@@ -338,7 +338,11 @@ a root middleware, so no action can opt out:
 
 - **No raw IP addresses are stored.** A click stores the link, the time, the host name of
   the referrer (never path or query), the device class, browser and operating system
-  family (no versions) and a visitor hash. `country` stays empty until GeoIP exists.
+  family (no versions), the country and a visitor hash.
+- **Country:** looked up in memory by the redirect service from a local copy of the DB-IP
+  "IP to Country Lite" database (`GEOIP_DATABASE_PATH`); only the two-letter ISO code is
+  kept. No address leaves the process and no external service is asked. Without the
+  database file the country stays empty.
 - **Visitor hash:** SHA-256 over a random 32-byte salt of the UTC day, the client address
   and the user agent. It only serves to count unique visitors per day. The salt is created
   in Valkey by the first instance that needs it and expires after two days, so hashes

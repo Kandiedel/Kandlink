@@ -13,6 +13,7 @@ import { loadPageAssets } from './src/assets.ts';
 import { createClickBuffer } from './src/click-buffer.ts';
 import { loadRedirectConfig } from './src/config.ts';
 import { createDailySalts, createValkeySaltStore } from './src/daily-salt.ts';
+import { loadCountryDatabase } from './src/geoip.ts';
 import { createRedirectHandler } from './src/handler.ts';
 import { createNodeListener } from './src/node.ts';
 
@@ -20,6 +21,19 @@ const { values } = parseArgs({ options: { dev: { type: 'boolean', default: false
 const config = loadRedirectConfig(process.env, { development: values.dev });
 const logger = createLogger({ service: 'redirect', level: config.logLevel });
 const warn = throttled(60_000);
+
+const countries =
+  config.countryDatabasePath === null
+    ? null
+    : await loadCountryDatabase(config.countryDatabasePath);
+if (countries === null) {
+  logger.warn('GEOIP_DATABASE_PATH is not set; clicks are stored without a country');
+} else {
+  logger.info(
+    { type: countries.info.type, builtAt: countries.info.builtAt },
+    'Country database loaded',
+  );
+}
 
 const database = createDatabase({ url: config.databaseUrl, applicationName: 'redirect' });
 const valkey = connectValkey(process.env, logger);
@@ -34,6 +48,7 @@ const clicks = createClickBuffer({
     },
   }),
   logger,
+  ...(countries === null ? {} : { country: countries.lookup }),
 });
 const handler = createRedirectHandler({
   site: config.site,

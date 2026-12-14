@@ -22,6 +22,7 @@
     "@kandlink/site-config": "workspace:*",
     "@kandlink/ui": "workspace:*",
     "isbot": "5.2.5",
+    "mmdb-lib": "3.0.5",
     "zod": "catalog:"
   },
   "devDependencies": {

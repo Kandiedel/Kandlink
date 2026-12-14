@@ -5,6 +5,8 @@ export interface NewClick {
   readonly linkId: string;
   readonly clickedAt: Date;
   readonly referrerHost: string | null;
+  /** ISO 3166-1 alpha-2 code, `null` without a GeoIP database or without a match. */
+  readonly country: string | null;
   readonly deviceType: DeviceType;
   readonly browser: string | null;
   readonly os: string | null;
@@ -19,3 +21,9 @@ export interface ClickWriter {
    */
   insertMany(clicks: readonly NewClick[]): Promise<number>;
 }
+
+/**
+ * The country of an IP address, looked up in memory; `null` when unknown. The address is
+ * only passed in, never kept.
+ */
+export type CountryLookup = (clientAddress: string) => string | null;

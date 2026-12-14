@@ -15,6 +15,21 @@ export interface RedirectConfig {
   readonly databaseUrl: string;
   readonly rateLimitKeySecret: string;
   readonly logLevel: LogLevel;
+  /** The country database (MaxMind DB format); `null` leaves the country of clicks empty. */
+  readonly countryDatabasePath: string | null;
+}
+
+const countryDatabaseEnvSchema = z.object({
+  GEOIP_DATABASE_PATH: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value === undefined || value === '' ? null : value)),
+});
+
+/** `GEOIP_DATABASE_PATH`: optional; unset or empty turns the country lookup off. */
+export function loadCountryDatabasePath(source: EnvSource): string | null {
+  return parseEnv(countryDatabaseEnvSchema, source).GEOIP_DATABASE_PATH;
 }
 
 /**
@@ -36,5 +51,6 @@ export function loadRedirectConfig(
     databaseUrl: loadRedirectDatabaseUrl(source),
     rateLimitKeySecret: loadRateLimitKeySecret(source, site.environment),
     logLevel: parseEnv(z.object({ LOG_LEVEL: logLevelSchema.default('info') }), source).LOG_LEVEL,
+    countryDatabasePath: loadCountryDatabasePath(source),
   };
 }

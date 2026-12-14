@@ -1,7 +1,7 @@
 import { parseUserAgent, referrerHost, utcDay, visitorHash } from '@kandlink/core';
 
 import type { DailySalts } from './daily-salt.ts';
-import type { ClickWriter, NewClick } from '@kandlink/core';
+import type { ClickWriter, CountryLookup, NewClick } from '@kandlink/core';
 import type { Logger } from '@kandlink/logger';
 
 /** A counted redirect as the request saw it. Kept in memory only until it is written. */
@@ -29,6 +29,8 @@ export interface ClickBufferOptions {
   readonly writer: ClickWriter;
   readonly salts: DailySalts;
   readonly logger: Pick<Logger, 'warn' | 'error'>;
+  /** Without it, the country of clicks stays empty. */
+  readonly country?: CountryLookup;
   readonly flushIntervalMs?: number;
   readonly batchSize?: number;
   /** Clicks beyond this many pending ones are dropped (and counted) while the DB lags. */
@@ -45,13 +47,14 @@ const logIntervalMs = 60_000;
 /**
  * Collects clicks in memory and writes them in batches: every second, or as soon as a full
  * batch is waiting, with one statement each. Redirects therefore never wait for the
- * database. The visitor hash is computed when writing, with the salt of the click's day;
- * the client address is never written.
+ * database. The visitor hash and the country are computed when writing (the hash with the
+ * salt of the click's day); the client address is never written.
  */
 export function createClickBuffer({
   writer,
   salts,
   logger,
+  country,
   flushIntervalMs = clickFlushIntervalMs,
   batchSize = clickBatchSize,
   capacity = clickBufferCapacity,
@@ -84,6 +87,8 @@ export function createClickBuffer({
       linkId: click.linkId,
       clickedAt: click.clickedAt,
       referrerHost: referrerHost(click.referer),
+      country:
+        country === undefined || click.clientAddress === null ? null : country(click.clientAddress),
       ...parseUserAgent(click.userAgent),
       visitorHash: visitorHash(salt, click.clientAddress, click.userAgent),
     };

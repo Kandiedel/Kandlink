@@ -5,7 +5,7 @@ import { createClickBuffer } from '../src/click-buffer.ts';
 
 import type { PendingClick } from '../src/click-buffer.ts';
 import type { DailySalts } from '../src/daily-salt.ts';
-import type { ClickWriter, NewClick } from '@kandlink/core';
+import type { ClickWriter, CountryLookup, NewClick } from '@kandlink/core';
 
 const salt = new Uint8Array(32).fill(3);
 const iphone =
@@ -38,7 +38,7 @@ function click(index = 0): PendingClick {
   };
 }
 
-function setup(options: { batchSize?: number; capacity?: number } = {}) {
+function setup(options: { batchSize?: number; capacity?: number; country?: CountryLookup } = {}) {
   const writer = new FakeWriter();
   const days: string[] = [];
   const salts: DailySalts = {
@@ -89,8 +89,14 @@ describe('click buffer', () => {
     await buffer.close();
   });
 
-  it('stores the referrer host, device, browser and system, and a salted hash instead of the address', async () => {
-    const { buffer, writer, days } = setup();
+  it('stores the referrer host, country, device, browser and system, and a salted hash instead of the address', async () => {
+    const looked: string[] = [];
+    const { buffer, writer, days } = setup({
+      country: (address) => {
+        looked.push(address);
+        return 'DE';
+      },
+    });
     buffer.record(click());
     await buffer.flush();
     expect(writer.stored).toEqual([
@@ -98,15 +104,37 @@ describe('click buffer', () => {
         linkId: click().linkId,
         clickedAt: click().clickedAt,
         referrerHost: 'news.example.org',
+        country: 'DE',
         deviceType: 'mobile',
         browser: 'Safari',
         os: 'iOS',
         visitorHash: visitorHash(salt, '203.0.113.7', iphone),
       },
     ]);
+    expect(looked).toEqual(['203.0.113.7']);
     expect(JSON.stringify(writer.stored)).not.toContain('203.0.113');
     expect(days).toEqual(['2026-12-14']);
     await buffer.close();
+  });
+
+  it('leaves the country empty without a country database or a client address', async () => {
+    const { buffer, writer } = setup();
+    buffer.record(click());
+    await buffer.flush();
+    const looked: string[] = [];
+    const withDatabase = setup({
+      country: (address) => {
+        looked.push(address);
+        return 'DE';
+      },
+    });
+    withDatabase.buffer.record({ ...click(), clientAddress: null });
+    await withDatabase.buffer.flush();
+    expect(writer.stored.map((stored) => stored.country)).toEqual([null]);
+    expect(withDatabase.writer.stored.map((stored) => stored.country)).toEqual([null]);
+    expect(looked).toEqual([]);
+    await buffer.close();
+    await withDatabase.buffer.close();
   });
 
   it('writes at once when a full batch is waiting', async () => {
