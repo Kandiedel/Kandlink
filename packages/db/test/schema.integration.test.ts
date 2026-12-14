@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 
-import { count, eq } from 'drizzle-orm';
+import { count, eq, inArray } from 'drizzle-orm';
 import { afterAll, describe, expect, inject, it } from 'vitest';
 
 import { createDatabase } from '../src/client.ts';
@@ -237,10 +237,23 @@ describe('development seed', () => {
   it('is idempotent and leaves other accounts untouched', async () => {
     const bystander = await createUser();
 
+    // Only the seed's own clicks: other test files write clicks at the same time.
+    const seedClicks = () =>
+      db
+        .select({ value: count() })
+        .from(clicks)
+        .innerJoin(links, eq(links.id, clicks.linkId))
+        .innerJoin(users, eq(users.id, links.userId))
+        .where(
+          inArray(
+            users.email,
+            SEED_USERS.map((user) => user.email),
+          ),
+        );
     await seedDevelopmentData(db);
-    const firstRun = await db.select({ value: count() }).from(clicks);
+    const firstRun = await seedClicks();
     await seedDevelopmentData(db);
-    const secondRun = await db.select({ value: count() }).from(clicks);
+    const secondRun = await seedClicks();
 
     expect(secondRun).toEqual(firstRun);
     expect(await db.$count(users, eq(users.id, bystander.id))).toBe(1);

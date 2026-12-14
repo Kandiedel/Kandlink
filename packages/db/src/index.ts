@@ -1,10 +1,16 @@
 export { createDatabase } from './client.ts';
-export { loadDatabaseUrl, loadMigrationEnv, loadRedirectDatabaseUrl } from './env.ts';
+export {
+  loadClickAggregationEnv,
+  loadDatabaseUrl,
+  loadMigrationEnv,
+  loadRedirectDatabaseUrl,
+} from './env.ts';
 export { connectionErrorHint } from './errors.ts';
 export { migrationsFolder, runMigrations } from './migrate.ts';
 export { provisionAppRole, provisionRedirectRole } from './provision.ts';
 export { createLinkRepository } from './repositories/links.ts';
 export { createMailOutboxRepository } from './repositories/mail-outbox.ts';
+export { createClickAggregator } from './repositories/click-aggregation.ts';
 export { createClickWriter } from './repositories/clicks.ts';
 export { createRedirectTargetSource } from './repositories/redirects.ts';
 export { createSessionRepository } from './repositories/sessions.ts';
@@ -14,4 +20,4 @@ export * as schema from './schema/index.ts';
 
 export type { Database, DatabaseConnection, DatabaseOptions } from './client.ts';
 export type { DatabaseRole } from './errors.ts';
-export type { MigrationEnv } from './env.ts';
+export type { ClickAggregationEnv, MigrationEnv } from './env.ts';

@@ -55,6 +55,10 @@ The seed accounts `demo` (user) and `demo-admin` (admin) sign in with the passwo
 Migrations are never applied on app start. `pnpm db:generate` creates a new migration
 after a schema change in `packages/db/src/schema`.
 
+`pnpm jobs:aggregate-clicks` turns raw clicks older than `CLICK_RETENTION_DAYS` (default 90)
+into daily aggregates and removes them. Production runs it once a day; it is safe to run
+more often or on several hosts at once.
+
 ### Troubleshooting
 
 **`password authentication failed for user "kandlink_owner"`**: the postgres image applies

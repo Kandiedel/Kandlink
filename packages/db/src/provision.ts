@@ -92,6 +92,10 @@ async function provisionRole(
     const password = client.escapeLiteral(decodeURIComponent(target.password));
 
     await client.query('BEGIN');
+    // Two runs at once (several deploy hosts, parallel tests) would both update the same
+    // catalog rows, e.g. the privileges of the database, and one fails with "tuple
+    // concurrently updated". The lock makes them run one after another.
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('db:provision'))");
     const existing = await client.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [roleName]);
     // New roles get no special attributes by default. Changing attributes of an existing
     // role would need superuser rights, so they are verified below instead.

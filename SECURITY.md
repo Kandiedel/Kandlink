@@ -355,6 +355,14 @@ a root middleware, so no action can opt out:
   buffered, up to 10,000; beyond that, clicks are dropped and the number is logged. On
   shutdown (`SIGTERM`/`SIGINT`) the service stops accepting requests and writes the buffer
   first. Clicks of links deleted in the meantime are skipped.
+- **Retention:** raw clicks are kept for `CLICK_RETENTION_DAYS` full UTC days before today
+  (default 90, 2 to 365). `pnpm jobs:aggregate-clicks` then reduces each older day to
+  clicks and unique visitors per link (`link_daily_stats`) and to clicks per referrer host,
+  country, device class, browser and operating system (`link_daily_breakdowns`), and
+  deletes the raw rows, visitor hashes included. Counting and deleting happen in one
+  statement (`DELETE … RETURNING`), so each click is counted exactly once, also when runs
+  overlap; a transaction lock lets only one run work at a time. Unique visitors can only be
+  counted per day, because the daily salt does not link days.
 
 ### Error handling (in place)
 

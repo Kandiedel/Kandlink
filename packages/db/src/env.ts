@@ -1,3 +1,4 @@
+import { clickRetentionDaysSchema } from '@kandlink/core';
 import { parseEnv, requiredString } from '@kandlink/site-config';
 import { z } from 'zod';
 
@@ -11,6 +12,10 @@ const postgresUrl = requiredString.pipe(
 
 const databaseEnvSchema = z.object({ DATABASE_URL: postgresUrl });
 const redirectDatabaseEnvSchema = z.object({ REDIRECT_DATABASE_URL: postgresUrl });
+const clickAggregationEnvSchema = z.object({
+  DATABASE_URL: postgresUrl,
+  CLICK_RETENTION_DAYS: clickRetentionDaysSchema,
+});
 const migrationEnvSchema = z.object({
   DATABASE_URL: postgresUrl,
   REDIRECT_DATABASE_URL: postgresUrl,
@@ -44,4 +49,17 @@ export function loadMigrationEnv(source: EnvSource): MigrationEnv {
     redirectUrl: env.REDIRECT_DATABASE_URL,
     ownerUrl: env.DATABASE_MIGRATION_URL,
   };
+}
+
+export interface ClickAggregationEnv {
+  /** The app role, which may read, write and delete clicks and aggregates. */
+  readonly databaseUrl: string;
+  /** Full UTC days of raw clicks to keep before today. */
+  readonly retentionDays: number;
+}
+
+/** Settings of the job that turns old raw clicks into daily aggregates. */
+export function loadClickAggregationEnv(source: EnvSource): ClickAggregationEnv {
+  const env = parseEnv(clickAggregationEnvSchema, source);
+  return { databaseUrl: env.DATABASE_URL, retentionDays: env.CLICK_RETENTION_DAYS };
 }

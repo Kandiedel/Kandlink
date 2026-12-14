@@ -1,7 +1,12 @@
 import { InvalidEnvironmentError } from '@kandlink/site-config';
 import { describe, expect, it } from 'vitest';
 
-import { loadDatabaseUrl, loadMigrationEnv, loadRedirectDatabaseUrl } from '../src/env.ts';
+import {
+  loadClickAggregationEnv,
+  loadDatabaseUrl,
+  loadMigrationEnv,
+  loadRedirectDatabaseUrl,
+} from '../src/env.ts';
 
 describe('database environment', () => {
   it('reads the app connection URL', () => {
@@ -29,6 +34,20 @@ describe('database environment', () => {
       redirectUrl: 'postgresql://redirect:pw@db:5432/db',
       ownerUrl: 'postgresql://owner:pw@db:5432/db',
     });
+  });
+
+  it('reads the settings of the click aggregation, with 90 days by default', () => {
+    const url = 'postgres://app:pw@localhost:5432/db';
+    expect(loadClickAggregationEnv({ DATABASE_URL: url })).toEqual({
+      databaseUrl: url,
+      retentionDays: 90,
+    });
+    expect(
+      loadClickAggregationEnv({ DATABASE_URL: url, CLICK_RETENTION_DAYS: '30' }).retentionDays,
+    ).toBe(30);
+    expect(() => loadClickAggregationEnv({ DATABASE_URL: url, CLICK_RETENTION_DAYS: '1' })).toThrow(
+      'CLICK_RETENTION_DAYS: must be 2 or more',
+    );
   });
 
   it.each([
