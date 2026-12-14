@@ -41,6 +41,7 @@
 }
 
 .stub {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -58,9 +59,27 @@
   color: var(--color-text);
 }
 
-/* Drawn inside, because the strip clips everything outside its shape. */
+/*
+ * Drawn inside as a rounded ring in the control shape, because the strip clips everything
+ * outside its shape and a ring along the cell edges looks boxy. A pseudo-element carries
+ * it, so the stub's own background (hover, current) keeps its square cell.
+ */
 .stub:focus-visible {
-  outline-offset: calc(-1 * var(--focus-ring-width) - 2px);
+  outline: none;
+}
+
+.stub:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: var(--space-2) var(--space-1);
+  border-radius: var(--radius-ctrl);
+  outline: var(--focus-ring-width) solid var(--color-accent);
+  pointer-events: none;
+}
+
+/* On the light ticket the accent is too faint: the ring takes the ticket text colour. */
+.stub[aria-current]:focus-visible::after {
+  outline-color: currentColor;
 }
 
 .stub[aria-current] {
@@ -126,6 +145,7 @@
   padding: 0 var(--space-1);
   color: var(--color-muted);
   font-size: 0.75rem;
+  border-radius: var(--radius-ctrl);
   text-align: center;
   text-decoration: none;
 }

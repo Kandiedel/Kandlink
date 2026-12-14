@@ -2,6 +2,7 @@ import {
   createAccountService,
   createEmailVerificationService,
   createLinkService,
+  createLinkStatisticsService,
   createPasswordResetService,
   createPwnedPasswordsCheck,
   createSessionService,
@@ -9,6 +10,7 @@ import {
 } from '@kandlink/core';
 import {
   createDatabase,
+  createClickStatisticsRepository,
   createLinkRepository,
   createSessionRepository,
   createUserRepository,
@@ -99,8 +101,12 @@ export function createAppAuthServices({
       );
     },
   });
+  const statistics = createLinkStatisticsService({
+    links,
+    statistics: createClickStatisticsRepository(connection.db),
+  });
   return {
-    services: { accounts, sessions, emailVerification, passwordReset, links },
+    services: { accounts, sessions, emailVerification, passwordReset, links, statistics },
     mailWorker: mail.worker,
     close: () => connection.close(),
   };

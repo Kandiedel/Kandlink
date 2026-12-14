@@ -11,6 +11,7 @@ import type {
   AccountUser,
   EmailVerificationService,
   LinkService,
+  LinkStatisticsService,
   PasswordResetService,
   SessionService,
 } from '@kandlink/core';
@@ -23,6 +24,7 @@ export interface AuthServices {
   readonly emailVerification: EmailVerificationService;
   readonly passwordReset: PasswordResetService;
   readonly links: LinkService;
+  readonly statistics: LinkStatisticsService;
 }
 
 /** `null` when the app runs without its server, e.g. in tests without a database. */

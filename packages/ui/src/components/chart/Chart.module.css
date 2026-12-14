@@ -45,6 +45,16 @@
   vector-effect: non-scaling-stroke;
 }
 
+.axis {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-small-size);
+  font-variant-numeric: tabular-nums;
+}
+
 .table summary {
   display: inline-flex;
   align-items: center;

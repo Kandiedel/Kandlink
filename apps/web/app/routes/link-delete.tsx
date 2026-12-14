@@ -1,4 +1,4 @@
-import { Button, TextField } from '@kandlink/ui';
+import { Button, cx, TextField } from '@kandlink/ui';
 import { data, Form, Link, redirect, useNavigation } from 'react-router';
 
 import { AppShell } from '../components/AppShell.tsx';
@@ -60,7 +60,7 @@ export default function DeleteLink({ loaderData, actionData }: Route.ComponentPr
       pageTitle={t('links.delete.title', { code: link.code })}
     >
       <div className={styles.page}>
-        <Link to={`/links/${link.id}`} className={styles.navLink}>
+        <Link to={`/links/${link.id}`} className={cx(styles.navLink, 'text-action')}>
           {t('links.delete.cancel')}
         </Link>
         <h1 className={styles.title}>

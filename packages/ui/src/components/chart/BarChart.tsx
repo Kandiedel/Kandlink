@@ -24,6 +24,11 @@ export interface BarChartProps {
   readonly tableToggleLabel: ReactNode;
   /** Column headers of the data table. */
   readonly columnLabels: { readonly label: ReactNode; readonly value: ReactNode };
+  /**
+   * Labels of the first and the last bar, shown under the ends of the chart. Hidden from
+   * screen readers, which get the table instead.
+   */
+  readonly axisLabels?: { readonly start: ReactNode; readonly end: ReactNode };
   readonly className?: string;
 }
 
@@ -42,6 +47,7 @@ export function BarChart({
   highlightIndex,
   tableToggleLabel,
   columnLabels,
+  axisLabels,
   className,
 }: BarChartProps) {
   const max = maxOf(data.map((datum) => datum.value));
@@ -78,8 +84,14 @@ export function BarChart({
         })}
         <line className={styles.baseline} x1="0" x2={width} y1={height - 0.5} y2={height - 0.5} />
       </svg>
+      {axisLabels === undefined ? null : (
+        <p className={styles.axis} aria-hidden="true">
+          <span>{axisLabels.start}</span>
+          <span>{axisLabels.end}</span>
+        </p>
+      )}
       <details className={styles.table}>
-        <summary>{tableToggleLabel}</summary>
+        <summary className="text-action">{tableToggleLabel}</summary>
         <table>
           <caption className="visually-hidden">{title}</caption>
           <thead>

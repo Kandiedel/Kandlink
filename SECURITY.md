@@ -299,11 +299,16 @@ a root middleware, so no action can opt out:
   search term is bound as a parameter with `LIKE` wildcards escaped, and invalid list options
   fall back to the defaults. Searching for another user's code finds nothing. Covered by
   unit, integration and server-side tests.
-- **Web app:** every link page (`/links/:id`, `/edit`, `/delete`) loads the link through
-  the owner-scoped service, so a foreign, unknown or malformed ID gives the same 404 page.
-  Deleting asks for the exact code. Target URLs are shown as text, never rendered as
+- **Web app:** every link page (`/links/:id`, `/edit`, `/delete`, `/qr.svg`, `/stats`)
+  loads the link through the owner-scoped service, so a foreign, unknown or malformed ID
+  gives the same 404 page. Deleting asks for the exact code. Target URLs are shown as text, never rendered as
   markup, and links in the pages point only to the own short link host. Covered by
   server-side tests (`apps/web/test/links.test.ts`) and end-to-end tests.
+- **Statistics:** the statistics service loads the link through the owner-scoped link
+  service before it reads any click, so the numbers of a foreign link are never queried;
+  the page answers 404 like for a missing link. The statistics only show what is stored
+  (counts per hour, day, referrer host, country, device class, browser and system), never
+  single clicks. Covered by unit and server-side tests for every time range.
 
 ### Redirect service (in place)
 

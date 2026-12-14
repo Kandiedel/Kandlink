@@ -22,6 +22,7 @@ export { SegmentedNav } from './components/segmented/SegmentedNav.tsx';
 export { Ticket, ticketElements, TicketTear } from './components/ticket/Ticket.tsx';
 export { ToastProvider, useToast } from './components/toast/Toast.tsx';
 export { contrastRatio, relativeLuminance } from './contrast.ts';
+export { cx } from './internal/cx.ts';
 export { PlainLink } from './internal/link.tsx';
 export * from './tokens/index.ts';
 

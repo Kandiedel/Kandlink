@@ -2,12 +2,14 @@ import {
   createAccountService,
   createEmailVerificationService,
   createLinkService,
+  createLinkStatisticsService,
   createPasswordResetService,
   createSessionService,
   noBreachedPasswordCheck,
 } from '@kandlink/core';
 import {
   fastArgon2,
+  InMemoryClickStatistics,
   InMemoryLinks,
   InMemorySessions,
   InMemoryUsers,
@@ -25,6 +27,7 @@ export interface TestAuth {
   readonly mail: RecordingMailQueue;
   readonly tokens: InMemoryUserTokens;
   readonly links: InMemoryLinks;
+  readonly clicks: InMemoryClickStatistics;
 }
 
 /** The real account, session and link services on in-memory storage, with fast hashing. */
@@ -36,12 +39,22 @@ export function createTestAuth(
   const mail = new RecordingMailQueue();
   const tokens = new InMemoryUserTokens(users, sessions);
   const links = new InMemoryLinks();
+  const clicks = new InMemoryClickStatistics();
+  const linkService = createLinkService({
+    links,
+    policy: {
+      ownHostnames: ['brand.localhost', 'app.brand.localhost', 'short.localhost'],
+      blockedDomains: ['blocked.example'],
+    },
+    extraReservedAliases: new Set(['testbrand']),
+  });
   return {
     users,
     sessions,
     mail,
     tokens,
     links,
+    clicks,
     services: {
       accounts: createAccountService({
         users,
@@ -59,14 +72,8 @@ export function createTestAuth(
         mail,
         argon2Parameters: fastArgon2,
       }),
-      links: createLinkService({
-        links,
-        policy: {
-          ownHostnames: ['brand.localhost', 'app.brand.localhost', 'short.localhost'],
-          blockedDomains: ['blocked.example'],
-        },
-        extraReservedAliases: new Set(['testbrand']),
-      }),
+      links: linkService,
+      statistics: createLinkStatisticsService({ links: linkService, statistics: clicks }),
     },
   };
 }

@@ -144,6 +144,28 @@ test.describe('links', () => {
     );
   });
 
+  test('shows the statistics of a link and switches the range', async ({ page, account }) => {
+    await signInConfirmed(page, account);
+    await openNewLink(page);
+    await shorten(page, 'https://example.com/stats');
+    await page.getByRole('link', { name: 'Statistics' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Statistics' })).toBeVisible();
+    await expect(page.getByRole('link', { name: '30 days' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(page.getByText('Visitors per day, added up')).toBeVisible();
+    await expect(page.getByText('No clicks in this time range yet.')).toBeVisible();
+    await page.getByRole('link', { name: 'All time' }).click();
+    await expect(page).toHaveURL(/\/stats\?range=all$/);
+    await expect(page.getByRole('link', { name: 'All time' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await page.getByRole('link', { name: 'Back to the link' }).click();
+    await expect(page.getByRole('region', { name: 'Short link' })).toBeVisible();
+  });
+
   test('asks unconfirmed accounts to confirm their address first', async ({ page, account }) => {
     await signUp(page, account);
     await page.goto('/login');
@@ -202,6 +224,10 @@ test.describe('dashboard', () => {
     await expect(list.getByRole('heading', { name: 'No matching links' })).toBeVisible();
     await list.getByRole('link', { name: 'Show all links' }).click();
     await expect(page).toHaveURL(/\/$/);
+    // The URL changes before React renders the new list. Wait for it, or WebKit can pick the
+    // sort in the old form, which still holds the search and the filter.
+    await expect(list.getByText('2 links', { exact: true })).toBeVisible();
+    await expect(searchbox).toHaveValue('');
 
     // The sort applies as soon as an option is chosen, without an extra button.
     await expect(page.getByRole('button', { name: 'Apply' })).toBeHidden();
@@ -376,6 +402,21 @@ test.describe('links without JavaScript', () => {
     await expect(page.getByRole('button', { name: 'Copy short link' })).toHaveCount(0);
   });
 
+  test('switches the time range of the statistics', async ({ page, account }) => {
+    await signInConfirmed(page, account);
+    await openNewLink(page);
+    await shorten(page, 'https://example.com/stats-without-script');
+    await page.getByRole('link', { name: 'Statistics' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Statistics' })).toBeVisible();
+    await expect(page.getByText('No clicks in this time range yet.')).toBeVisible();
+    await page.getByRole('link', { name: '24 hours' }).click();
+    await expect(page).toHaveURL(/\/stats\?range=24h$/);
+    await expect(page.getByRole('link', { name: '24 hours' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+
   test('searches and filters the ledger', async ({ page, account }) => {
     await signInConfirmed(page, account);
     await openNewLink(page);
@@ -405,7 +446,7 @@ test.describe('links layout', () => {
     );
     const linkPage = page.url();
     const paths = ['/', '/links/new', '/account', linkPage, `${linkPage.split('?')[0] ?? ''}/edit`];
-    paths.push(`${linkPage.split('?')[0] ?? ''}/delete`);
+    paths.push(`${linkPage.split('?')[0] ?? ''}/delete`, `${linkPage.split('?')[0] ?? ''}/stats`);
     for (const path of paths) {
       await page.goto(path);
       await page.locator('details').evaluateAll((elements) => {

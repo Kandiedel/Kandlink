@@ -1,3 +1,4 @@
+import { cx } from '@kandlink/ui';
 import { Link } from 'react-router';
 
 import { AppShell } from '../components/AppShell.tsx';
@@ -34,8 +35,8 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
 
 /**
  * One link: the short link next to the long one with a copy button, its state and dates, its
- * QR code, and the way to edit or delete it. New links land here. Statistics follow in a
- * later step.
+ * QR code, and the ways to its statistics, to editing and to deleting it. New links land
+ * here.
  */
 export default function LinkPage({ loaderData }: Route.ComponentProps) {
   const { t } = useTranslator();
@@ -48,7 +49,7 @@ export default function LinkPage({ loaderData }: Route.ComponentProps) {
       pageTitle={link.shortText}
     >
       <div className={styles.page}>
-        <Link to="/" className={styles.navLink}>
+        <Link to="/" className={cx(styles.navLink, 'text-action')}>
           {t('links.page.back')}
         </Link>
         <h1 className={styles.title}>
@@ -99,10 +100,16 @@ export default function LinkPage({ loaderData }: Route.ComponentProps) {
           <QrCode link={link} withDownload />
         </section>
         <div className={styles.actions}>
-          <Link to={`/links/${link.id}/edit`} className={styles.navLink}>
+          <Link to={`/links/${link.id}/stats`} className={cx(styles.navLink, 'text-action')}>
+            {t('links.page.statistics')}
+          </Link>
+          <Link to={`/links/${link.id}/edit`} className={cx(styles.navLink, 'text-action')}>
             {t('links.page.edit')}
           </Link>
-          <Link to={`/links/${link.id}/delete`} className={styles.destructiveLink}>
+          <Link
+            to={`/links/${link.id}/delete`}
+            className={cx(styles.destructiveLink, 'text-action')}
+          >
             {t('links.page.delete')}
           </Link>
         </div>

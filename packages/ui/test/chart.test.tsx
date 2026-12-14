@@ -81,4 +81,24 @@ describe('BarChart', () => {
     expect(classes[1]).toContain('dimmed');
     expect(classes[2]).toBe('');
   });
+
+  it('labels the ends of the chart for sighted readers only', () => {
+    const { container } = render(
+      <BarChart
+        title="Clicks, 3 days"
+        data={data}
+        tableToggleLabel="Show as table"
+        columnLabels={{ label: 'Day', value: 'Clicks' }}
+        axisLabels={{ start: 'Mon', end: 'Wed' }}
+      />,
+    );
+    const axis = container.querySelector('p');
+    expect(axis?.getAttribute('aria-hidden')).toBe('true');
+    expect(axis?.textContent).toBe('MonWed');
+  });
+
+  it('has no axis labels unless asked', () => {
+    const { container } = renderChart();
+    expect(container.querySelector('p')).toBeNull();
+  });
 });

@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { hashPassword } from '@kandlink/core';
 import { inArray, sql } from 'drizzle-orm';
 
-import { clicks, linkDailyStats, links, users } from './schema/index.ts';
+import { clicks, linkDailyBreakdowns, linkDailyStats, links, users } from './schema/index.ts';
 
 import type { Database } from './client.ts';
 
@@ -96,7 +96,8 @@ function seedLinks(now: Date): SeedLink[] {
 
 /**
  * Replaces the seed accounts and their data with a fixed, realistic data set for local
- * development: links in every state, 30 days of raw clicks and older daily aggregates.
+ * development: links in every state, 30 days of raw clicks and older daily aggregates with
+ * their breakdowns.
  * Idempotent and safe to run concurrently; other accounts are never touched.
  */
 export async function seedDevelopmentData(db: Database, now = new Date()): Promise<void> {
@@ -170,5 +171,32 @@ export async function seedDevelopmentData(db: Database, now = new Date()): Promi
       }),
     );
     await tx.insert(linkDailyStats).values(aggregateRows);
+    // The breakdowns of each aggregated day add up to its clicks, as the job leaves them.
+    const dimensions = [
+      ['referrer', REFERRERS],
+      ['country', COUNTRIES],
+      ['device_type', DEVICES],
+      ['browser', BROWSERS],
+      ['os', SYSTEMS],
+    ] as const;
+    const breakdownRows = aggregateRows.flatMap((row) =>
+      dimensions.flatMap(([dimension, values]) => {
+        const counts = new Map<string, number>();
+        for (let click = 0; click < row.clicks; click += 1) {
+          const value = pick<string | null>(random, values) ?? '';
+          counts.set(value, (counts.get(value) ?? 0) + 1);
+        }
+        return [...counts].map(([value, count]) => ({
+          linkId: row.linkId,
+          day: row.day,
+          dimension,
+          value,
+          clicks: count,
+        }));
+      }),
+    );
+    if (breakdownRows.length > 0) {
+      await tx.insert(linkDailyBreakdowns).values(breakdownRows);
+    }
   });
 }

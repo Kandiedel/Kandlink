@@ -1,3 +1,4 @@
+import { cx } from '@kandlink/ui';
 import { data, Form, Link, redirect, useNavigation } from 'react-router';
 
 import { AppShell } from '../components/AppShell.tsx';
@@ -118,7 +119,7 @@ export default function EditLink({ loaderData, actionData }: Route.ComponentProp
       pageTitle={t('links.edit.title', { code: link.code })}
     >
       <div className={styles.page}>
-        <Link to={`/links/${link.id}`} className={styles.navLink}>
+        <Link to={`/links/${link.id}`} className={cx(styles.navLink, 'text-action')}>
           {t('links.edit.cancel')}
         </Link>
         <h1 className={styles.title}>

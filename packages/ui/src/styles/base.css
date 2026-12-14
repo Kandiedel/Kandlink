@@ -69,6 +69,29 @@ a {
   outline-offset: var(--focus-ring-offset);
 }
 
+/*
+ * Text actions: links and toggles that read as text, not as buttons ("Show as table",
+ * "Edit link"). Keyboard focus tints the area in the text colour, with a slight inline bleed,
+ * instead of the detached ring. The bleed comes from padding and an equal negative
+ * margin, so the text does not move. The transparent outline keeps a visible ring in
+ * forced-colors mode, which drops the tint.
+ */
+.text-action {
+  margin-inline: calc(-1 * var(--space-2));
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-badge);
+  text-underline-offset: 0.2em;
+  transition: background-color var(--motion-duration) var(--motion-easing);
+}
+
+.text-action:focus-visible {
+  outline-color: transparent;
+  outline-offset: 0;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  text-decoration-line: underline;
+  text-decoration-thickness: 2px;
+}
+
 ::selection {
   background: var(--color-accent);
   color: var(--color-on-accent);

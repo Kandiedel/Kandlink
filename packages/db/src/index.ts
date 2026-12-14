@@ -11,6 +11,7 @@ export { provisionAppRole, provisionRedirectRole } from './provision.ts';
 export { createLinkRepository } from './repositories/links.ts';
 export { createMailOutboxRepository } from './repositories/mail-outbox.ts';
 export { createClickAggregator } from './repositories/click-aggregation.ts';
+export { createClickStatisticsRepository } from './repositories/click-statistics.ts';
 export { createClickWriter } from './repositories/clicks.ts';
 export { createRedirectTargetSource } from './repositories/redirects.ts';
 export { createSessionRepository } from './repositories/sessions.ts';

@@ -1,3 +1,4 @@
+import { cx } from '@kandlink/ui';
 import { data, Form, Link, redirect, useNavigation } from 'react-router';
 
 import { AppShell } from '../components/AppShell.tsx';
@@ -90,7 +91,7 @@ export default function NewLink({ loaderData, actionData }: Route.ComponentProps
       pageTitle={t('links.new.title')}
     >
       <div className={formStyles.page}>
-        <Link to="/" className={formStyles.navLink}>
+        <Link to="/" className={cx(formStyles.navLink, 'text-action')}>
           {t('links.page.back')}
         </Link>
         <h1 className={formStyles.title}>{t('links.create.title')}</h1>
