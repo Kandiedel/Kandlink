@@ -3,6 +3,10 @@
  * PostgreSQL; unit tests use in-memory versions.
  */
 
+import type { StatisticsDimension } from '../clicks/statistics.ts';
+import type { Link } from '../links/ports.ts';
+import type { Locale } from '@kandlink/i18n';
+
 export type UserRole = 'user' | 'admin';
 
 /** A user as the rest of the application sees it: never with the password hash. */
@@ -190,4 +194,60 @@ export interface SessionRepository {
   delete(id: Buffer): Promise<void>;
   /** Ends every session of the user, optionally except one (the current one). */
   deleteAllForUser(userId: string, except?: Buffer): Promise<void>;
+}
+
+/** One UTC day of a link: its clicks, unique visitors and clicks per dimension value. */
+export interface ExportedLinkDay {
+  /** `YYYY-MM-DD` (UTC). */
+  readonly day: string;
+  readonly clicks: number;
+  readonly uniqueVisitors: number;
+  readonly breakdowns: readonly {
+    readonly dimension: StatisticsDimension;
+    /** Empty for "unknown" (no referrer, no GeoIP match, …). */
+    readonly value: string;
+    readonly clicks: number;
+  }[];
+}
+
+/** Everything stored about an account that its owner may take along, as read from storage. */
+export interface AccountExportSource {
+  readonly account: {
+    readonly username: string;
+    readonly email: string;
+    readonly emailVerifiedAt: Date | null;
+    readonly createdAt: Date;
+  };
+  readonly pendingEmailChange: {
+    readonly newEmail: string;
+    readonly stage: EmailChangeStage;
+    readonly expiresAt: Date;
+  } | null;
+  /** Oldest first, each with its days of clicks, oldest first. */
+  readonly links: readonly (Link & { readonly days: readonly ExportedLinkDay[] })[];
+}
+
+export interface DeletedAccount {
+  /** The codes of the account's links, now retired: cached redirects of them must go. */
+  readonly codes: readonly string[];
+}
+
+/** Reading out and deleting a whole account. */
+export interface AccountDataRepository {
+  /**
+   * The account, its pending email change and its links with their daily statistics, all
+   * from one consistent snapshot. Raw clicks are counted per day; neither they nor visitor
+   * hashes leave storage. `null` when the account does not exist.
+   */
+  readExport(userId: string): Promise<AccountExportSource | null>;
+  /**
+   * In one transaction: retires the codes of all links of the account, deletes the account
+   * with everything that belongs to it (links, clicks, statistics, sessions, tokens, keys,
+   * queued mails) and queues the `account_deleted` notice to the address it had. Either all
+   * of it happens or nothing. `null` when the account does not exist (any more).
+   */
+  deleteAccount(
+    userId: string,
+    notice: { readonly locale: Locale },
+  ): Promise<DeletedAccount | null>;
 }

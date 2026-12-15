@@ -96,6 +96,27 @@ export const rateLimitRules = {
     windowSeconds: 60 * 60,
     whenUnavailable: 'deny',
   }),
+  /**
+   * Data exports per account (user ID). Each one reads every link and its statistics, so
+   * this keeps an account from loading the database with it. Without Valkey it is refused.
+   */
+  dataExportAccount: defineRateLimitRule({
+    name: 'data-export-account',
+    limit: 5,
+    windowSeconds: 60 * 60,
+    whenUnavailable: 'deny',
+  }),
+  /**
+   * Attempts to delete the account per account (user ID). Each one checks the password,
+   * so, like the password change, this limits guessing it from a session left open.
+   * Without Valkey it is refused (503).
+   */
+  accountDeleteAccount: defineRateLimitRule({
+    name: 'account-delete-account',
+    limit: 10,
+    windowSeconds: 15 * 60,
+    whenUnavailable: 'deny',
+  }),
   /** New accounts per client address, against mass registration. */
   signUpAddress: defineRateLimitRule({
     name: 'sign-up-ip',

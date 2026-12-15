@@ -1,4 +1,5 @@
 import {
+  createAccountDataService,
   createAccountService,
   createEmailChangeService,
   createEmailVerificationService,
@@ -10,6 +11,7 @@ import {
   noBreachedPasswordCheck,
 } from '@kandlink/core';
 import {
+  createAccountDataRepository,
   createDatabase,
   createClickStatisticsRepository,
   createLinkRepository,
@@ -122,9 +124,30 @@ export function createAppAuthServices({
     links,
     statistics: createClickStatisticsRepository(connection.db),
   });
+  const accountData = createAccountDataService({
+    data: createAccountDataRepository(connection.db),
+    users,
+    sessions,
+    shortUrl: (code) => `${site.origins.shortLink}/${code}`,
+    cache: linkCache,
+    onCacheError: (error) => {
+      logger.warn(
+        { err: error },
+        'Link cache could not be updated after an account deletion; redirects may be stale for a few minutes',
+      );
+    },
+  });
   return {
     services: {
       accounts,
+      accountData: {
+        ...accountData,
+        async delete(user, input) {
+          await accountData.delete(user, input);
+          // The deletion queued its notice in the same transaction; send it right away.
+          mail.worker.nudge();
+        },
+      },
       sessions,
       emailVerification,
       passwordReset,

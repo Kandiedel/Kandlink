@@ -7,6 +7,7 @@ import { siteConfig } from './config.server.ts';
 import { requestError } from './request-error.server.ts';
 
 import type {
+  AccountDataService,
   AccountService,
   AccountUser,
   EmailChangeService,
@@ -21,6 +22,7 @@ import type { MiddlewareFunction, RouterContextProvider } from 'react-router';
 /** The account and link services, provided by the app server, which owns the database. */
 export interface AuthServices {
   readonly accounts: AccountService;
+  readonly accountData: AccountDataService;
   readonly sessions: SessionService;
   readonly emailVerification: EmailVerificationService;
   readonly passwordReset: PasswordResetService;

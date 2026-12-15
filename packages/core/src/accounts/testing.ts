@@ -4,11 +4,21 @@
  */
 import { randomUUID } from 'node:crypto';
 
+import { statisticsDimensions } from '../clicks/statistics.ts';
+import { utcDay } from '../clicks/visitors.ts';
+
 import type { Argon2Parameters } from './password.ts';
+import type { StatisticsDimension } from '../clicks/statistics.ts';
+import type { InMemoryClickStatistics, RecordedClick } from '../clicks/testing.ts';
+import type { InMemoryLinks } from '../links/testing.ts';
+import type { MailQueue } from '../mail/ports.ts';
 import type {
+  AccountDataRepository,
+  AccountExportSource,
   AccountUser,
   CompleteEmailChangeResult,
   EmailChangeStage,
+  ExportedLinkDay,
   PendingEmailChange,
   PendingEmailChangeRepository,
   SessionRecord,
@@ -19,6 +29,7 @@ import type {
   UserTokenRecord,
   UserTokenRepository,
 } from './ports.ts';
+import type { Locale } from '@kandlink/i18n';
 
 /** Small parameters keep tests fast; production always uses the defaults. */
 export const fastArgon2: Argon2Parameters = { memory: 1024, passes: 1, parallelism: 1 };
@@ -348,4 +359,126 @@ export class InMemoryPendingEmailChanges implements PendingEmailChangeRepository
     }
     return { token, change };
   }
+}
+
+export interface InMemoryAccountDataOptions {
+  readonly users: InMemoryUsers;
+  readonly sessions: InMemorySessions;
+  readonly tokens: InMemoryUserTokens;
+  readonly emailChanges: InMemoryPendingEmailChanges;
+  readonly links: InMemoryLinks;
+  readonly clicks: InMemoryClickStatistics;
+  readonly mail: MailQueue;
+  /** When the accounts were created; storage keeps this, the in-memory users do not. */
+  readonly createdAt?: Date;
+}
+
+/**
+ * Export and deletion over the other in-memory stores. Raw clicks become days and
+ * breakdowns like in PostgreSQL; deletion removes the same rows and queues the same notice.
+ */
+export class InMemoryAccountData implements AccountDataRepository {
+  private readonly stores: InMemoryAccountDataOptions;
+
+  constructor(stores: InMemoryAccountDataOptions) {
+    this.stores = stores;
+  }
+
+  readExport(userId: string): Promise<AccountExportSource | null> {
+    const { users, emailChanges, links, clicks, createdAt = new Date(0) } = this.stores;
+    const user = users.rows.find((row) => row.id === userId);
+    if (user === undefined) {
+      return Promise.resolve(null);
+    }
+    const change = emailChanges.rows.get(userId);
+    return Promise.resolve({
+      account: {
+        username: user.username,
+        email: user.email,
+        emailVerifiedAt: user.emailVerifiedAt,
+        createdAt,
+      },
+      pendingEmailChange:
+        change === undefined
+          ? null
+          : { newEmail: change.newEmail, stage: change.stage, expiresAt: change.expiresAt },
+      links: links.rows
+        .filter((link) => link.userId === userId)
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+        .map((link) => ({
+          ...link,
+          days: daysOf(clicks.clicks.filter((click) => click.linkId === link.id)),
+        })),
+    });
+  }
+
+  async deleteAccount(userId: string, notice: { readonly locale: Locale }) {
+    const { users, sessions, tokens, emailChanges, links, clicks, mail } = this.stores;
+    const index = users.rows.findIndex((row) => row.id === userId);
+    const user = users.rows[index];
+    if (user === undefined) {
+      return null;
+    }
+    const owned = links.rows.filter((link) => link.userId === userId);
+    const ownedIds = new Set(owned.map((link) => link.id));
+    for (const link of owned) {
+      links.retiredCodes.add(link.code);
+    }
+    links.rows = links.rows.filter((link) => !ownedIds.has(link.id));
+    clicks.clicks.splice(
+      0,
+      clicks.clicks.length,
+      ...clicks.clicks.filter((click) => !ownedIds.has(click.linkId)),
+    );
+    await sessions.deleteAllForUser(userId);
+    tokens.rows = tokens.rows.filter((row) => row.userId !== userId);
+    emailChanges.rows.delete(userId);
+    users.rows.splice(index, 1);
+    await mail.enqueue({
+      kind: 'account_deleted',
+      userId: null,
+      locale: notice.locale,
+      recipient: user.email,
+    });
+    return { codes: owned.map((link) => link.code) };
+  }
+}
+
+const breakdownFields = {
+  referrer: 'referrer',
+  country: 'country',
+  device_type: 'deviceType',
+  browser: 'browser',
+  os: 'os',
+} as const satisfies Record<StatisticsDimension, keyof RecordedClick>;
+
+function daysOf(clicks: readonly RecordedClick[]): ExportedLinkDay[] {
+  const byDay = new Map<string, RecordedClick[]>();
+  for (const click of clicks) {
+    const day = utcDay(click.clickedAt);
+    byDay.set(day, [...(byDay.get(day) ?? []), click]);
+  }
+  return [...byDay]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([day, ofDay]) => {
+      const counts = new Map<
+        string,
+        { dimension: StatisticsDimension; value: string; clicks: number }
+      >();
+      for (const click of ofDay) {
+        for (const dimension of statisticsDimensions) {
+          const value =
+            click[breakdownFields[dimension]] ?? (dimension === 'device_type' ? 'other' : '');
+          const key = `${dimension}\u0000${value}`;
+          const entry = counts.get(key) ?? { dimension, value, clicks: 0 };
+          counts.set(key, { ...entry, clicks: entry.clicks + 1 });
+        }
+      }
+      return {
+        day,
+        clicks: ofDay.length,
+        uniqueVisitors: new Set(ofDay.map((click) => click.visitor)).size,
+        breakdowns: [...counts.values()],
+      };
+    });
 }

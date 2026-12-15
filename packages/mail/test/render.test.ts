@@ -190,4 +190,20 @@ describe('email change mails', () => {
     expect(mail.text).toContain('was changed to new@example.org');
     expect(mail.text).toContain('because a Testbrand account used this address until now');
   });
+
+  it('confirms a deletion without naming an account, in both languages', () => {
+    const content = {
+      kind: 'account_deleted',
+      signUpUrl: 'https://app.example.com/signup',
+    } as const;
+    const en = render(content, 'en');
+    expect(en.subject).toBe('Your Testbrand account was deleted');
+    expect(en.text).toContain('Hello,');
+    expect(en.text).toContain('https://app.example.com/signup');
+    expect(en.html).toContain('href="https://app.example.com/signup"');
+    expect(en.text).toContain('because a Testbrand account used this address until now');
+    const de = render(content, 'de');
+    expect(de.subject).toBe('Dein Testbrand-Konto wurde gelöscht');
+    expect(de.text).toContain('nie an jemand anderen vergeben');
+  });
 });

@@ -155,11 +155,34 @@ finalized in the last project step. It will document, mapped to OWASP ASVS:
 - **Username change:** no password needed (the name gives no access), rules as at
   sign-up, the old name is free at once, limited per account; the unique index decides
   between two accounts that want the same name.
+- **Data export:** `/account` offers the account's data as a JSON file: the account
+  (username, address, confirmation and creation time, a pending email change), every link
+  with its statistics per UTC day (clicks, unique visitors and the breakdowns by referrer,
+  country, device, browser and system, from raw clicks and daily aggregates of one
+  snapshot), and the signed-in devices as the device page lists them. Left out on
+  purpose: the password hash, digests of tokens, sessions and keys, session IDs and
+  handles, visitor hashes and single raw clicks. The download is a POST with the CSRF
+  token (a link cannot trigger it from another site), needs no password, is limited per
+  account and sent with `Cache-Control: no-store`. Only the signed-in account's own data
+  is read; the export is logged with the user ID and the number of links.
+- **Account deletion:** `/account/delete` needs the password and the username typed by
+  hand; both are checked in every case, and a failed attempt counts against a limit per
+  account like a password change, so a session left open cannot be used to guess the
+  password faster than signing in allows. The deletion is immediate and final and happens
+  in one transaction: it locks the account row (a link created for it meanwhile waits and
+  then fails), retires the codes of all its links in `retired_codes` under the same code
+  locks as a single link deletion, deletes the account with everything that belongs to it
+  (links, clicks, statistics, sessions, tokens, API keys, a pending email change, queued
+  mails) and queues the `account_deleted` notice. Nothing remains that names the account;
+  the notice row keeps only the address it goes to until it is sent. The deleted codes are
+  removed from the redirect cache right after, so they stop forwarding at once. The visitor's
+  cookie is removed and the sign-in page says what happened. Successful and refused
+  deletions are logged with the user ID only.
 - **Redirect after sign-in** only to paths of the app itself (`/…`, never `//…`, `/\…` or
   absolute URLs).
 - **Logs:** sign-ins, sign-outs, created accounts, password resets and changes, ended
-  sessions, username changes and the steps of email changes are logged with the
-  user ID; failed sign-ins and reset requests with the truncated client address only. Email addresses, usernames entered at
+  sessions, username changes, the steps of email changes, data exports and account
+  deletions are logged with the user ID; failed sign-ins and reset requests with the truncated client address only. Email addresses, usernames entered at
   sign-in and passwords are never logged.
 
 ### Logging (in place)
@@ -244,7 +267,8 @@ a root middleware, so no action can opt out:
   requests:
   - `allow` for general endpoints, so an outage does not take the site down.
   - `deny` with 503 for endpoints where unlimited attempts are a security risk (sign-in,
-    sign-up, password reset requests, password changes, link creation).
+    sign-up, password reset requests, password and account changes, data export, account
+    deletion, link creation).
 - Current rules:
   - all web app form submissions (`web-mutation`): 60 per minute per client address,
     `allow` on outage. GET requests are not limited here.
@@ -261,6 +285,9 @@ a root middleware, so no action can opt out:
   - email change requests per account (`email-change-account`, the user ID): 5 per hour,
     `deny` on outage; counted like password changes. Username changes per account
     (`username-change-account`): 10 per hour, `deny` on outage.
+  - data exports per account (`data-export-account`): 5 per hour, `deny` on outage.
+  - account deletion attempts per account (`account-delete-account`): 10 per 15 minutes,
+    `deny` on outage; counted like password changes, so wrong passwords use up the budget.
   - link creation per account (`link-create-account`, the user ID): 50 attempts per hour,
     `deny` on outage. Counted before the input is checked, so invalid attempts count too.
   - short link requests per client address in the redirect service (`redirect-ip`, own
@@ -273,8 +300,9 @@ a root middleware, so no action can opt out:
     "password changed" notices per hour (`mail-password-changed`), 3 email change links
     per hour to the current and to the new address each (`mail-email-change-old`,
     `mail-email-change-new`), 1 "address already in use" notice per 6 hours
-    (`mail-email-change-taken`) and 3 "address changed" notices per hour
-    (`mail-email-changed`).
+    (`mail-email-change-taken`), 3 "address changed" notices per hour
+    (`mail-email-changed`) and 3 "account deleted" notices per hour
+    (`mail-account-deleted`).
 - Limited requests get 429, unavailable ones 503, both with `Retry-After` and the
   translated error page. They are logged as warnings with method, path, truncated address
   and rule; Valkey connection errors are logged at most once per minute.
@@ -290,9 +318,12 @@ a root middleware, so no action can opt out:
   language. The address is read from the account (or, for the new address of an email
   change, from the pending change) when the mail is sent, and links with tokens are
   created at that moment, so no content or token is ever stored there. The one exception
-  is the notice to the previous address after an email change: the account no longer has
-  that address, so the row keeps it (`recipient`, allowed for that kind only by a check
-  constraint) until the mail is sent or given up.
+  are the notices to an address the account no longer has: the previous address after an
+  email change, and the last address after the account was deleted. Those rows keep the
+  address (`recipient`, allowed for these two kinds only by a check constraint) until the
+  mail is sent or given up. The deletion notice is the only row without an account (another
+  check constraint), so it survives the deletion; every other row is deleted with its
+  account.
   Mails that are no longer needed (e.g. a confirmation link for an address that was
   confirmed meanwhile) are dropped. Sent and abandoned rows are deleted; deleting an account deletes its
   rows.

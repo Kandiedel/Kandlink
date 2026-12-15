@@ -3,6 +3,7 @@ import { MailDeliveryError } from './ports.ts';
 import type { UserRepository } from '../accounts/ports.ts';
 import type {
   Mailer,
+  MailContent,
   MailKind,
   MailOutboxRepository,
   MailPreparers,
@@ -37,7 +38,8 @@ export const defaultMailDeliveryPolicy: MailDeliveryPolicy = {
 interface MailEventBase {
   readonly id: string;
   readonly kind: MailKind;
-  readonly userId: string;
+  /** `null` for mails about an account that no longer exists. */
+  readonly userId: string | null;
 }
 
 /** What happened to a queued mail. Contains no address and no content, so it can be logged. */
@@ -65,7 +67,7 @@ export interface MailOutboxOptions {
   readonly mailer: Mailer;
   readonly render: MailRenderer;
   readonly prepare: MailPreparers;
-  /** Kinds that do not go to the account's current address. */
+  /** Account kinds that do not go to the account's current address. */
   readonly recipients?: MailRecipients;
   readonly recipientLimit: RecipientLimit;
   readonly onEvent: (event: MailEvent) => void;
@@ -99,22 +101,15 @@ export function createMailOutbox({
   async function deliver(mail: QueuedMail): Promise<void> {
     const base = { id: mail.id, kind: mail.kind, userId: mail.userId };
     try {
-      const user = await users.findById(mail.userId);
-      if (user === null) {
+      const target = await resolveTarget(mail);
+      if ('skipped' in target) {
         await outbox.remove(mail.id);
-        onEvent({ ...base, type: 'skipped', reason: 'accountDeleted' });
-        return;
-      }
-      const resolve = recipients[mail.kind];
-      const to = resolve === undefined ? user.email : await resolve(user, mail);
-      if (to === null) {
-        await outbox.remove(mail.id);
-        onEvent({ ...base, type: 'skipped', reason: 'notNeeded' });
+        onEvent({ ...base, type: 'skipped', reason: target.skipped });
         return;
       }
       if (!mail.admitted) {
         // Counted once per mail: a retry after a provider error must not use up the limit.
-        const limit = await recipientLimit(mail.kind, to);
+        const limit = await recipientLimit(mail.kind, target.to);
         if (limit === 'limited') {
           await outbox.remove(mail.id);
           onEvent({ ...base, type: 'skipped', reason: 'recipientLimit' });
@@ -125,14 +120,14 @@ export function createMailOutbox({
         }
         await outbox.admit(mail.id);
       }
-      const content = await prepare[mail.kind](user, mail.id);
+      const content = await target.prepare();
       if (content === null) {
         await outbox.remove(mail.id);
         onEvent({ ...base, type: 'skipped', reason: 'notNeeded' });
         return;
       }
       await mailer.send({
-        to,
+        to: target.to,
         idempotencyKey: mail.id,
         ...render(content, mail.locale),
       });
@@ -141,6 +136,30 @@ export function createMailOutbox({
     } catch (error) {
       await handleFailure(mail, error);
     }
+  }
+
+  /** Where the mail goes and how its content is made, or why it is not sent at all. */
+  async function resolveTarget(
+    mail: QueuedMail,
+  ): Promise<
+    | { readonly to: string; readonly prepare: () => Promise<MailContent | null> }
+    | { readonly skipped: 'accountDeleted' | 'notNeeded' }
+  > {
+    if (mail.userId === null) {
+      const prepareAccountless = prepare[mail.kind];
+      return { to: mail.recipient, prepare: () => Promise.resolve(prepareAccountless()) };
+    }
+    const user = await users.findById(mail.userId);
+    if (user === null) {
+      return { skipped: 'accountDeleted' };
+    }
+    const resolve = recipients[mail.kind];
+    const to = resolve === undefined ? user.email : await resolve(user, mail);
+    if (to === null) {
+      return { skipped: 'notNeeded' };
+    }
+    const prepareForAccount = prepare[mail.kind];
+    return { to, prepare: async () => prepareForAccount(user, mail.id) };
   }
 
   async function handleFailure(mail: QueuedMail, error: unknown): Promise<void> {

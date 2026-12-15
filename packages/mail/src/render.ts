@@ -1,5 +1,6 @@
 import { getTranslator } from '@kandlink/i18n';
 
+import { accountDeletedLayout } from './templates/account-deleted.ts';
 import { accountExistsLayout } from './templates/account-exists.ts';
 import {
   emailChangedLayout,
@@ -40,6 +41,8 @@ function layoutOf(
       return emailChangeTakenLayout(content, translator, brand);
     case 'email_changed':
       return emailChangedLayout(content, translator, brand);
+    case 'account_deleted':
+      return accountDeletedLayout(content, translator, brand);
   }
 }
 

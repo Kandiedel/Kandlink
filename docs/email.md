@@ -16,7 +16,7 @@ request ──insert──▶ mail_outbox (PostgreSQL) ◀──claim── work
 2. A worker inside the web app process claims due rows (`FOR UPDATE SKIP LOCKED` plus a
    lease of 2 minutes, so several app instances never send the same mail), reads the
    address from the account (mails to the new address of an email change read it from
-   the pending change; the notice to the previous address keeps it in the row), renders the template and hands the mail to the provider. A
+   the pending change; the notices to the previous address and after a deletion keep it in the row), renders the template and hands the mail to the provider. A
    request that queued a mail wakes the worker of its process; otherwise it checks the
    outbox every 5 seconds.
 3. Sent mails are deleted from the outbox. Temporary failures are retried with
@@ -35,6 +35,7 @@ Before the first attempt, the worker checks the per-recipient limit in Valkey:
 | Email change link (new address)           | 3 per hour                  |
 | Address already in use notice             | 1 per 6 hours               |
 | Address changed notice (previous address) | 3 per hour                  |
+| Account deleted notice                    | 3 per hour                  |
 
 Mails over the limit are dropped silently, so a form can never be used to flood an inbox,
 and its answer does not change. While Valkey is unreachable, mails wait in the outbox.
@@ -97,6 +98,16 @@ inline styles from the design tokens, because mail apps ignore most CSS. Texts l
 4. Confirming the second link sets the new address (confirmed), removes the user's other
    links and sends an `email_changed` notice to the previous address.
 5. Both links open the same page with a button, like the other links; no sign-in needed.
+
+## Account deletion
+
+1. `/account/delete` deletes the account once its password and the typed username match.
+2. The same transaction that deletes the account inserts an `account_deleted` row into the
+   outbox: without a user ID (the account is gone) and with the address the account had.
+   Every other queued mail of the account is deleted with it.
+3. The worker sends the notice to that address: the account, its links and statistics are
+   gone, the codes are never given out again, and a link to create a new account. It names
+   no account. The row and its address are removed once the mail is sent or given up.
 
 ## Configuration
 

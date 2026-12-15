@@ -81,6 +81,13 @@ export const recipientLimits = {
     windowSeconds: 60 * 60,
     whenUnavailable: 'deny',
   }),
+  /** One per deleted account; an address can only lose a few accounts in an hour. */
+  account_deleted: defineRateLimitRule({
+    name: 'mail-account-deleted',
+    limit: 3,
+    windowSeconds: 60 * 60,
+    whenUnavailable: 'deny',
+  }),
 } as const satisfies Record<MailKind, RateLimitRule>;
 
 export interface AppMail {
@@ -146,6 +153,10 @@ export function createAppMail({
         resetUrl: absoluteUrl(site.origins.app, '/forgot-password'),
       }),
       ...emailChange.prepare,
+      account_deleted: () => ({
+        kind: 'account_deleted',
+        signUpUrl: absoluteUrl(site.origins.app, '/signup'),
+      }),
     },
     recipients: emailChange.recipients,
     recipientLimit: async (kind, recipient) => {

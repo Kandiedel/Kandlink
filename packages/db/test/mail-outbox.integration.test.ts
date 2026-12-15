@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { mailKinds } from '@kandlink/core';
-import { eq } from 'drizzle-orm';
+import { eq, isNull } from 'drizzle-orm';
 import { afterAll, describe, expect, inject, it } from 'vitest';
 
 import { createDatabase } from '../src/client.ts';
@@ -45,11 +45,19 @@ describe('mail outbox with PostgreSQL', () => {
     // Due far in the future, so no other test claims them.
     const at = timeline(2990);
     const userId = await createUser();
+    const recipient = `gone-${randomUUID()}@example.com`;
     for (const kind of mailKinds) {
-      const recipient = kind === 'email_changed' ? { recipient: 'old@example.com' } : {};
-      await outbox.add({ kind, userId, locale: 'en', ...recipient }, at(0));
+      await outbox.add(
+        kind === 'account_deleted'
+          ? { kind, userId: null, locale: 'en', recipient }
+          : { kind, userId, locale: 'en', ...(kind === 'email_changed' ? { recipient } : {}) },
+        at(0),
+      );
     }
-    const rows = await rowsOf(userId);
+    const rows = [
+      ...(await rowsOf(userId)),
+      ...(await db.select().from(mailOutbox).where(isNull(mailOutbox.userId))),
+    ].filter((row) => row.userId === userId || row.recipient === recipient);
     expect(rows.map((row) => row.kind).sort()).toEqual([...mailKinds].sort());
     for (const row of rows) {
       await outbox.remove(row.id);
@@ -76,6 +84,37 @@ describe('mail outbox with PostgreSQL', () => {
     ).rejects.toThrow();
     for (const row of await rowsOf(userId)) {
       await outbox.remove(row.id);
+    }
+  });
+
+  it('keeps the notice of a deleted account without an account, and nothing else', async () => {
+    const at = timeline(1986);
+    const userId = await createUser();
+    await outbox.add(
+      { kind: 'account_deleted', userId: null, locale: 'de', recipient: 'Gone@Example.com' },
+      at(0),
+    );
+    const claimed = await outbox.claimDue({ now: at(0), leaseUntil: at(60_000), limit: 100 });
+    expect(claimed).toMatchObject([
+      { kind: 'account_deleted', userId: null, locale: 'de', recipient: 'Gone@Example.com' },
+    ]);
+    // Every other kind belongs to an account; the notice belongs to none and has an address.
+    await expect(
+      db.insert(mailOutbox).values({ kind: 'account_exists', userId: null, locale: 'en' }),
+    ).rejects.toThrow();
+    await expect(
+      db.insert(mailOutbox).values({
+        kind: 'account_deleted',
+        userId,
+        locale: 'en',
+        recipient: 'x@example.com',
+      }),
+    ).rejects.toThrow();
+    await expect(
+      db.insert(mailOutbox).values({ kind: 'account_deleted', userId: null, locale: 'en' }),
+    ).rejects.toThrow();
+    for (const mail of claimed) {
+      await outbox.remove(mail.id);
     }
   });
 

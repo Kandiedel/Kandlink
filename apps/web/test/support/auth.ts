@@ -1,4 +1,5 @@
 import {
+  createAccountDataService,
   createAccountService,
   createEmailChangeService,
   createEmailVerificationService,
@@ -10,7 +11,9 @@ import {
 } from '@kandlink/core';
 import {
   fastArgon2,
+  InMemoryAccountData,
   InMemoryClickStatistics,
+  InMemoryLinkCache,
   InMemoryLinks,
   InMemoryPendingEmailChanges,
   InMemorySessions,
@@ -31,6 +34,7 @@ export interface TestAuth {
   readonly emailChanges: InMemoryPendingEmailChanges;
   readonly links: InMemoryLinks;
   readonly clicks: InMemoryClickStatistics;
+  readonly linkCache: InMemoryLinkCache;
 }
 
 /** The real account, session and link services on in-memory storage, with fast hashing. */
@@ -44,6 +48,8 @@ export function createTestAuth(
   const emailChanges = new InMemoryPendingEmailChanges(users, tokens);
   const links = new InMemoryLinks();
   const clicks = new InMemoryClickStatistics(links);
+  const linkCache = new InMemoryLinkCache();
+  const sessionService = createSessionService({ sessions });
   const linkService = createLinkService({
     links,
     policy: {
@@ -60,6 +66,7 @@ export function createTestAuth(
     emailChanges,
     links,
     clicks,
+    linkCache,
     services: {
       accounts: createAccountService({
         users,
@@ -68,7 +75,24 @@ export function createTestAuth(
         extraReservedUsernames: new Set(['testbrand']),
         argon2Parameters: fastArgon2,
       }),
-      sessions: createSessionService({ sessions }),
+      accountData: createAccountDataService({
+        data: new InMemoryAccountData({
+          users,
+          sessions,
+          tokens,
+          emailChanges,
+          links,
+          clicks,
+          mail,
+          createdAt: new Date(Date.UTC(2026, 0, 2)),
+        }),
+        users,
+        sessions: sessionService,
+        shortUrl: (code) => `http://short.localhost/${code}`,
+        cache: linkCache,
+        argon2Parameters: fastArgon2,
+      }),
+      sessions: sessionService,
       emailVerification: createEmailVerificationService({ tokens, mail }),
       passwordReset: createPasswordResetService({
         users,

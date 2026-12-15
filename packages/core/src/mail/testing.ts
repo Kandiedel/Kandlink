@@ -23,7 +23,8 @@ export class RecordingMailQueue implements MailQueue {
   }
 }
 
-interface OutboxRow extends QueuedMail {
+interface OutboxRow {
+  readonly mail: QueuedMail;
   readonly nextAttemptAt: Date;
 }
 
@@ -33,7 +34,10 @@ export class InMemoryMailOutbox implements MailOutboxRepository {
 
   add(request: MailRequest, now: Date) {
     const id = randomUUID();
-    this.rows.set(id, { ...request, id, attempts: 0, admitted: false, nextAttemptAt: now });
+    this.rows.set(id, {
+      mail: { ...request, id, attempts: 0, admitted: false },
+      nextAttemptAt: now,
+    });
     return Promise.resolve();
   }
 
@@ -43,9 +47,9 @@ export class InMemoryMailOutbox implements MailOutboxRepository {
       .sort((a, b) => a.nextAttemptAt.getTime() - b.nextAttemptAt.getTime())
       .slice(0, limit);
     return Promise.resolve(
-      due.map(({ nextAttemptAt: _due, ...row }) => {
-        const claimed = { ...row, attempts: row.attempts + 1 };
-        this.rows.set(row.id, { ...claimed, nextAttemptAt: leaseUntil });
+      due.map(({ mail }) => {
+        const claimed = { ...mail, attempts: mail.attempts + 1 };
+        this.rows.set(mail.id, { mail: claimed, nextAttemptAt: leaseUntil });
         return claimed;
       }),
     );
@@ -67,7 +71,7 @@ export class InMemoryMailOutbox implements MailOutboxRepository {
   admit(id: string) {
     const row = this.rows.get(id);
     if (row !== undefined) {
-      this.rows.set(id, { ...row, admitted: true });
+      this.rows.set(id, { ...row, mail: { ...row.mail, admitted: true } });
     }
     return Promise.resolve();
   }

@@ -68,6 +68,8 @@ export const de = {
       forgotPasswordLink: 'Passwort vergessen?',
       passwordChanged:
         'Dein Passwort wurde geändert, und alle Geräte wurden abgemeldet. Melde dich mit dem neuen Passwort an.',
+      accountDeleted:
+        'Dein Konto wurde gelöscht, mit allen Links und Statistiken. Wir haben dir eine Bestätigung an deine E-Mail-Adresse geschickt.',
     },
     signUp: {
       title: 'Konto erstellen',
@@ -235,6 +237,29 @@ export const de = {
         'Jeder Link funktioniert nur einmal und einen Tag lang. Er funktioniert auch nicht mehr, wenn die Änderung abgebrochen oder durch eine neue Anfrage ersetzt wurde. Du kannst die Änderung in deinem Konto neu starten.',
       accountLink: 'Zum Konto',
       signInLink: 'Zur Anmeldung',
+    },
+    dataTitle: 'Deine Daten',
+    export: {
+      body: 'Eine JSON-Datei mit deinem Konto, jedem Link samt Statistik pro Tag und deinen angemeldeten Geräten. Sie enthält kein Passwort und nichts über einzelne Besuchende.',
+      submit: 'Daten herunterladen',
+    },
+    delete: {
+      title: 'Konto löschen',
+      link: 'Konto löschen',
+      overview: 'Löscht dein Konto, deine Links und ihre Statistiken endgültig.',
+      body: 'Dein Konto wird sofort gelöscht, mit allen Kurzlinks und allen Statistiken. Das lässt sich nicht rückgängig machen. Deine Kurzlinks funktionieren nicht mehr und werden nie an jemand anderen vergeben.',
+      exportLink: 'Vorher Daten herunterladen',
+      username: 'Benutzername',
+      usernameHint: 'Gib {username} ein, um zu bestätigen.',
+      password: 'Passwort',
+      submit: 'Konto endgültig löschen',
+      busy: 'Konto wird gelöscht',
+      errors: {
+        usernameRequired: 'Gib deinen Benutzernamen ein.',
+        usernameMismatch: 'Das ist nicht dein Benutzername.',
+        passwordRequired: 'Gib dein Passwort ein.',
+        incorrect: 'Das Passwort ist nicht korrekt.',
+      },
     },
   },
   stats: {
@@ -593,6 +618,16 @@ export const de = {
       ifNotYou:
         'Wenn du es nicht warst, melde dich sofort an, ändere dein Passwort und deine E-Mail-Adresse zurück und melde die anderen Geräte ab.',
       action: 'Anmelden',
+    },
+    accountDeleted: {
+      subject: 'Dein {brand}-Konto wurde gelöscht',
+      preview: 'Dein Konto, seine Links und ihre Statistiken sind gelöscht.',
+      greeting: 'Hallo,',
+      body: 'Dein {brand}-Konto wurde gerade gelöscht, mit allen Kurzlinks und ihren Statistiken. Die Kurzlinks leiten nirgendwohin mehr weiter und werden nie an jemand anderen vergeben.',
+      ifYou: 'Wenn du das warst, musst du nichts weiter tun.',
+      ifNotYou:
+        'Wenn du es nicht warst, kannte jemand dein Passwort. Das Konto lässt sich nicht wiederherstellen. Wenn du das Passwort noch anderswo verwendest, ändere es dort jetzt.',
+      action: 'Neues Konto erstellen',
     },
   },
   redirect: {

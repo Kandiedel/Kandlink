@@ -1,3 +1,15 @@
+export { accountExportFormatVersion, createAccountDataService } from './account-data.ts';
+export type {
+  AccountDataService,
+  AccountDataServiceOptions,
+  AccountExport,
+  DeleteAccountFieldErrors,
+  DeleteAccountInput,
+  ExportedCount,
+  ExportedDay,
+  ExportedLink,
+  ExportedSession,
+} from './account-data.ts';
 export { createAccountService } from './accounts.ts';
 export type {
   AccountService,
@@ -79,10 +91,14 @@ export type {
   ResetPasswordResult,
 } from './password-reset.ts';
 export type {
+  AccountDataRepository,
+  AccountExportSource,
   AccountUser,
   CompleteEmailChangeResult,
+  DeletedAccount,
   CreateUserResult,
   EmailChangeStage,
+  ExportedLinkDay,
   PendingEmailChange,
   PendingEmailChangeRepository,
   NewUser,

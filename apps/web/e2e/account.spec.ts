@@ -1,9 +1,13 @@
+import { text as streamText } from 'node:stream/consumers';
+
 import { expect, signIn, signUp, test } from './fixtures.ts';
+import { z } from 'zod';
+
 import { appOrigin, brandName } from './support/environment.ts';
 import { mailsTo } from './support/mail.ts';
 
 import type { NewAccount } from './fixtures.ts';
-import type { Browser, Page } from '@playwright/test';
+import type { Browser, Download, Page } from '@playwright/test';
 
 async function changeNoticesTo(address: string) {
   const mails = await mailsTo(address);
@@ -172,6 +176,68 @@ test.describe('email address and username', () => {
   });
 });
 
+/** The content of a download; a stream also works with a browser on another machine. */
+async function text(download: Download): Promise<string> {
+  return streamText(await download.createReadStream());
+}
+
+/** The parts of the downloaded file these tests look at. */
+const exportedData = z.object({
+  account: z.object({ username: z.string(), email: z.string() }),
+  links: z.array(z.unknown()),
+  sessions: z.array(z.object({ current: z.boolean() })),
+});
+
+test.describe('data and deletion', () => {
+  test('downloads the data as a JSON file and stays on the account page', async ({
+    page,
+    account,
+  }) => {
+    await signedIn(page, account);
+    const downloading = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download data' }).click();
+    const download = await downloading;
+    expect(download.suggestedFilename()).toMatch(/-data-\d{4}-\d{2}-\d{2}\.json$/);
+    const exported = exportedData.parse(JSON.parse(await text(download)));
+    expect(exported.account).toMatchObject({ username: account.username, email: account.email });
+    expect(exported.links).toEqual([]);
+    expect(exported.sessions).toContainEqual(expect.objectContaining({ current: true }));
+    await expect(page).toHaveURL(`${appOrigin}/account`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Account' })).toBeVisible();
+  });
+
+  test('deletes the account after password and username, everywhere', async ({
+    page,
+    account,
+    browser,
+    extraHTTPHeaders,
+  }) => {
+    await signedIn(page, account);
+    const other = await otherDevice(browser, account, extraHTTPHeaders);
+    await page.getByRole('link', { name: 'Delete account' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Delete account' })).toBeVisible();
+
+    await page.getByLabel('Username', { exact: true }).fill(account.username);
+    await page.getByLabel('Password', { exact: true }).fill('not the password');
+    await page.getByRole('button', { name: 'Delete account for good' }).click();
+    await expect(page.getByText('The password is not correct.')).toBeVisible();
+
+    await page.getByLabel('Password', { exact: true }).fill(account.password);
+    await page.getByRole('button', { name: 'Delete account for good' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('status')).toContainText(
+      'Your account has been deleted',
+    );
+    await linkFrom(account.email, `Your ${brandName} account was deleted`);
+
+    await other.reload();
+    await expect(other.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+    await other.context().close();
+    await signIn(page, account.username, account.password);
+    await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
+  });
+});
+
 test.describe('account without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 
@@ -193,5 +259,21 @@ test.describe('account without JavaScript', () => {
       await expect(other.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
       await other.context().close();
     }
+  });
+  test('downloads the data and deletes the account', async ({ page, account }) => {
+    await signedIn(page, account);
+    const downloading = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download data' }).click();
+    expect((await downloading).suggestedFilename()).toMatch(/\.json$/);
+
+    await page.goto('/account/delete');
+    await page.getByRole('button', { name: 'Delete account for good' }).click();
+    await expect(page.getByText('Type your username.')).toBeVisible();
+    await page.getByLabel('Username', { exact: true }).fill(account.username);
+    await page.getByLabel('Password', { exact: true }).fill(account.password);
+    await page.getByRole('button', { name: 'Delete account for good' }).click();
+    await expect(page.getByRole('main').getByRole('status')).toContainText(
+      'Your account has been deleted',
+    );
   });
 });

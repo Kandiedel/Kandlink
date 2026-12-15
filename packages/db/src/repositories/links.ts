@@ -2,16 +2,11 @@ import { escapeLikePattern } from '@kandlink/core';
 import { and, asc, desc, eq, gt, gte, ilike, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 
 import { clicks, linkDailyStats, links, retiredCodes } from '../schema/index.ts';
+import { lockCode } from './code-locks.ts';
 
 import type { Database } from '../client.ts';
 import type { LinkRepository, OwnedLinkPageQuery } from '@kandlink/core';
 import type { SQL } from 'drizzle-orm';
-
-/**
- * Key space of the advisory locks on short codes (the first argument of the two-key
- * `pg_advisory_xact_lock`), so they never meet other locks of the application.
- */
-const CODE_LOCK_SPACE = 1_131_311_701;
 
 const linkColumns = {
   id: links.id,
@@ -33,9 +28,7 @@ export function createLinkRepository(db: Database): LinkRepository {
       return db.transaction(async (tx) => {
         // Creating and deleting a link lock its code, so a code that is being retired by a
         // concurrent deletion cannot slip into a new link between the two checks below.
-        await tx.execute(
-          sql`SELECT pg_advisory_xact_lock(${CODE_LOCK_SPACE}, hashtext(${link.code}))`,
-        );
+        await tx.execute(lockCode(link.code));
         const retired = await tx
           .select({ code: retiredCodes.code })
           .from(retiredCodes)
@@ -120,9 +113,7 @@ export function createLinkRepository(db: Database): LinkRepository {
         if (owned === undefined) {
           return false;
         }
-        await tx.execute(
-          sql`SELECT pg_advisory_xact_lock(${CODE_LOCK_SPACE}, hashtext(${owned.code}))`,
-        );
+        await tx.execute(lockCode(owned.code));
         // Clicks and aggregates go with the link (ON DELETE CASCADE).
         const deleted = await tx
           .delete(links)

@@ -9,7 +9,7 @@ import type { MailOutboxRepository, QueuedMail } from '@kandlink/core';
 const claimedRow = z.object({
   id: z.string(),
   kind: z.enum(mailOutbox.kind.enumValues),
-  user_id: z.string(),
+  user_id: z.string().nullable(),
   locale: z.enum(['en', 'de']),
   recipient: z.string().nullable(),
   attempts: z.number().int(),
@@ -37,18 +37,7 @@ export function createMailOutboxRepository(db: Database): MailOutboxRepository {
             FOR UPDATE SKIP LOCKED
          )
         RETURNING id, kind, user_id, locale, recipient, attempts, admitted`);
-      return result.rows.map((row): QueuedMail => {
-        const parsed = claimedRow.parse(row);
-        return {
-          id: parsed.id,
-          kind: parsed.kind,
-          userId: parsed.user_id,
-          locale: parsed.locale,
-          ...(parsed.recipient === null ? {} : { recipient: parsed.recipient }),
-          attempts: parsed.attempts,
-          admitted: parsed.admitted,
-        };
-      });
+      return result.rows.map((row) => toQueuedMail(claimedRow.parse(row)));
     },
 
     async remove(id) {
@@ -62,5 +51,25 @@ export function createMailOutboxRepository(db: Database): MailOutboxRepository {
     async admit(id) {
       await db.update(mailOutbox).set({ admitted: true }).where(eq(mailOutbox.id, id));
     },
+  };
+}
+
+function toQueuedMail(row: z.infer<typeof claimedRow>): QueuedMail {
+  const state = { id: row.id, locale: row.locale, attempts: row.attempts, admitted: row.admitted };
+  if (row.kind === 'account_deleted') {
+    // The table's checks guarantee both; a row without them would be sent nowhere.
+    if (row.user_id !== null || row.recipient === null) {
+      throw new Error(`Outbox row ${row.id} of kind account_deleted is malformed`);
+    }
+    return { ...state, kind: row.kind, userId: null, recipient: row.recipient };
+  }
+  if (row.user_id === null) {
+    throw new Error(`Outbox row ${row.id} has no account`);
+  }
+  return {
+    ...state,
+    kind: row.kind,
+    userId: row.user_id,
+    ...(row.recipient === null ? {} : { recipient: row.recipient }),
   };
 }

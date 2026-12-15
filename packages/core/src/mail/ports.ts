@@ -72,6 +72,16 @@ export interface EmailChangedMail {
   readonly signInUrl: string;
 }
 
+/**
+ * Sent to the address of an account right after the account was deleted, so a deletion
+ * nobody wanted gets noticed. Sent after the account is gone: it has no account to name.
+ */
+export interface AccountDeletedMail {
+  readonly kind: 'account_deleted';
+  /** Creating a new account is all that is left to do; nothing can be restored. */
+  readonly signUpUrl: string;
+}
+
 /** Everything a template needs, by kind. Links are absolute URLs. */
 export type MailContent =
   | AccountExistsMail
@@ -81,9 +91,16 @@ export type MailContent =
   | EmailChangeOldMail
   | EmailChangeNewMail
   | EmailChangeTakenMail
-  | EmailChangedMail;
+  | EmailChangedMail
+  | AccountDeletedMail;
 
 export type MailKind = MailContent['kind'];
+
+/** Kinds sent after the account is gone: they carry their recipient and belong to nobody. */
+export type AccountlessMailKind = 'account_deleted';
+
+/** Kinds sent while the account exists; deleting the account drops them. */
+export type AccountMailKind = Exclude<MailKind, AccountlessMailKind>;
 
 export const mailKinds = [
   'account_exists',
@@ -94,6 +111,7 @@ export const mailKinds = [
   'email_change_new',
   'email_change_taken',
   'email_changed',
+  'account_deleted',
 ] as const satisfies readonly MailKind[];
 
 export interface RenderedMail {
@@ -132,8 +150,9 @@ export class MailDeliveryError extends Error {
   }
 }
 
-export interface MailRequest {
-  readonly kind: MailKind;
+/** A mail to the current account, or to an address it had (see `recipient`). */
+export interface AccountMailRequest {
+  readonly kind: AccountMailKind;
   readonly userId: string;
   /** The language the mail is written in, usually the one the visitor used. */
   readonly locale: Locale;
@@ -145,9 +164,30 @@ export interface MailRequest {
   readonly recipient?: string;
 }
 
+/**
+ * A mail about an account that no longer exists (`account_deleted`). It belongs to no
+ * account, so it outlives the deletion, and keeps the address it goes to.
+ */
+export interface AccountlessMailRequest {
+  readonly kind: AccountlessMailKind;
+  readonly userId: null;
+  readonly locale: Locale;
+  readonly recipient: string;
+}
+
+export type MailRequest = AccountMailRequest | AccountlessMailRequest;
+
 /** Queues a mail; delivery happens in the background (see `createMailOutbox`). */
 export interface MailQueue {
   enqueue(request: MailRequest): Promise<void>;
+}
+
+interface QueuedMailState {
+  readonly id: string;
+  /** Delivery attempts so far, including the current one. */
+  readonly attempts: number;
+  /** Whether the per-recipient limit already let this mail through on an earlier attempt. */
+  readonly admitted: boolean;
 }
 
 /**
@@ -155,13 +195,8 @@ export interface MailQueue {
  * address: the recipient is read from the account at delivery time, and links with tokens
  * are created then.
  */
-export interface QueuedMail extends MailRequest {
-  readonly id: string;
-  /** Delivery attempts so far, including the current one. */
-  readonly attempts: number;
-  /** Whether the per-recipient limit already let this mail through on an earlier attempt. */
-  readonly admitted: boolean;
-}
+export type QueuedMail = MailRequest & QueuedMailState;
+export type QueuedAccountMail = AccountMailRequest & QueuedMailState;
 
 export interface MailOutboxRepository {
   add(request: MailRequest, now: Date): Promise<void>;
@@ -185,13 +220,16 @@ export interface MailOutboxRepository {
  * `null` means the mail is no longer needed (e.g. the address was confirmed meanwhile).
  */
 export type MailPreparers = {
-  readonly [Kind in MailKind]: (
+  readonly [Kind in AccountMailKind]: (
     user: AccountUser,
     mailId: string,
   ) =>
     | Promise<Extract<MailContent, { kind: Kind }> | null>
     | Extract<MailContent, { kind: Kind }>
     | null;
+} & {
+  /** Mails without an account get only what they carry themselves. */
+  readonly [Kind in AccountlessMailKind]: () => Extract<MailContent, { kind: Kind }>;
 };
 
 /**
@@ -202,8 +240,8 @@ export type MailPreparers = {
 export type MailRecipients = Readonly<
   Partial<
     Record<
-      MailKind,
-      (user: AccountUser, mail: QueuedMail) => Promise<string | null> | string | null
+      AccountMailKind,
+      (user: AccountUser, mail: QueuedAccountMail) => Promise<string | null> | string | null
     >
   >
 >;

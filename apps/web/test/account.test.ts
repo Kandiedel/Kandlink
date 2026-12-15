@@ -4,6 +4,7 @@ import { createEmailChangeMails, verifyPassword } from '@kandlink/core';
 import { preferenceCookieNames } from '@kandlink/i18n';
 import { createRequestHandler, RouterContextProvider } from 'react-router';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { appContextsOf } from '../server/build.ts';
 
@@ -596,5 +597,215 @@ describe('changing the email address', () => {
   it('shows a malformed or unknown link as dead', async () => {
     const html = await (await new Browser(handle).get('/confirm-email-change?token=abc')).text();
     expect(html).toContain('This link no longer works');
+  });
+});
+
+/** The parts of the downloaded file these tests look at. */
+const exportedData = z.object({
+  account: z.object({ username: z.string(), email: z.string() }),
+  links: z.array(
+    z.object({
+      targetUrl: z.string(),
+      shortUrl: z.string(),
+      days: z.array(z.object({ day: z.string(), clicks: z.number() })),
+    }),
+  ),
+  sessions: z.array(z.object({ current: z.boolean(), device: z.string().nullable() })),
+});
+
+describe('downloading the data', () => {
+  it('sends the own account, links and devices as a JSON file without secrets', async () => {
+    const finnId = await signUp('finn');
+    await signUp('mia');
+    const browser = await signIn('finn', firefox);
+    await signIn('finn', iphone);
+    const mia = await signIn('mia');
+    await browser.get('/links/new');
+    await browser.post('/links/new', { targetUrl: 'https://example.org/finn' });
+    await mia.get('/links/new');
+    await mia.post('/links/new', { targetUrl: 'https://example.org/mia' });
+    const ownLink = auth.links.rows.find((link) => link.userId === finnId);
+    auth.clicks.add({
+      linkId: ownLink?.id ?? '',
+      clickedAt: new Date(Date.UTC(2026, 11, 1, 9)),
+      visitor: 'visitor-hash-secret',
+      country: 'DE',
+    });
+    await browser.get('/account');
+
+    const response = await browser.post('/account/export', {});
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('application/json; charset=utf-8');
+    expect(response.headers.get('content-disposition')).toMatch(
+      /^attachment; filename="[a-z0-9-]+-data-\d{4}-\d{2}-\d{2}\.json"$/,
+    );
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    const text = await response.text();
+    const exported = exportedData.parse(JSON.parse(text));
+    expect(exported.account).toMatchObject({ username: 'finn', email: 'finn@example.com' });
+    expect(exported.links).toHaveLength(1);
+    expect(exported.links[0]).toMatchObject({
+      targetUrl: 'https://example.org/finn',
+      shortUrl: `http://short.localhost/${ownLink?.code ?? ''}`,
+      days: [{ day: '2026-12-01', clicks: 1 }],
+    });
+    expect(exported.sessions).toHaveLength(2);
+    expect(exported.sessions.filter((session) => session.current)).toHaveLength(1);
+    const hash = auth.users.rows.find((row) => row.id === finnId)?.passwordHash ?? '';
+    expect(text).not.toContain(hash);
+    expect(text).not.toContain(browser.cookies.get(sessionCookieName) ?? 'no cookie');
+    expect(text).not.toContain('visitor-hash-secret');
+    expect(text).not.toContain('example.org/mia');
+    expect(checks).toContainEqual({ rule: 'data-export-account', subject: finnId });
+  });
+
+  it('is offered on the account page as a form that leaves the page as it is', async () => {
+    await signUp('finn');
+    const browser = await signIn('finn');
+    const html = mainOf(await (await browser.get('/account')).text());
+    expect(html).toContain('action="/account/export"');
+    expect(html).toContain('href="/account/delete"');
+  });
+
+  it('stops when the account used up its downloads', async () => {
+    await signUp('finn');
+    const browser = await signIn('finn');
+    await browser.get('/account');
+    refuse = 'data-export-account';
+    expect((await browser.post('/account/export', {})).status).toBe(429);
+  });
+
+  it('refuses a missing CSRF token, visitors who are not signed in and plain visits', async () => {
+    await signUp('finn');
+    const browser = await signIn('finn');
+    await browser.get('/account');
+    browser.token = '';
+    expect((await browser.post('/account/export', {})).status).toBe(403);
+
+    const visitor = new Browser(handle);
+    await visitor.get('/login');
+    const anonymous = await visitor.post('/account/export', {});
+    expect(anonymous.status).toBe(302);
+    expect(anonymous.headers.get('location')).toMatch(/^\/login\?redirectTo=/);
+
+    const visit = await browser.get('/account/export');
+    expect(visit.status).toBe(302);
+    expect(visit.headers.get('location')).toBe('/account');
+  });
+});
+
+describe('deleting the account', () => {
+  async function deleteAs(browser: Browser, form: Record<string, string>) {
+    await browser.get('/account/delete');
+    return browser.post('/account/delete', form);
+  }
+
+  it('deletes the account and its links, signs out everywhere and sends a notice', async () => {
+    const finnId = await signUp('finn');
+    const miaId = await signUp('mia');
+    const laptop = await signIn('finn', firefox);
+    const phone = await signIn('finn', iphone);
+    const mia = await signIn('mia');
+    await laptop.get('/links/new');
+    await laptop.post('/links/new', { targetUrl: 'https://example.org/finn' });
+    await mia.get('/links/new');
+    await mia.post('/links/new', { targetUrl: 'https://example.org/mia' });
+    const code = auth.links.rows.find((link) => link.userId === finnId)?.code ?? '';
+    auth.mail.requests.length = 0;
+    laptop.cookies.set(preferenceCookieNames.locale, 'de');
+    await laptop.get('/account/delete');
+
+    const response = await laptop.post('/account/delete', { confirmUsername: 'finn', password });
+
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe('/login?account=deleted');
+    expect(laptop.cookies.has(sessionCookieName)).toBe(false);
+    expect(auth.users.rows.map((row) => row.id)).toEqual([miaId]);
+    expect(auth.links.rows.map((link) => link.userId)).toEqual([miaId]);
+    expect(auth.links.retiredCodes.has(code)).toBe(true);
+    expect(auth.linkCache.invalidated).toEqual([code]);
+    expect(auth.mail.requests).toEqual([
+      { kind: 'account_deleted', userId: null, locale: 'de', recipient: 'finn@example.com' },
+    ]);
+    expect(await isSignedIn(phone)).toBe(false);
+    expect(await isSignedIn(mia)).toBe(true);
+    expect(checks).toContainEqual({ rule: 'account-delete-account', subject: finnId });
+
+    const login = await laptop.get('/login?account=deleted');
+    expect(await login.text()).toContain('Dein Konto wurde gelöscht');
+    const again = new Browser(handle);
+    await again.get('/login');
+    expect((await again.post('/login', { identifier: 'finn', password })).status).toBe(400);
+  });
+
+  it('asks for both fields', async () => {
+    await signUp('finn');
+    const browser = await signIn('finn');
+    const response = await deleteAs(browser, { confirmUsername: ' ', password: '' });
+    expect(response.status).toBe(400);
+    const html = await response.text();
+    expect(html).toContain('Type your username.');
+    expect(html).toContain('Enter your password.');
+    expect(auth.users.rows).toHaveLength(1);
+    expect(checks.map((check) => check.rule)).not.toContain('account-delete-account');
+  });
+
+  it('refuses a wrong password or username and keeps everything', async () => {
+    await signUp('finn');
+    await signUp('mia');
+    const browser = await signIn('finn');
+    auth.mail.requests.length = 0;
+
+    const wrongPassword = await deleteAs(browser, {
+      confirmUsername: 'finn',
+      password: 'not the password',
+    });
+    expect(wrongPassword.status).toBe(400);
+    expect(await wrongPassword.text()).toContain('The password is not correct.');
+
+    const otherName = await deleteAs(browser, { confirmUsername: 'mia', password });
+    expect(otherName.status).toBe(400);
+    expect(await otherName.text()).toContain('This is not your username.');
+
+    expect(auth.users.rows.map((row) => row.username)).toEqual(['finn', 'mia']);
+    expect(auth.mail.requests).toEqual([]);
+    expect(await isSignedIn(browser)).toBe(true);
+  });
+
+  it('deletes only the own account, whatever username is typed', async () => {
+    await signUp('finn');
+    const miaId = await signUp('mia');
+    const browser = await signIn('finn');
+    // The password of finn with the name of mia: refused, and mia is untouched.
+    const response = await deleteAs(browser, { confirmUsername: 'mia', password });
+    expect(response.status).toBe(400);
+    expect(auth.users.rows.some((row) => row.id === miaId)).toBe(true);
+  });
+
+  it('stops when the account used up its attempts', async () => {
+    await signUp('finn');
+    const browser = await signIn('finn');
+    refuse = 'account-delete-account';
+    const response = await deleteAs(browser, { confirmUsername: 'finn', password });
+    expect(response.status).toBe(429);
+    expect(auth.users.rows).toHaveLength(1);
+  });
+
+  it('refuses a form without a valid CSRF token and visitors who are not signed in', async () => {
+    await signUp('finn');
+    const browser = await signIn('finn');
+    await browser.get('/account/delete');
+    browser.token = '';
+    expect(
+      (await browser.post('/account/delete', { confirmUsername: 'finn', password })).status,
+    ).toBe(403);
+    expect(auth.users.rows).toHaveLength(1);
+
+    const visitor = await new Browser(handle).get('/account/delete');
+    expect(visitor.status).toBe(302);
+    expect(visitor.headers.get('location')).toBe(
+      `/login?redirectTo=${encodeURIComponent('/account/delete')}`,
+    );
   });
 });

@@ -32,8 +32,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 
 /**
  * The account overview: who is signed in, the ways to change the name, the address and the
- * password and to see the signed-in devices, and the way out. Each change has a page of its own, so every form works
- * without JavaScript and shows its errors next to its fields.
+ * password, to see the signed-in devices, to download or delete the data, and the way out.
+ * Each change has a page of its own, so every form works without JavaScript and shows its
+ * errors next to its fields.
  */
 export default function Account({ loaderData }: Route.ComponentProps) {
   const { t } = useTranslator();
@@ -99,6 +100,25 @@ export default function Account({ loaderData }: Route.ComponentProps) {
             </p>
           </li>
         </ul>
+      </section>
+      <section id="data" className={styles.section} aria-labelledby="data-title">
+        <h2 id="data-title" className={styles.sectionTitle}>
+          {t('account.dataTitle')}
+        </h2>
+        <p className={styles.body}>{t('account.export.body')}</p>
+        {/* A full page request: the browser saves the file, and this page stays as it is. */}
+        <Form method="post" action="/account/export" reloadDocument>
+          <CsrfField />
+          <Button type="submit" variant="secondary">
+            {t('account.export.submit')}
+          </Button>
+        </Form>
+        <div className={styles.setting}>
+          <Link to="/account/delete" className={cx(styles.settingLink, 'text-action')}>
+            {t('account.delete.link')}
+          </Link>
+          <p className={styles.body}>{t('account.delete.overview')}</p>
+        </div>
       </section>
       <section className={styles.section} aria-labelledby="sign-out-title">
         <h2 id="sign-out-title" className={styles.sectionTitle}>

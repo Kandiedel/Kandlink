@@ -68,6 +68,8 @@ export const en = {
       forgotPasswordLink: 'Forgot your password?',
       passwordChanged:
         'Your password has been changed, and every device was signed out. Sign in with the new password.',
+      accountDeleted:
+        'Your account has been deleted, with all links and statistics. We sent a confirmation to your email address.',
     },
     signUp: {
       title: 'Create an account',
@@ -234,6 +236,29 @@ export const en = {
         'Each link works only once and for a day. It also stops working when the change is cancelled or a newer request replaces it. You can start the change again in your account.',
       accountLink: 'Go to your account',
       signInLink: 'Go to sign in',
+    },
+    dataTitle: 'Your data',
+    export: {
+      body: 'A JSON file with your account, every link with its statistics per day, and your signed-in devices. It contains no password and nothing about single visitors.',
+      submit: 'Download data',
+    },
+    delete: {
+      title: 'Delete account',
+      link: 'Delete account',
+      overview: 'Deletes your account, your links and their statistics for good.',
+      body: 'Your account is deleted right away, with every short link and all statistics. This cannot be undone. Your short links stop working and are never given to anyone else.',
+      exportLink: 'Download your data first',
+      username: 'Username',
+      usernameHint: 'Type {username} to confirm.',
+      password: 'Password',
+      submit: 'Delete account for good',
+      busy: 'Deleting account',
+      errors: {
+        usernameRequired: 'Type your username.',
+        usernameMismatch: 'This is not your username.',
+        passwordRequired: 'Enter your password.',
+        incorrect: 'The password is not correct.',
+      },
     },
   },
   stats: {
@@ -591,6 +616,16 @@ export const en = {
       ifNotYou:
         'If it was not you, sign in right away, change your password and your email address back, and sign out the other devices.',
       action: 'Sign in',
+    },
+    accountDeleted: {
+      subject: 'Your {brand} account was deleted',
+      preview: 'Your account, its links and their statistics are gone.',
+      greeting: 'Hello,',
+      body: 'Your {brand} account was just deleted, with all its short links and their statistics. The short links no longer forward anywhere and will never be given to anyone else.',
+      ifYou: 'If that was you, there is nothing else to do.',
+      ifNotYou:
+        'If it was not you, someone knew your password. The account cannot be restored. If you use that password anywhere else, change it there now.',
+      action: 'Create a new account',
     },
   },
   redirect: {

@@ -92,6 +92,10 @@ async function setup(limit: RecipientLimit = () => Promise.resolve('allowed')) {
         newEmail: account.email,
         signInUrl: 'https://app.example.com/login',
       }),
+      account_deleted: () => ({
+        kind: 'account_deleted',
+        signUpUrl: 'https://app.example.com/signup',
+      }),
     },
     recipients: {
       email_changed: (_account, mail) => mail.recipient ?? null,
@@ -214,6 +218,40 @@ describe('mail outbox', () => {
     await outbox.deliverDue();
     expect(mailer.sent).toEqual([]);
     expect(events).toMatchObject([{ type: 'skipped', reason: 'accountDeleted' }]);
+  });
+
+  it('sends a mail without an account to the address it carries, under its limit', async () => {
+    const { users, store, mailer, events, outbox, recipientLimit } = await setup();
+    users.rows.length = 0;
+    await outbox.enqueue({
+      kind: 'account_deleted',
+      userId: null,
+      locale: 'de',
+      recipient: 'Gone@Example.com',
+    });
+    await outbox.deliverDue();
+    expect(recipientLimit).toHaveBeenCalledWith('account_deleted', 'Gone@Example.com');
+    expect(mailer.sent).toMatchObject([
+      { to: 'Gone@Example.com', subject: 'account_deleted de', text: 'account_deleted' },
+    ]);
+    expect(store.rows.size).toBe(0);
+    expect(events).toMatchObject([{ type: 'sent', kind: 'account_deleted', userId: null }]);
+    expect(JSON.stringify(events)).not.toContain('Example.com');
+  });
+
+  it('keeps a mail without an account for later when the provider fails', async () => {
+    const { store, mailer, events, outbox } = await setup();
+    mailer.fail(new MailDeliveryError('outage', true));
+    await outbox.enqueue({
+      kind: 'account_deleted',
+      userId: null,
+      locale: 'en',
+      recipient: 'gone@example.com',
+    });
+    await outbox.deliverDue();
+    expect(mailer.sent).toEqual([]);
+    expect(store.rows.size).toBe(1);
+    expect(events).toMatchObject([{ type: 'retry', userId: null }]);
   });
 
   it('retries temporary failures with growing delays and gives up after the last attempt', async () => {

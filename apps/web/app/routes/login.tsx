@@ -35,6 +35,8 @@ export function loader({ request, context }: Route.LoaderArgs) {
     redirectTo: safeReturnPath(searchParams.get('redirectTo') ?? undefined),
     // Set by the password reset, which ends every session and sends the visitor here.
     passwordChanged: searchParams.get('reset') === 'done',
+    // Set by the account deletion, which removes the session and sends the visitor here.
+    accountDeleted: searchParams.get('account') === 'deleted',
   };
 }
 
@@ -117,9 +119,13 @@ export default function Login({ loaderData, actionData }: Route.ComponentProps) 
         </>
       }
     >
-      {loaderData.passwordChanged && actionData === undefined ? (
+      {(loaderData.passwordChanged || loaderData.accountDeleted) && actionData === undefined ? (
         <p role="status" className={styles.status}>
-          {t('auth.signIn.passwordChanged')}
+          {t(
+            loaderData.passwordChanged
+              ? 'auth.signIn.passwordChanged'
+              : 'auth.signIn.accountDeleted',
+          )}
         </p>
       ) : null}
       {actionData?.failed === true ? (

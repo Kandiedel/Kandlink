@@ -73,14 +73,15 @@ async function setup({ verified = true } = {}) {
       case 'email_verification':
       case 'password_reset':
       case 'password_changed':
+      case 'account_deleted':
         throw new Error(`not an email change mail: ${kind}`);
     }
   }
   /** Prepares the last queued mail like the outbox would and returns its link token. */
   async function deliverLast() {
     const request = mail.requests.at(-1);
-    if (request === undefined) {
-      throw new Error('no mail');
+    if (request === undefined || request.userId === null) {
+      throw new Error('no mail for an account');
     }
     const queued: QueuedMail = { ...request, id: crypto.randomUUID(), attempts: 1, admitted: true };
     const user = finn();

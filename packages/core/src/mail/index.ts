@@ -2,7 +2,12 @@ export { createMailOutbox, defaultMailDeliveryPolicy, retryDelayMs } from './out
 export type { MailDeliveryPolicy, MailEvent, MailOutbox, MailOutboxOptions } from './outbox.ts';
 export { MailDeliveryError, mailKinds } from './ports.ts';
 export type {
+  AccountDeletedMail,
   AccountExistsMail,
+  AccountlessMailKind,
+  AccountlessMailRequest,
+  AccountMailKind,
+  AccountMailRequest,
   EmailChangedMail,
   EmailChangeNewMail,
   EmailChangeOldMail,
@@ -20,6 +25,7 @@ export type {
   OutgoingMail,
   PasswordChangedMail,
   PasswordResetMail,
+  QueuedAccountMail,
   QueuedMail,
   RecipientLimit,
   RenderedMail,
