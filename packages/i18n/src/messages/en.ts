@@ -950,10 +950,56 @@ export const en = {
       parent: 'a {parent} product',
     },
     home: {
-      title: 'Short links, counted without tracking',
-      lead: 'Paste a long address and get a short link you can share. See how often it is opened, without cookies or profiles of the people who click.',
-      signUp: 'Create an account',
-      signIn: 'Sign in',
+      title: 'Everything runs to one point.',
+      lead: 'Long addresses become short links on {host}. With statistics that work without storing IP addresses.',
+      form: {
+        label: 'Long URL',
+        placeholder: 'Paste a long URL',
+        submit: 'Shorten',
+        note: 'Free account required. Your URL is kept when you sign in.',
+      },
+      figure: {
+        label:
+          'An address of {long} characters becomes the short link {link} with {short} characters.',
+        characters: '{count} characters',
+        saving: '{short} · −{percent}%',
+      },
+      steps: {
+        title: 'Three steps, one link.',
+        paste: {
+          title: 'Paste',
+          body: 'Paste a long URL, optionally with an alias like {example} and an expiry date.',
+        },
+        share: {
+          title: 'Share',
+          body: 'Copy it with {key} or download it as a QR code in SVG format.',
+        },
+        measure: {
+          title: 'Measure',
+          body: 'Clicks over time, referrers, countries and devices, without cookies for visitors.',
+        },
+      },
+      privacy: {
+        title: 'We count clicks, not people.',
+        body: 'Unique visitors are estimated with a hash that changes every day. After {days} days, raw data is reduced to daily totals.',
+        stored: 'What is stored',
+        ipAddress: 'IP address',
+        ipAddressValue: 'never',
+        referrer: 'Referrer',
+        referrerValue: 'domain only',
+        country: 'Country',
+        countryValue: 'optional',
+        device: 'Device · browser · OS',
+        deviceValue: 'category',
+        visitHash: 'Visit hash',
+        visitHashValue: 'new every day',
+      },
+      api: {
+        title: 'The same links, over REST.',
+        body: 'Personal API keys with read or write access. The OpenAPI specification is in the docs.',
+        reference: 'Go to the API reference',
+        example: 'Example: create a link through the API',
+      },
     },
     legal: {
       templateTitle: 'Template',

@@ -1,4 +1,6 @@
-import { siteConfig } from './config.server.ts';
+import { targetUrlMaxLength } from '@kandlink/core';
+
+import { clickRetentionDays, siteConfig } from './config.server.ts';
 
 import type { SiteData } from './site.ts';
 
@@ -10,6 +12,14 @@ export const siteData: SiteData = {
   origin: siteConfig.origins.site,
   links: {
     signIn: new URL('/login', siteConfig.origins.app).href,
-    signUp: new URL('/signup', siteConfig.origins.app).href,
+    newLink: new URL('/links/new', siteConfig.origins.app).href,
+  },
+  product: {
+    shortLinkOrigin: siteConfig.origins.shortLink,
+    shortLinkHost: siteConfig.hosts.shortLink,
+    apiOrigin: siteConfig.origins.api,
+    apiKeyPrefix: siteConfig.brand.apiKeyPrefix,
+    targetUrlMaxLength,
+    clickRetentionDays,
   },
 };

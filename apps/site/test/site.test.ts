@@ -49,7 +49,8 @@ describe('pages', () => {
     const nonce = /'nonce-([^']+)'/.exec(policy)?.[1];
     expect(nonce).toBeDefined();
     expect(policy).toMatch(/script-src 'self' 'nonce-[^']+';/);
-    expect(policy).toContain("form-action 'self'");
+    // The start page's form sends the long URL to the web app.
+    expect(policy).toContain(`form-action 'self' ${testAppOrigin};`);
     expect(response.headers.get('x-frame-options')).toBe('DENY');
     expect(response.headers.get('cache-control')).toBe('private, no-cache');
     const html = await response.text();
@@ -60,7 +61,6 @@ describe('pages', () => {
   it('links into the web app and to the legal pages, with brand names from the config', async () => {
     const html = await (await get('/')).text();
     expect(html).toContain(`href="${testAppOrigin}/login"`);
-    expect(html).toContain(`href="${testAppOrigin}/signup"`);
     expect(html).toContain('href="/docs"');
     expect(html).toContain('href="/docs/api"');
     expect(html).toContain('href="/imprint"');
@@ -68,6 +68,43 @@ describe('pages', () => {
     expect(html).toContain('a Parent product');
     expect(html).toContain('href="http://parent.localhost"');
     expect(html).not.toMatch(/<nav[^>]*>[^]*Sign in[^]*<\/nav>/);
+  });
+
+  it('sends the long URL of the start page to the app with a plain GET form', async () => {
+    const html = await (await get('/')).text();
+    const form = /<form[^>]*>/.exec(html)?.[0] ?? '';
+    expect(form).toContain('method="get"');
+    expect(form).toContain(`action="${testAppOrigin}/links/new"`);
+    const input = /<input[^>]*id="home-url"[^>]*>/.exec(html)?.[0] ?? '';
+    expect(input).toContain('name="url"');
+    expect(input).toContain('type="url"');
+    expect(input).toContain('maxLength="2048"');
+    expect(html).toContain('<label for="home-url" class="visually-hidden">Long URL</label>');
+  });
+
+  it('builds every example on the start page from the configuration', async () => {
+    const html = await (await get('/')).text();
+    expect(html).toContain('short links on short.localhost:5176.');
+    expect(html).toContain('short.localhost:5176/launch-day');
+    expect(html).toContain('curl -X POST http://api.brand.localhost:5175/v1/links');
+    expect(html).toContain('Bearer tb_••••••••_••••');
+    expect(html).toContain('&quot;shortUrl&quot;: &quot;http://short.localhost:5176/k7xQp2m&quot;');
+    // The figure's numbers follow the short link domain: 113 characters become 28.
+    expect(html).toContain(
+      'aria-label="An address of 113 characters becomes the short link short.localhost:5176/k7xQp2m with 28 characters."',
+    );
+    expect(html).toContain('28 · −75%');
+    // The default retention period of the click aggregation.
+    expect(html).toContain('After 90 days, raw data is reduced to daily totals.');
+    expect(html).toContain('href="/docs/api"');
+  });
+
+  it('shows the start page in German', async () => {
+    const html = await (await get('/', { cookie: 'lang=de' })).text();
+    expect(html).toContain('Alles läuft auf einen Punkt zu.');
+    expect(html).toContain('placeholder="Lange URL einfügen"');
+    expect(html).toContain('Rohdaten werden nach 90 Tagen zu Tageswerten zusammengefasst.');
+    expect(html).toContain('28 · −75 %');
   });
 
   it('links abuse reports from the imprint into the web app', async () => {

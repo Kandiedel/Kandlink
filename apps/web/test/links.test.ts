@@ -451,6 +451,37 @@ describe('dashboard', () => {
     expect(html).toContain('Shorten a link');
     expect(html).toContain('name="targetUrl"');
   });
+
+  it('fills in a long URL handed over by the website, escaped and only as a default', async () => {
+    const finn = await signedIn('finn');
+    const url = 'https://example.org/from-the-site?a=1&b="><script>alert(1)</script>';
+    const html = await pageText(finn, `/links/new?url=${encodeURIComponent(`  ${url}  `)}`);
+    const field = /<input[^>]*name="targetUrl"[^>]*>/.exec(html)?.[0] ?? '';
+    expect(field).toContain(
+      'value="https://example.org/from-the-site?a=1&amp;b=&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;"',
+    );
+    expect(html).not.toContain('<script>alert(1)</script>');
+    expect(auth.links.rows).toHaveLength(0);
+  });
+
+  it('drops a handed-over URL that is longer than any valid target', async () => {
+    const finn = await signedIn('finn');
+    const url = `https://example.org/${'a'.repeat(2048)}`;
+    const html = await pageText(finn, `/links/new?url=${encodeURIComponent(url)}`);
+    const field = /<input[^>]*name="targetUrl"[^>]*>/.exec(html)?.[0] ?? '';
+    expect(field).not.toContain('value=');
+  });
+
+  it('keeps the handed-over URL through the sign-in', async () => {
+    const path = `/links/new?url=${encodeURIComponent('https://example.org/after-sign-in')}`;
+    const visitor = new Browser(handle);
+    const response = await visitor.get(path);
+    expect(response.status).toBe(302);
+    const location = response.headers.get('location') ?? '';
+    expect(location).toBe(`/login?${new URLSearchParams({ redirectTo: path }).toString()}`);
+    const login = await (await visitor.get(location)).text();
+    expect(login).toContain(`name="redirectTo" value="${path.replaceAll('&', '&amp;')}"`);
+  });
 });
 
 describe('QR code', () => {

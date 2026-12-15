@@ -55,6 +55,8 @@ export interface CreateLinkFieldsProps {
   readonly aliasPrefix: string;
   readonly limits: LinkFieldLimits;
   readonly result: CreateLinkResult | undefined;
+  /** The long URL to start with, e.g. handed over by the website's start page. */
+  readonly initialTargetUrl?: string | undefined;
   readonly busy: boolean;
 }
 
@@ -63,7 +65,13 @@ export interface CreateLinkFieldsProps {
  * behind a disclosure. Used by the page `/links/new` and by the dialog on the dashboard, so
  * both send the same form to the same action.
  */
-export function CreateLinkFields({ aliasPrefix, limits, result, busy }: CreateLinkFieldsProps) {
+export function CreateLinkFields({
+  aliasPrefix,
+  limits,
+  result,
+  initialTargetUrl,
+  busy,
+}: CreateLinkFieldsProps) {
   const { t } = useTranslator();
   const message = useErrorMessage(result?.errors ?? {});
   // The optional fields stay open when they hold a value or an error.
@@ -87,7 +95,7 @@ export function CreateLinkFields({ aliasPrefix, limits, result, busy }: CreateLi
         spellCheck={false}
         maxLength={limits.targetUrl}
         required
-        defaultValue={result?.values.targetUrl}
+        defaultValue={result?.values.targetUrl ?? initialTargetUrl}
         error={message('targetUrl')}
       />
       <details className={styles.options} open={optionsOpen || undefined}>

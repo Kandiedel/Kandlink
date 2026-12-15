@@ -357,6 +357,9 @@ importers:
 
   apps/site:
     dependencies:
+      '@kandlink/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@kandlink/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n

@@ -157,8 +157,11 @@ openssl rand -base64 32
 
 The product website (`apps/site`) runs on `SITE_ORIGIN`: the start page, the imprint
 (`/imprint`) and the privacy policy (`/privacy`), in English and German. It has no database,
-no Valkey and no secrets. Its pages link into the web app (`APP_ORIGIN`) for signing in,
-signing up and reporting abuse.
+no Valkey and no secrets. Its pages link into the web app (`APP_ORIGIN`) for signing in and
+reporting abuse. The form on the start page sends the long URL to the web app's
+`/links/new?url=…`, which fills it in; signed-out visitors keep it through the sign-in.
+Every domain, the API key prefix and the retention period on the start page come from the
+configuration (`CLICK_RETENTION_DAYS` is read with the same rules as the aggregation job).
 
 ```sh
 pnpm dev:site                 # http://kandlink.localhost:5174
@@ -342,8 +345,9 @@ pnpm --filter @kandlink/web exec playwright show-report               # after a 
 Failed tests keep a trace and a screenshot in `apps/web/test-results/`.
 
 The website has its own Playwright tests (`apps/site/e2e/`), which `pnpm test:e2e` runs after
-the web app's: start page, legal pages, the language and theme switchers (also without
-JavaScript) and the 404 page, on the same three devices. They need no Docker and start the
+the web app's: start page (also at 320 px and the hand-over of the long URL with and without
+JavaScript), legal pages, the language and theme switchers (also without JavaScript) and the
+404 page, on the same three devices. They need no Docker and start the
 website's production build on `http://e2e.localhost:5195`. Their report and failure traces
 are in `apps/site/playwright-report/` and `apps/site/test-results/`.
 

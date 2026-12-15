@@ -12,7 +12,21 @@ export interface SiteData {
   /** Pages of the web app the website links to. */
   readonly links: {
     readonly signIn: string;
-    readonly signUp: string;
+    /** The app's form for a new link; the start page sends the long URL there as `url`. */
+    readonly newLink: string;
+  };
+  /** Facts the start page shows; all of them come from the configuration. */
+  readonly product: {
+    /** Origin and host of the short links, e.g. `https://ex.ample` and `ex.ample`. */
+    readonly shortLinkOrigin: string;
+    readonly shortLinkHost: string;
+    readonly apiOrigin: string;
+    /** First part of every API key, e.g. `kl`. */
+    readonly apiKeyPrefix: string;
+    /** Longest target URL a link accepts. */
+    readonly targetUrlMaxLength: number;
+    /** Days of raw clicks before they become daily totals. */
+    readonly clickRetentionDays: number;
   };
 }
 

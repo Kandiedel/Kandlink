@@ -506,6 +506,12 @@ a root middleware, so no action can opt out:
   itself refuses a foreign `Origin` (400). Refusals are logged as warnings with method, path
   and reason.
 - Return paths of the switchers are limited to the website's own paths (no open redirect).
+- **Start page form:** a plain GET form sends the long URL to `APP_ORIGIN/links/new?url=…`,
+  so `form-action` allows `APP_ORIGIN` besides `'self'`. The website never reads or stores
+  the URL. The web app only uses it as the default value of the URL field (trimmed, dropped
+  above 2048 characters, escaped by React); nothing is created before the signed-in user
+  submits the form, which runs the usual CSRF, rate limit and URL checks. The app logs paths
+  without query strings, so the URL does not end up in its logs.
 - Canonical and social links are built from `SITE_ORIGIN`, never from the request.
 - The legal pages credit DB-IP, as the licence of the country database requires.
 

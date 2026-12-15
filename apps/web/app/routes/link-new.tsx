@@ -34,9 +34,21 @@ export function loader({ request, context }: Route.LoaderArgs) {
     // The address is shown to its owner only, so they can spot a typo.
     unverifiedEmail: user.emailVerifiedAt === null ? user.email : null,
     verificationSent: searchParams.get('verification') === 'sent',
+    // The start page of the website sends the long URL along; the form only fills it in.
+    initialTargetUrl: prefilledTargetUrl(searchParams.get('url')),
     aliasPrefix: shortLinkPrefix(),
     limits: { targetUrl: targetUrlMaxLength, alias: aliasMaxLength, title: linkTitleMaxLength },
   };
+}
+
+/**
+ * A URL handed over in `?url=`, trimmed; `undefined` for none. It is only a default for the
+ * field and is checked like any input when the form is sent. A value longer than any valid
+ * target is dropped instead of cut, so the field never shows a different address.
+ */
+function prefilledTargetUrl(value: string | null): string | undefined {
+  const trimmed = value?.trim() ?? '';
+  return trimmed === '' || trimmed.length > targetUrlMaxLength ? undefined : trimmed;
 }
 
 /**
@@ -102,6 +114,7 @@ export default function NewLink({ loaderData, actionData }: Route.ComponentProps
               aliasPrefix={loaderData.aliasPrefix}
               limits={loaderData.limits}
               result={actionData}
+              initialTargetUrl={loaderData.initialTargetUrl}
               busy={busy}
             />
           </Form>

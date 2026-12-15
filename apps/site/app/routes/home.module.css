@@ -1,25 +1,404 @@
-.intro {
+/* Hero: headline, form and the figure; side by side from 64rem. */
+
+.hero {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-12);
+  align-items: center;
+}
+
+.heroText {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-6);
-  justify-items: start;
-  max-width: 52rem;
+  min-width: 0;
 }
 
 .title {
+  max-width: 14ch;
   font-size: var(--text-display-size);
   line-height: var(--text-display-line-height);
   letter-spacing: var(--text-display-tracking);
 }
 
 .lead {
-  max-width: 40rem;
+  max-width: 36rem;
   color: var(--color-text-2);
   font-size: var(--text-body-lg-size);
   line-height: var(--text-body-lg-line-height);
 }
 
-.actions {
+/* One control: the field and its button share a frame, like a single input. */
+.shorten {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 36rem;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-5);
+  border: var(--border-hairline) solid var(--color-line);
+  border-radius: var(--radius-ctrl);
+  background: var(--color-surface-2);
+}
+
+.shorten:has(.shortenInput:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--color-accent);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.shortenInput {
+  flex: 1;
+  /* No intrinsic width: the field takes what the button leaves, down to 320 px screens. */
+  width: 0;
+  min-width: 0;
+  min-height: var(--space-12);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-body-lg-size);
+}
+
+.shortenInput:focus-visible {
+  outline: none;
+}
+
+.shortenInput::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
+}
+
+.note {
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-line-height);
+}
+
+/* The figure: fragments of a long address run into a point, a short accent line leaves it. */
+
+.figure {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+}
+
+.figureLines {
+  position: relative;
+  height: 13rem;
+}
+
+.lineArt {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.lineArt path {
+  fill: none;
+  stroke: var(--color-line-strong);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.fragment {
+  position: absolute;
+  inset-inline-start: 0;
+  max-width: calc(100% - var(--space-6));
+  padding-block-end: var(--space-1);
+  overflow: hidden;
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-line-height);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  translate: 0 -100%;
+}
+
+.fragmentTop {
+  inset-block-start: 14%;
+}
+
+.fragmentMiddle {
+  inset-block-start: 50%;
+}
+
+.fragmentBottom {
+  inset-block-start: 86%;
+}
+
+.figureDot {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: 0;
+  width: var(--space-3);
+  height: var(--space-3);
+  border-radius: var(--radius-round);
+  background: var(--color-text);
+  translate: 50% -50%;
+}
+
+.figureResult {
+  display: flex;
+  align-items: center;
   gap: var(--space-3);
+}
+
+.figureAccent {
+  width: clamp(var(--space-8), 5vw, var(--space-16));
+  height: 2px;
+  background: var(--color-accent);
+}
+
+/* The code sits on the line; length and saving hang below it. */
+.figureCode {
+  position: relative;
+}
+
+.code {
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-h3-size);
+  line-height: var(--text-h3-line-height);
+}
+
+.saving {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-start: 0;
+  padding-block-start: var(--space-1);
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-small-size);
+  white-space: nowrap;
+}
+
+/* Sections below the hero. */
+
+.section {
+  margin-block-start: calc(var(--space-section) * 1.5);
+}
+
+.sectionTitle {
+  font-size: var(--text-h2-size);
+  line-height: var(--text-h2-line-height);
+  letter-spacing: var(--text-h2-tracking);
+}
+
+.sectionBody {
+  max-width: 36rem;
+  margin-block-start: var(--space-4);
+  color: var(--color-text-2);
+}
+
+/* Two lines run into an accent point, one line goes on: the three steps. */
+.stepsLine {
+  position: relative;
+  height: var(--space-12);
+  margin-block: var(--space-10) var(--space-8);
+}
+
+.stepsLine .lineArt {
+  width: 50%;
+}
+
+.stepsDot {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  width: var(--space-3);
+  height: var(--space-3);
+  border-radius: var(--radius-round);
+  background: var(--color-accent);
+  translate: -50% -50%;
+}
+
+.stepsRest {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline: 50% 0;
+  height: var(--border-hairline);
+  background: var(--color-line-strong);
+}
+
+.steps {
+  display: grid;
+  gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+}
+
+.stepNumber {
+  color: var(--color-accent);
+  font-family: var(--font-mono);
+  font-size: var(--text-small-size);
+}
+
+.stepTitle {
+  font-size: var(--text-h3-size);
+  line-height: var(--text-h3-line-height);
+  letter-spacing: var(--text-h3-tracking);
+}
+
+.stepBody {
+  max-width: 28rem;
+  color: var(--color-text-2);
+}
+
+.inlineCode {
+  overflow-wrap: anywhere;
+}
+
+.key {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0 0.35em;
+  border: var(--border-hairline) solid var(--color-line-strong);
+  border-radius: var(--radius-key);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font-size: 0.875em;
+  line-height: 1.4;
+  text-align: center;
+}
+
+/* Text on one side, a ticket or code on the other, from 64rem. */
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-10);
+  align-items: center;
+}
+
+.split > * {
+  min-width: 0;
+}
+
+.splitText {
+  display: grid;
+  justify-items: start;
+}
+
+.stored {
+  width: 100%;
+  max-width: 34rem;
+}
+
+.storedTitle {
+  margin-block-end: var(--space-3);
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-small-size);
+  font-weight: var(--font-weight-regular);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.storedList {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: var(--space-2) var(--space-6);
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-line-height);
+}
+
+/* The rows share the columns of the list, so every value starts at the same place. */
+.storedRow {
+  display: contents;
+}
+
+.storedRow dd {
+  margin: 0;
+}
+
+.reference {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
+  margin-block-start: var(--space-4);
+  color: var(--color-accent);
+  text-decoration: underline;
+}
+
+.arrow {
+  margin-inline-start: 0.35em;
+}
+
+.reference:hover {
+  color: var(--color-accent-hover);
+}
+
+.codeFigure {
+  width: 100%;
+  margin: 0;
+}
+
+/* Long lines wrap instead of scrolling, so the example needs no focusable scroll area. */
+.codeBlock {
+  margin: 0;
+  padding: var(--space-6);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  background: var(--color-surface);
+  clip-path: var(--clip-cut-lg);
+  color: var(--color-text-2);
+  font-size: var(--text-small-size);
+  line-height: 1.75;
+}
+
+.codeComment {
+  color: var(--color-muted);
+}
+
+.codeValue {
+  color: var(--color-accent);
+}
+
+@media (width >= 48rem) {
+  .steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (width >= 64rem) {
+  .hero {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  }
+
+  .split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .stored,
+  .codeFigure {
+    justify-self: end;
+  }
+}
+
+@media (forced-colors: active) {
+  .figureDot,
+  .stepsDot,
+  .stepsRest,
+  .figureAccent {
+    background: CanvasText;
+  }
+
+  .codeBlock {
+    border: var(--border-hairline) solid CanvasText;
+    clip-path: none;
+  }
 }
