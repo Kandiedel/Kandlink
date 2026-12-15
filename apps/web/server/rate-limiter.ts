@@ -1,4 +1,4 @@
-import { throttled } from '@kandlink/server';
+import { linkCreationKeyPrefix, throttled } from '@kandlink/server';
 import {
   createRateLimiter,
   loadRateLimitKeySecret,
@@ -26,7 +26,8 @@ export function createAppRateLimiter(
   const warn = throttled(warningIntervalMs);
   return createRateLimiter({
     runScript: valkeyScriptRunner(client),
-    keyPrefix: 'web',
+    // Also the prefix of the rule shared with the API.
+    keyPrefix: linkCreationKeyPrefix,
     keySecret: loadRateLimitKeySecret(env, environment),
     onUnavailable: (error, rule) => {
       warn(() => {

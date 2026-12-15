@@ -1,8 +1,11 @@
-import { hasApiScope, isDomainError } from '@kandlink/core';
+import { hasApiScope, isDomainError, isValidationError } from '@kandlink/core';
 import { anonymizeIp } from '@kandlink/logger';
+import { linkCreationRule } from '@kandlink/server';
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { methodNotAllowed } from 'hono/method-not-allowed';
 
+import { linkErrorReason, maxBodyBytes, parseCreateLinkBody, parseUpdateLinkBody } from './body.ts';
 import { apiHeaders } from './headers.ts';
 import { problemResponse } from './problem.ts';
 import { parseLinkListParams, parseStatisticsParams } from './query.ts';
@@ -19,7 +22,7 @@ import type {
   LinkStatisticsService,
 } from '@kandlink/core';
 import type { RateLimitDecision, RateLimiter, RateLimitPeek } from '@kandlink/rate-limit';
-import type { MiddlewareHandler } from 'hono';
+import type { Context, MiddlewareHandler } from 'hono';
 
 export interface ApiEnv {
   /**
@@ -32,9 +35,14 @@ export interface ApiEnv {
 
 export interface ApiAppOptions {
   readonly authenticator: ApiKeyAuthenticator;
-  readonly links: Pick<LinkService, 'get' | 'listSlice'>;
+  readonly links: Pick<LinkService, 'create' | 'get' | 'listSlice' | 'update' | 'delete'>;
   readonly statistics: Pick<LinkStatisticsService, 'get'>;
   readonly rateLimiter: RateLimiter & RateLimitPeek;
+  /**
+   * Counts link creations under the web app's key prefix (`linkCreationKeyPrefix`), so
+   * dashboard and API share one budget per account.
+   */
+  readonly linkCreationLimiter: RateLimiter;
   /** The short link of a code, for the `shortUrl` of links. */
   readonly shortUrl: ShortUrl;
   /** Production: adds HSTS. */
@@ -93,6 +101,15 @@ export function createApiApp(options: ApiAppOptions): Hono<ApiEnv> {
     }),
   );
 
+  const summary = (
+    request: { readonly method: string; readonly path: string },
+    clientAddress: string | null,
+  ): RequestSummary => ({
+    method: request.method,
+    path: request.path,
+    ip: anonymizeIp(clientAddress ?? 'unknown'),
+  });
+
   /** 429 or 503 for a refused rate limit, logged like in the other apps. */
   function refused(request: RequestSummary, decision: RateLimitDecision, rule: string) {
     if (decision.allowed) {
@@ -131,11 +148,7 @@ export function createApiApp(options: ApiAppOptions): Hono<ApiEnv> {
     }
     // Requests without a usable address share one budget, which never blocks anyone else.
     const address = c.env.clientAddress ?? 'unknown';
-    const request: RequestSummary = {
-      method: c.req.method,
-      path: c.req.path,
-      ip: anonymizeIp(address),
-    };
+    const request = summary(c.req, c.env.clientAddress);
     const { authFailures, keyRequests } = apiRateLimitRules;
     const blocked = refused(
       request,
@@ -219,6 +232,102 @@ export function createApiApp(options: ApiAppOptions): Hono<ApiEnv> {
     return c.json(statisticsResource(found));
   });
 
+  /**
+   * The JSON body of a request, or the answer that refuses it: only `application/json`, at
+   * most `maxBodyBytes` (checked by the middleware below) and well-formed.
+   */
+  async function readJson(c: Context<ApiEnv>): Promise<{ body: unknown } | Response> {
+    const type = c.req.header('Content-Type') ?? '';
+    if (!/^application\/json\s*(;|$)/i.test(type)) {
+      return problemResponse({
+        status: 415,
+        code: 'unsupported_media_type',
+        detail: 'Send the body as JSON with Content-Type: application/json.',
+      });
+    }
+    try {
+      const body: unknown = await c.req.json();
+      return { body };
+    } catch {
+      return problemResponse({
+        status: 400,
+        code: 'invalid_body',
+        detail: 'The body is not valid JSON.',
+      });
+    }
+  }
+
+  const invalidBody = (invalid: readonly InvalidParam[]) =>
+    problemResponse({
+      status: 400,
+      code: 'invalid_body',
+      detail: 'One or more fields of the body are invalid.',
+      extensions: { invalidParams: invalid },
+    });
+
+  const limitBody = bodyLimit({
+    maxSize: maxBodyBytes,
+    onError: () =>
+      problemResponse({
+        status: 413,
+        code: 'body_too_large',
+        detail: `The body may have at most ${String(maxBodyBytes)} bytes.`,
+      }),
+  });
+
+  /** Who changed what: the account, the key and the link, never their content. */
+  const logChange = (c: Context<ApiEnv>, linkId: string, message: string) => {
+    const principal = c.get('principal');
+    logger.info({ userId: principal.user.id, apiKeyId: principal.keyId, linkId }, message);
+  };
+
+  app.post('/v1/links', requireScope('write'), limitBody, async (c) => {
+    const { user } = c.get('principal');
+    // Counted before the input is checked, like in the dashboard.
+    const blocked = refused(
+      summary(c.req, c.env.clientAddress),
+      await options.linkCreationLimiter.check(linkCreationRule, user.id),
+      linkCreationRule.name,
+    );
+    if (blocked !== undefined) {
+      return blocked;
+    }
+    const read = await readJson(c);
+    if (read instanceof Response) {
+      return read;
+    }
+    const input = parseCreateLinkBody(read.body);
+    if (!input.ok) {
+      return invalidBody(input.invalid);
+    }
+    const link = await links.create(user, input.value);
+    logChange(c, link.id, 'Link created');
+    return c.json(linkResource(link, shortUrl, now()), 201, {
+      Location: `/v1/links/${link.id}`,
+    });
+  });
+
+  app.patch('/v1/links/:id', requireScope('write'), limitBody, async (c) => {
+    const read = await readJson(c);
+    if (read instanceof Response) {
+      return read;
+    }
+    const input = parseUpdateLinkBody(read.body);
+    if (!input.ok) {
+      return invalidBody(input.invalid);
+    }
+    const link = await links.update(c.get('principal').user, c.req.param('id'), input.value);
+    logChange(c, link.id, 'Link changed');
+    return c.json(linkResource(link, shortUrl, now()));
+  });
+
+  app.delete('/v1/links/:id', requireScope('write'), async (c) => {
+    const id = c.req.param('id');
+    await links.delete(c.get('principal').user, id);
+    logChange(c, id, 'Link deleted');
+    return c.body(null, 204);
+  });
+
   const notFound = (detail: string) => problemResponse({ status: 404, code: 'not_found', detail });
 
   app.notFound(() => notFound('There is no such endpoint.'));
@@ -226,6 +335,29 @@ export function createApiApp(options: ApiAppOptions): Hono<ApiEnv> {
   app.onError((error, c) => {
     if (isDomainError(error) && error.code === 'not_found') {
       return notFound('There is no such link.');
+    }
+    if (isValidationError(error)) {
+      return problemResponse({
+        status: 422,
+        code: 'validation_failed',
+        detail: 'The link breaks one or more rules.',
+        extensions: {
+          invalidParams: Object.entries(error.fieldErrors).flatMap(([name, codes]) =>
+            codes.map((code) => ({
+              name,
+              code,
+              reason: linkErrorReason(code),
+            })),
+          ),
+        },
+      });
+    }
+    if (isDomainError(error) && error.code === 'forbidden') {
+      return problemResponse({
+        status: 403,
+        code: 'email_unverified',
+        detail: 'Confirm the email address of the account before creating links.',
+      });
     }
     logger.error({ err: error, method: c.req.method, path: c.req.path }, 'API request failed');
     return problemResponse({

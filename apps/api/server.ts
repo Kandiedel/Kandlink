@@ -15,7 +15,13 @@ import {
 } from '@kandlink/db';
 import { createLogger } from '@kandlink/logger';
 import { createRateLimiter, valkeyScriptRunner } from '@kandlink/rate-limit';
-import { connectValkey, resolveClientAddress, throttled } from '@kandlink/server';
+import {
+  connectValkey,
+  createValkeyLinkCache,
+  linkCreationKeyPrefix,
+  resolveClientAddress,
+  throttled,
+} from '@kandlink/server';
 import { brandNames, shortLinkUrl } from '@kandlink/site-config';
 import { createAdaptorServer } from '@hono/node-server';
 
@@ -35,7 +41,21 @@ const links = createLinkService({
   links: createLinkRepository(database.db),
   policy: { ownHostnames: site.ownHostnames, blockedDomains: site.links.blockedDomains },
   extraReservedAliases: brandNames(site.brand),
+  // The redirect service drops its cached copy of every changed code at once.
+  cache: createValkeyLinkCache(valkey),
+  onCacheError: (error) => {
+    logger.warn(
+      { err: error },
+      'Link cache could not be updated; the redirect may be stale for a few minutes',
+    );
+  },
 });
+
+const onRateLimitUnavailable = (error: unknown, rule: { readonly name: string }) => {
+  warn(() => {
+    logger.warn({ err: error, rule: rule.name }, 'Rate limits cannot be checked');
+  });
+};
 
 const app = createApiApp({
   authenticator: createApiKeyAuthenticator({
@@ -56,11 +76,13 @@ const app = createApiApp({
     runScript: valkeyScriptRunner(valkey),
     keyPrefix: 'api',
     keySecret: config.rateLimitKeySecret,
-    onUnavailable: (error, rule) => {
-      warn(() => {
-        logger.warn({ err: error, rule: rule.name }, 'Rate limits cannot be checked');
-      });
-    },
+    onUnavailable: onRateLimitUnavailable,
+  }),
+  linkCreationLimiter: createRateLimiter({
+    runScript: valkeyScriptRunner(valkey),
+    keyPrefix: linkCreationKeyPrefix,
+    keySecret: config.rateLimitKeySecret,
+    onUnavailable: onRateLimitUnavailable,
   }),
   shortUrl: (code) => shortLinkUrl(site, code),
   https: new URL(site.origins.api).protocol === 'https:',

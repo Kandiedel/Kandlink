@@ -184,8 +184,8 @@ pnpm --filter @kandlink/redirect start   # listens on HOST:PORT (default 0.0.0.0
 
 The public REST API (`apps/api`, [Hono](https://hono.dev) on `@hono/node-server`) answers on
 `API_ORIGIN` under `/v1`. Every request needs a personal API key from the dashboard
-(`/account/api-keys`) as `Authorization: Bearer <key>`. A key reads links and their
-statistics; keys with write access will also change them (next step).
+(`/account/api-keys`) as `Authorization: Bearer <key>`. Every key reads links and their
+statistics; keys with write access also create, change and delete them.
 
 ```sh
 pnpm dev:api                  # http://api.kandlink.localhost:5175/v1/links
@@ -196,6 +196,13 @@ pnpm dev:api                  # http://api.kandlink.localhost:5175/v1/links
 | `GET /v1/links`            | Own links with clicks; `limit` (1–100, 25), `offset`, `q`, `status`, `sort` |
 | `GET /v1/links/{id}`       | One own link                                                                |
 | `GET /v1/links/{id}/stats` | Its statistics; `range` = `24h`, `7d`, `30d` (default), `all`               |
+| `POST /v1/links`           | Create: `targetUrl`, optional `alias`, `title`, `expiresAt` (write access)  |
+| `PATCH /v1/links/{id}`     | Change `targetUrl`, `title`, `status`, `expiresAt` (write access)           |
+| `DELETE /v1/links/{id}`    | Delete; the code is never given out again (write access)                    |
+
+Bodies are JSON (`Content-Type: application/json`, at most 16 KB); times are ISO 8601 with
+an offset, e.g. `2027-01-31T23:00:00Z`. Link creation shares the dashboard's limit of 50 per
+hour and account.
 
 Errors are Problem Details (RFC 9457, `application/problem+json`) with a stable `code`.
 There are no CORS headers: browsers on other sites cannot use the API, programs can. It

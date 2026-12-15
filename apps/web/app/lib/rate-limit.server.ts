@@ -1,4 +1,5 @@
 import { defineRateLimitRule } from '@kandlink/rate-limit';
+import { linkCreationRule } from '@kandlink/server';
 import { createContext } from 'react-router';
 
 import { clientAddressContext } from './client-address.ts';
@@ -56,16 +57,8 @@ export const rateLimitRules = {
     windowSeconds: 60 * 60,
     whenUnavailable: 'deny',
   }),
-  /**
-   * Attempts to create a link per account (user ID), against mass creation of spam links.
-   * Without Valkey link creation is refused (503).
-   */
-  linkCreateAccount: defineRateLimitRule({
-    name: 'link-create-account',
-    limit: 50,
-    windowSeconds: 60 * 60,
-    whenUnavailable: 'deny',
-  }),
+  /** Shared with the API (`@kandlink/server`): one budget per account. */
+  linkCreateAccount: linkCreationRule,
   /**
    * Password changes per account (user ID). Each one checks the current password, so this
    * also limits guessing it from a session left open. Without Valkey it is refused (503).

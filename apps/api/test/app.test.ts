@@ -349,6 +349,242 @@ describe('statistics', () => {
   });
 });
 
+describe('changing links', () => {
+  const json = (body: unknown, method = 'POST') => ({
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+  it('refuses read-only keys for every change, before counting or reading anything', async () => {
+    const { request, keyOf, linkService, user, links, rateLimiter } = await setup();
+    const own = await linkService.create(user('finn'), { targetUrl: 'https://example.org/' });
+    const { token } = await keyOf('finn', 'read');
+    rateLimiter.checks.length = 0;
+
+    for (const [path, init] of [
+      ['/v1/links', json({ targetUrl: 'https://example.org/new' })],
+      [`/v1/links/${own.id}`, json({ title: 'x' }, 'PATCH')],
+      [`/v1/links/${own.id}`, { method: 'DELETE' }],
+    ] as const) {
+      const response = await request(path, token, init);
+      expect(response.status, init.method).toBe(403);
+      expect(response.headers.get('WWW-Authenticate')).toBe(
+        'Bearer realm="api", error="insufficient_scope", scope="write"',
+      );
+      expect(await problem(response)).toMatchObject({ code: 'insufficient_scope' });
+    }
+    expect(links.rows).toHaveLength(1);
+    expect(links.rows[0]?.title).toBeNull();
+    expect(rateLimiter.checks.filter((check) => check.startsWith('link-create'))).toEqual([]);
+  });
+
+  it('creates a link for the account of the key and counts it like the dashboard', async () => {
+    const { request, keyOf, user, links, rateLimiter, logs } = await setup();
+    const { key, token } = await keyOf('finn');
+
+    const response = await request(
+      '/v1/links',
+      token,
+      json({
+        targetUrl: 'https://example.org/page',
+        alias: 'launch',
+        title: ' Launch ',
+        expiresAt: '2027-01-31T23:00:00+01:00',
+      }),
+    );
+
+    expect(response.status).toBe(201);
+    const body = linkSchema.strict().parse(await response.json());
+    expect(response.headers.get('Location')).toBe(`/v1/links/${body.id}`);
+    expect(body).toMatchObject({
+      code: 'launch',
+      shortUrl: 'https://short.example/launch',
+      title: 'Launch',
+      expiresAt: '2027-01-31T22:00:00.000Z',
+      state: 'active',
+    });
+    expect(links.rows.find((row) => row.id === body.id)?.userId).toBe(user('finn').id);
+    expect(rateLimiter.checks).toContain(`link-create-account ${user('finn').id}`);
+    expect(logs.find((entry) => entry.message === 'Link created')?.details).toEqual({
+      userId: user('finn').id,
+      apiKeyId: key.id,
+      linkId: body.id,
+    });
+  });
+
+  it('stops creating links when the shared budget is used up', async () => {
+    const { request, keyOf, links, rateLimiter } = await setup();
+    const { token } = await keyOf('finn');
+    rateLimiter.refuse.set('link-create-account', {
+      allowed: false,
+      reason: 'limited',
+      retryAfterSeconds: 120,
+    });
+    const response = await request('/v1/links', token, json({ targetUrl: 'https://example.org/' }));
+    expect(response.status).toBe(429);
+    expect(response.headers.get('Retry-After')).toBe('120');
+    expect(links.rows).toEqual([]);
+  });
+
+  it('refuses bodies that are not JSON, too large or of the wrong shape', async () => {
+    const { request, keyOf, links } = await setup();
+    const { token } = await keyOf('finn');
+    const cases: [RequestInit & { headers?: Record<string, string> }, number, string][] = [
+      [
+        { method: 'POST', body: '{"targetUrl":"https://example.org/"}' },
+        415,
+        'unsupported_media_type',
+      ],
+      [
+        { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: '{}' },
+        415,
+        'unsupported_media_type',
+      ],
+      [
+        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"targetUrl":' },
+        400,
+        'invalid_body',
+      ],
+      [json({ target_url: 'https://example.org/' }), 400, 'invalid_body'],
+      [json({ targetUrl: 'https://example.org/', expiresAt: 'tomorrow' }), 400, 'invalid_body'],
+      [json(['https://example.org/']), 400, 'invalid_body'],
+      [
+        json({ targetUrl: 'https://example.org/', title: 'x'.repeat(20_000) }),
+        413,
+        'body_too_large',
+      ],
+    ];
+    for (const [index, [init, status, code]] of cases.entries()) {
+      const response = await request('/v1/links', token, init);
+      expect(response.status, `case ${String(index)}`).toBe(status);
+      expect(await problem(response)).toMatchObject({ code });
+    }
+    expect(links.rows).toEqual([]);
+
+    const unknown = await request('/v1/links', token, json({ target_url: 'https://x.example/' }));
+    expect(
+      z
+        .object({ invalidParams: z.array(z.object({ name: z.string(), reason: z.string() })) })
+        .parse(await unknown.json()).invalidParams,
+    ).toContainEqual({ name: '(body)', reason: 'unknown field target_url' });
+  });
+
+  it('answers the broken link rules with 422 and their codes', async () => {
+    const { request, keyOf, linkService, user } = await setup();
+    await linkService.create(user('mia'), { targetUrl: 'https://example.org/', alias: 'taken' });
+    const { token } = await keyOf('finn');
+    const invalidParams = async (body: unknown) => {
+      const response = await request('/v1/links', token, json(body));
+      expect(response.status).toBe(422);
+      return z
+        .object({
+          code: z.literal('validation_failed'),
+          invalidParams: z.array(
+            z.object({ name: z.string(), code: z.string(), reason: z.string() }),
+          ),
+        })
+        .parse(await response.json()).invalidParams;
+    };
+
+    expect(
+      await invalidParams({ targetUrl: 'ftp://example.org/', expiresAt: '2020-01-01T00:00:00Z' }),
+    ).toEqual([
+      {
+        name: 'targetUrl',
+        code: 'targetUrl.scheme',
+        reason: 'must start with https:// or http://',
+      },
+      { name: 'expiresAt', code: 'expiresAt.past', reason: 'must be in the future' },
+    ]);
+    expect(await invalidParams({ targetUrl: 'https://short.example/x' })).toEqual([
+      expect.objectContaining({ code: 'targetUrl.ownDomain' }),
+    ]);
+    expect(await invalidParams({ targetUrl: 'https://example.org/', alias: 'taken' })).toEqual([
+      expect.objectContaining({ name: 'alias', code: 'alias.taken' }),
+    ]);
+  });
+
+  it('refuses to create links while the address of the account is unconfirmed', async () => {
+    const { request, keyOf, users, user, links } = await setup();
+    const { token } = await keyOf('finn');
+    const index = users.rows.findIndex((row) => row.id === user('finn').id);
+    const row = users.rows[index];
+    if (row !== undefined) {
+      users.rows[index] = { ...row, emailVerifiedAt: null };
+    }
+    const response = await request('/v1/links', token, json({ targetUrl: 'https://example.org/' }));
+    expect(response.status).toBe(403);
+    expect(await problem(response)).toMatchObject({ code: 'email_unverified' });
+    expect(links.rows).toEqual([]);
+    // Reading goes on.
+    expect((await request('/v1/links', token)).status).toBe(200);
+  });
+
+  it('changes an own link', async () => {
+    const { request, keyOf, linkService, user } = await setup();
+    const own = await linkService.create(user('finn'), {
+      targetUrl: 'https://example.org/',
+      title: 'Old',
+      expiresAt: new Date(Date.UTC(2026, 11, 31)),
+    });
+    const { token } = await keyOf('finn');
+
+    const response = await request(
+      `/v1/links/${own.id}`,
+      token,
+      json(
+        { title: null, status: 'disabled', expiresAt: null, targetUrl: 'https://example.org/new' },
+        'PATCH',
+      ),
+    );
+
+    expect(response.status).toBe(200);
+    expect(linkSchema.parse(await response.json())).toMatchObject({
+      id: own.id,
+      code: own.code,
+      targetUrl: 'https://example.org/new',
+      title: null,
+      status: 'disabled',
+      state: 'disabled',
+      expiresAt: null,
+    });
+
+    const empty = await request(`/v1/links/${own.id}`, token, json({}, 'PATCH'));
+    expect(empty.status).toBe(400);
+    const code = await request(`/v1/links/${own.id}`, token, json({ code: 'other' }, 'PATCH'));
+    expect(code.status).toBe(400);
+  });
+
+  it('deletes an own link once', async () => {
+    const { request, keyOf, linkService, user, links } = await setup();
+    const own = await linkService.create(user('finn'), { targetUrl: 'https://example.org/' });
+    const { token } = await keyOf('finn');
+
+    const response = await request(`/v1/links/${own.id}`, token, { method: 'DELETE' });
+    expect(response.status).toBe(204);
+    expect(await response.text()).toBe('');
+    expect(links.rows).toEqual([]);
+    expect((await request(`/v1/links/${own.id}`, token, { method: 'DELETE' })).status).toBe(404);
+  });
+
+  it('never changes or deletes links of other accounts', async () => {
+    const { request, keyOf, linkService, user, links } = await setup();
+    const foreign = await linkService.create(user('mia'), {
+      targetUrl: 'https://example.org/',
+      title: 'Mine',
+    });
+    const { token } = await keyOf('finn');
+
+    for (const init of [json({ title: 'Stolen' }, 'PATCH'), { method: 'DELETE' }]) {
+      const response = await request(`/v1/links/${foreign.id}`, token, init);
+      expect(response.status, init.method).toBe(404);
+      expect(await problem(response)).toMatchObject({ code: 'not_found' });
+    }
+    expect(links.rows).toEqual([expect.objectContaining({ id: foreign.id, title: 'Mine' })]);
+  });
+});
+
 describe('HTTP', () => {
   it('sends the security headers and no CORS headers, also on errors', async () => {
     const { request, keyOf } = await setup();
@@ -385,6 +621,9 @@ describe('HTTP', () => {
     const response = await request(`/v1/links/${link.id}/stats`, token, { method: 'DELETE' });
     expect(response.status).toBe(405);
     expect(response.headers.get('Allow')).toBe('GET, HEAD');
+    const collection = await request('/v1/links', token, { method: 'PUT' });
+    expect(collection.status).toBe(405);
+    expect(collection.headers.get('Allow')).toBe('GET, HEAD, POST');
     expect(await problem(response)).toMatchObject({ code: 'method_not_allowed' });
   });
 

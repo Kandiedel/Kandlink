@@ -79,6 +79,7 @@ export async function setup() {
     links: linkService,
     statistics: createLinkStatisticsService({ links: linkService, statistics: clicks, now }),
     rateLimiter,
+    linkCreationLimiter: rateLimiter,
     shortUrl: (code) => `https://short.example/${code}`,
     https: true,
     logger: { info: log('info'), warn: log('warn'), error: log('error') },

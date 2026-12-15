@@ -311,6 +311,7 @@ a root middleware, so no action can opt out:
     `deny` on outage; counted like password changes, so wrong passwords use up the budget.
   - link creation per account (`link-create-account`, the user ID): 50 attempts per hour,
     `deny` on outage. Counted before the input is checked, so invalid attempts count too.
+    Dashboard and API count into the same budget (same rule, same key prefix).
   - short link requests per client address in the redirect service (`redirect-ip`, own
     key prefix): 120 per minute, `allow` on outage, so an outage never breaks short links.
     Only requests for valid codes are counted.
@@ -452,7 +453,7 @@ a root middleware, so no action can opt out:
   for the rate limit (pseudonymized) and the visitor hash. It is never stored or logged in
   full.
 
-### API (in place, reading)
+### API (in place)
 
 - A Hono server (`apps/api`) on `API_ORIGIN` with the routes under `/v1`; everything else
   is a 404, other methods on a known path get 405 with `Allow`. All answers, errors
@@ -474,15 +475,25 @@ same-origin` and, over https, HSTS. Errors never contain internal details.
 - **Database role:** the API connects as `kandlink_api` (`API_DATABASE_URL`). It may read
   `id`, `email`, `username`, `role` and `email_verified_at` of `users` (no password hash),
   `id`, `user_id`, `key_hash`, `scopes`, `last_used_at` and `revoked_at` of `api_keys`
-  and change only `last_used_at`, and read `links`, `clicks`, `link_daily_stats` and
-  `link_daily_breakdowns`. Sessions, tokens, pending email changes and mails are out of
+  and change only `last_used_at`, create, change and delete links (never their code or
+  owner), read and add `retired_codes` (never remove them), and read `clicks`,
+  `link_daily_stats` and `link_daily_breakdowns`. Sessions, tokens, pending email changes and mails are out of
   reach. Provisioning revokes every other privilege on each run; integration tests check
   both what the role can and what it cannot do.
 - **Input:** query parameters are validated strictly (a parameter given twice or out of
-  range is a 400 that names it) instead of falling back to defaults. Request bodies are not
-  read by any endpoint yet.
+  range is a 400 that names it) instead of falling back to defaults. Bodies are read only
+  by `POST` and `PATCH`, only as `application/json` (415 otherwise), at most 16 KB (413,
+  checked while reading) and against a strict schema: an unknown field is a 400, never
+  ignored. The link rules themselves (target URL, alias, title, expiry) are the dashboard's
+  and answer 422 with the field and a stable code.
+- **Changes:** creating, changing and deleting need a key with write access. Creating
+  needs a confirmed address (403 `email_unverified` otherwise) and counts against the same
+  `link-create-account` budget as the dashboard, before the input is checked. Deleted
+  codes are retired like in the dashboard, and every change drops the cached redirect at
+  once.
 - **Logs:** refused keys with the truncated client address, refused rate limits with
-  method, path, truncated address and rule; never the key or the `Authorization` header.
+  method, path, truncated address and rule, created, changed and deleted links with user,
+  key and link ID; never the key, the `Authorization` header or the content of a link.
 
 ### Click statistics (in place)
 

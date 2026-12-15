@@ -41,7 +41,20 @@ const API_GRANTS: readonly { readonly table: string; readonly privileges: readon
       'UPDATE (last_used_at)',
     ],
   },
-  { table: 'links', privileges: ['SELECT'] },
+  // Creating, changing and deleting own links (the services check the owner). INSERT names
+  // every column, as the query builder writes `DEFAULT` for the ones it leaves out. Code
+  // and owner of a link never change, so UPDATE leaves them out.
+  {
+    table: 'links',
+    privileges: [
+      'SELECT',
+      'INSERT',
+      'UPDATE (target_url, title, status, expires_at, updated_at)',
+      'DELETE',
+    ],
+  },
+  // Codes of deleted links are never given out again; they are never changed or removed.
+  { table: 'retired_codes', privileges: ['SELECT', 'INSERT'] },
   { table: 'clicks', privileges: ['SELECT'] },
   { table: 'link_daily_stats', privileges: ['SELECT'] },
   { table: 'link_daily_breakdowns', privileges: ['SELECT'] },
@@ -91,7 +104,7 @@ export async function provisionRedirectRole(ownerUrl: string, redirectUrl: strin
 
 /**
  * Creates or updates the role of the API, which may only read the account and key columns
- * it needs to check a key, note its last use and read links with their statistics. Like
+ * it needs to check a key, note its last use, manage links and read their statistics. Like
  * the redirect role, every other privilege is revoked first, and it runs after the
  * migrations.
  */

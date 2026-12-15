@@ -14,7 +14,7 @@ import {
 } from '../src/repositories/api-keys.ts';
 import { createClickStatisticsRepository } from '../src/repositories/click-statistics.ts';
 import { createLinkRepository } from '../src/repositories/links.ts';
-import { apiKeys, links, mailOutbox, users } from '../src/schema/index.ts';
+import { apiKeys, clicks, links, mailOutbox, retiredCodes, users } from '../src/schema/index.ts';
 
 import type { NewApiKey } from '@kandlink/core';
 
@@ -244,6 +244,48 @@ describe('API role', () => {
     expect(stored.clicks).toBe(0);
   });
 
+  it('creates, changes and deletes links and retires their codes', async () => {
+    const user = await createUser();
+    const repository = createLinkRepository(api.db);
+    const code = generateCode();
+    const created = await repository.create({
+      userId: user.id,
+      code,
+      isAlias: false,
+      targetUrl: 'https://x.example/',
+      title: null,
+      expiresAt: null,
+    });
+    if (!created.created) {
+      throw new Error('link not created');
+    }
+    const id = created.link.id;
+    await db
+      .insert(clicks)
+      .values({ linkId: id, deviceType: 'desktop', visitorHash: Buffer.alloc(32, 2) });
+
+    expect(
+      await repository.updateOwned(user.id, id, { title: 'New', status: 'disabled' }),
+    ).toMatchObject({
+      title: 'New',
+      status: 'disabled',
+    });
+    expect(await repository.deleteOwned(user.id, id)).toBe(true);
+
+    const [retired] = await db.select().from(retiredCodes).where(eq(retiredCodes.code, code));
+    expect(retired?.code).toBe(code);
+    expect(await db.select().from(clicks).where(eq(clicks.linkId, id))).toEqual([]);
+    expect(
+      await repository.create({
+        ...created.link,
+        code,
+        isAlias: false,
+        title: null,
+        expiresAt: null,
+      }),
+    ).toEqual({ created: false });
+  });
+
   it.each([
     ['read password hashes', 'SELECT password_hash FROM users'],
     ['read every column of users', 'SELECT * FROM users'],
@@ -259,8 +301,10 @@ describe('API role', () => {
     ['read tokens', 'SELECT 1 FROM user_tokens'],
     ['read pending email changes', 'SELECT 1 FROM pending_email_changes'],
     ['read the mail outbox', 'SELECT 1 FROM mail_outbox'],
-    ['change links', "UPDATE links SET target_url = 'https://evil.example/'"],
-    ['delete links', 'DELETE FROM links'],
+    ['change the code of links', "UPDATE links SET code = 'x2345678'"],
+    ['move links to another account', 'UPDATE links SET user_id = gen_random_uuid()'],
+    ['give retired codes free', 'DELETE FROM retired_codes'],
+    ['change retired codes', "UPDATE retired_codes SET code = 'x'"],
     ['delete clicks', 'DELETE FROM clicks'],
     ['create tables', 'CREATE TABLE intruder (id integer)'],
   ])('cannot %s', async (_label, statement) => {

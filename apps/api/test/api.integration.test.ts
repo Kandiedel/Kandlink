@@ -19,6 +19,12 @@ import {
 import { startTestDatabase } from '@kandlink/db/testing';
 import { createRateLimiter, createValkeyClient, valkeyScriptRunner } from '@kandlink/rate-limit';
 import { startTestValkey } from '@kandlink/rate-limit/testing';
+import {
+  createValkeyLinkCache,
+  linkCacheSeconds,
+  linkCreationKeyPrefix,
+  linkCreationRule,
+} from '@kandlink/server';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
@@ -27,7 +33,7 @@ import { createApiApp } from '../src/app.ts';
 import type { AccountUser, ApiKeyService, LinkService } from '@kandlink/core';
 import type { DatabaseConnection } from '@kandlink/db';
 import type { TestDatabase } from '@kandlink/db/testing';
-import type { ValkeyClient } from '@kandlink/rate-limit';
+import type { RateLimiter, ValkeyClient } from '@kandlink/rate-limit';
 import type { TestValkey } from '@kandlink/rate-limit/testing';
 
 let database: TestDatabase;
@@ -38,6 +44,15 @@ let api: DatabaseConnection;
 let webLinks: LinkService;
 let keys: ApiKeyService;
 let app: ReturnType<typeof createApiApp>;
+let webLimiter: RateLimiter;
+
+const limiter = (keyPrefix: string) =>
+  createRateLimiter({
+    runScript: valkeyScriptRunner(client),
+    keyPrefix,
+    keySecret: 'integration-test-rate-limit-key-0123456789',
+    onUnavailable: () => undefined,
+  });
 
 const policy = { ownHostnames: ['short.example'], blockedDomains: [] };
 
@@ -55,7 +70,13 @@ beforeAll(async () => {
   });
   // The API with its own role, as in production.
   api = createDatabase({ url: database.apiUrl, applicationName: 'test-api' });
-  const links = createLinkService({ links: createLinkRepository(api.db), policy });
+  const links = createLinkService({
+    links: createLinkRepository(api.db),
+    policy,
+    cache: createValkeyLinkCache(client),
+  });
+  // The web app's limiter, to show that both count link creations together.
+  webLimiter = limiter(linkCreationKeyPrefix);
   app = createApiApp({
     authenticator: createApiKeyAuthenticator({
       keys: createApiKeyAuthRepository(api.db),
@@ -66,12 +87,8 @@ beforeAll(async () => {
       links,
       statistics: createClickStatisticsRepository(api.db),
     }),
-    rateLimiter: createRateLimiter({
-      runScript: valkeyScriptRunner(client),
-      keyPrefix: 'api',
-      keySecret: 'integration-test-rate-limit-key-0123456789',
-      onUnavailable: () => undefined,
-    }),
+    rateLimiter: limiter('api'),
+    linkCreationLimiter: limiter(linkCreationKeyPrefix),
     shortUrl: (code) => `https://short.example/${code}`,
     https: false,
     logger: { info: () => undefined, warn: () => undefined, error: () => undefined },
@@ -107,10 +124,22 @@ async function createUser(): Promise<AccountUser> {
   return user;
 }
 
-const send = (path: string, token: string | null, address = '198.51.100.7') =>
+const send = (
+  path: string,
+  token: string | null,
+  address = '198.51.100.7',
+  { method = 'GET', body }: { method?: string; body?: unknown } = {},
+) =>
   app.request(
     `http://api.example${path}`,
-    { headers: token === null ? {} : { Authorization: `Bearer ${token}` } },
+    {
+      method,
+      headers: {
+        ...(token === null ? {} : { Authorization: `Bearer ${token}` }),
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    },
     { clientAddress: address },
   );
 
@@ -169,5 +198,49 @@ describe('the API with PostgreSQL and Valkey', () => {
     expect(Number(blocked.headers.get('Retry-After'))).toBeGreaterThan(0);
     // Other addresses are not affected.
     expect((await send('/v1/links', token, '198.51.100.100')).status).toBe(200);
+  });
+
+  it('creates, changes and deletes links with the API role and drops cached redirects', async () => {
+    const user = await createUser();
+    const { token } = await keys.create(user, { name: 'CI', access: 'readWrite', locale: 'en' });
+    const linkSchema = z.object({ id: z.string(), code: z.string(), targetUrl: z.string() });
+
+    const created = await send('/v1/links', token, undefined, {
+      method: 'POST',
+      body: { targetUrl: 'https://example.org/first' },
+    });
+    expect(created.status).toBe(201);
+    const link = linkSchema.parse(await created.json());
+    expect(created.headers.get('Location')).toBe(`/v1/links/${link.id}`);
+
+    // A visit cached the old target.
+    await client.set(`link-cache:v1:${link.code}`, 'stale', {
+      expiration: { type: 'EX', value: linkCacheSeconds },
+    });
+    const changed = await send(`/v1/links/${link.id}`, token, undefined, {
+      method: 'PATCH',
+      body: { targetUrl: 'https://example.org/second' },
+    });
+    expect(changed.status).toBe(200);
+    expect(linkSchema.parse(await changed.json()).targetUrl).toBe('https://example.org/second');
+    expect(await client.exists(`link-cache:v1:${link.code}`)).toBe(0);
+
+    expect(
+      (await send(`/v1/links/${link.id}`, token, undefined, { method: 'DELETE' })).status,
+    ).toBe(204);
+    expect((await send(`/v1/links/${link.id}`, token)).status).toBe(404);
+  });
+
+  it('counts link creations together with the dashboard', async () => {
+    const user = await createUser();
+    const { token } = await keys.create(user, { name: 'CI', access: 'readWrite', locale: 'en' });
+    for (let attempt = 0; attempt < linkCreationRule.limit; attempt += 1) {
+      await webLimiter.check(linkCreationRule, user.id);
+    }
+    const refused = await send('/v1/links', token, undefined, {
+      method: 'POST',
+      body: { targetUrl: 'https://example.org/' },
+    });
+    expect(refused.status).toBe(429);
   });
 });
