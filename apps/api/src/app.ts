@@ -45,6 +45,8 @@ export interface ApiAppOptions {
   readonly linkCreationLimiter: RateLimiter;
   /** The short link of a code, for the `shortUrl` of links. */
   readonly shortUrl: ShortUrl;
+  /** Served at `/v1/openapi.json` (see `createOpenApiDocument`). */
+  readonly openApiDocument: object;
   /** Production: adds HSTS. */
   readonly https: boolean;
   readonly logger: ApiLogger;
@@ -139,6 +141,12 @@ export function createApiApp(options: ApiAppOptions): Hono<ApiEnv> {
       detail: 'A valid API key is required: Authorization: Bearer <key>.',
       headers: { 'WWW-Authenticate': challenge },
     });
+
+  // Before the key check: describing the API needs no key.
+  const openApiJson = JSON.stringify(options.openApiDocument);
+  app.get('/v1/openapi.json', (c) =>
+    c.body(openApiJson, 200, { 'Content-Type': 'application/json' }),
+  );
 
   app.use('/v1/*', async (c, next) => {
     const match = bearerPattern.exec(c.req.header('Authorization') ?? '');

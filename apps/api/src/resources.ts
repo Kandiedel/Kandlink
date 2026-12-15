@@ -1,22 +1,17 @@
-import { linkState, statisticsDimensions } from '@kandlink/core';
+import { linkState } from '@kandlink/core';
 
-import type {
-  Breakdown,
-  Link,
-  LinkStatistics,
-  ListedLink,
-  StatisticsDimension,
-} from '@kandlink/core';
+import type { LinkJson, ListedLinkJson, StatisticsJson } from './schemas.ts';
+import type { Breakdown, Link, LinkStatistics, ListedLink } from '@kandlink/core';
 
 /**
- * The JSON shapes of the API. Times are ISO 8601 instants in UTC; names are camelCase.
- * Owner IDs, the alias flag and other internals are left out.
+ * The JSON shapes of the API (see `schemas.ts`). Times are ISO 8601 instants in UTC; names
+ * are camelCase. Owner IDs, the alias flag and other internals are left out.
  */
 
 /** `shortUrl` turns a code into its short link (`shortLinkUrl` of the site config). */
 export type ShortUrl = (code: string) => string;
 
-export function linkResource(link: Link, shortUrl: ShortUrl, now: Date) {
+export function linkResource(link: Link, shortUrl: ShortUrl, now: Date): LinkJson {
   return {
     id: link.id,
     code: link.code,
@@ -32,17 +27,13 @@ export function linkResource(link: Link, shortUrl: ShortUrl, now: Date) {
 }
 
 /** A link in a list: with all its clicks. */
-export function listedLinkResource(link: ListedLink, shortUrl: ShortUrl, now: Date) {
+export function listedLinkResource(
+  link: ListedLink,
+  shortUrl: ShortUrl,
+  now: Date,
+): ListedLinkJson {
   return { ...linkResource(link, shortUrl, now), clicks: link.clicks };
 }
-
-const dimensionNames: Record<StatisticsDimension, string> = {
-  referrer: 'referrer',
-  country: 'country',
-  device_type: 'deviceType',
-  browser: 'browser',
-  os: 'os',
-};
 
 function breakdownResource({ top, otherClicks }: Breakdown) {
   return {
@@ -52,18 +43,19 @@ function breakdownResource({ top, otherClicks }: Breakdown) {
   };
 }
 
-export function statisticsResource(statistics: LinkStatistics) {
+export function statisticsResource(statistics: LinkStatistics): StatisticsJson {
   return {
     range: statistics.range,
     unit: statistics.unit,
     clicks: statistics.clicks,
     uniqueVisitors: statistics.uniqueVisitors,
     buckets: statistics.buckets.map(({ start, clicks }) => ({ start, clicks })),
-    breakdowns: Object.fromEntries(
-      statisticsDimensions.map((dimension) => [
-        dimensionNames[dimension],
-        breakdownResource(statistics.breakdowns[dimension]),
-      ]),
-    ),
+    breakdowns: {
+      referrer: breakdownResource(statistics.breakdowns.referrer),
+      country: breakdownResource(statistics.breakdowns.country),
+      deviceType: breakdownResource(statistics.breakdowns.device_type),
+      browser: breakdownResource(statistics.breakdowns.browser),
+      os: breakdownResource(statistics.breakdowns.os),
+    },
   };
 }

@@ -27,6 +27,7 @@ import { createAdaptorServer } from '@hono/node-server';
 
 import { createApiApp } from './src/app.ts';
 import { loadApiConfig } from './src/config.ts';
+import { createOpenApiDocument } from './src/openapi.ts';
 
 const { values } = parseArgs({ options: { dev: { type: 'boolean', default: false } } });
 const config = loadApiConfig(process.env, { development: values.dev });
@@ -85,6 +86,10 @@ const app = createApiApp({
     onUnavailable: onRateLimitUnavailable,
   }),
   shortUrl: (code) => shortLinkUrl(site, code),
+  openApiDocument: createOpenApiDocument({
+    title: `${site.brand.name} API`,
+    serverUrl: site.origins.api,
+  }),
   https: new URL(site.origins.api).protocol === 'https:',
   logger,
 });

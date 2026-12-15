@@ -199,12 +199,16 @@ pnpm dev:api                  # http://api.kandlink.localhost:5175/v1/links
 | `POST /v1/links`           | Create: `targetUrl`, optional `alias`, `title`, `expiresAt` (write access)  |
 | `PATCH /v1/links/{id}`     | Change `targetUrl`, `title`, `status`, `expiresAt` (write access)           |
 | `DELETE /v1/links/{id}`    | Delete; the code is never given out again (write access)                    |
+| `GET /v1/openapi.json`     | The OpenAPI 3.1 document of all endpoints; needs no key                     |
 
 Bodies are JSON (`Content-Type: application/json`, at most 16 KB); times are ISO 8601 with
 an offset, e.g. `2027-01-31T23:00:00Z`. Link creation shares the dashboard's limit of 50 per
 hour and account.
 
 Errors are Problem Details (RFC 9457, `application/problem+json`) with a stable `code`.
+The OpenAPI document is generated from the same zod schemas that check the bodies and type
+the answers (`apps/api/src/openapi.ts`); a test fails when it and the routes of the app
+differ, when it is not valid OpenAPI or when an answer has a field it does not describe.
 There are no CORS headers: browsers on other sites cannot use the API, programs can. It
 connects with its own database role (`API_DATABASE_URL`), needs Valkey for its rate limits
 and `RATE_LIMIT_KEY_SECRET`, and behind the proxy `TRUST_PROXY_HOPS=1`.

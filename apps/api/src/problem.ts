@@ -5,20 +5,24 @@
  * the title is then the HTTP status phrase, as the RFC asks for.
  */
 
-export type ProblemCode =
-  | 'unauthorized'
-  | 'insufficient_scope'
-  | 'not_found'
-  | 'method_not_allowed'
-  | 'invalid_query'
-  | 'invalid_body'
-  | 'body_too_large'
-  | 'unsupported_media_type'
-  | 'validation_failed'
-  | 'email_unverified'
-  | 'rate_limited'
-  | 'unavailable'
-  | 'internal_error';
+/** Every `code` an error answer can have. */
+export const problemCodes = [
+  'unauthorized',
+  'insufficient_scope',
+  'not_found',
+  'method_not_allowed',
+  'invalid_query',
+  'invalid_body',
+  'body_too_large',
+  'unsupported_media_type',
+  'validation_failed',
+  'email_unverified',
+  'rate_limited',
+  'unavailable',
+  'internal_error',
+] as const;
+
+export type ProblemCode = (typeof problemCodes)[number];
 
 const titles: Record<number, string> = {
   400: 'Bad Request',

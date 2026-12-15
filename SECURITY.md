@@ -491,6 +491,10 @@ same-origin` and, over https, HSTS. Errors never contain internal details.
   `link-create-account` budget as the dashboard, before the input is checked. Deleted
   codes are retired like in the dashboard, and every change drops the cached redirect at
   once.
+- **OpenAPI document:** `GET /v1/openapi.json` is the only endpoint without a key. It
+  is built once at startup from the code, holds no account data and no configuration
+  beyond the API origin and brand name, and costs no database or Valkey access, so it
+  needs no rate limit of its own.
 - **Logs:** refused keys with the truncated client address, refused rate limits with
   method, path, truncated address and rule, created, changed and deleted links with user,
   key and link ID; never the key, the `Authorization` header or the content of a link.

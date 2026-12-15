@@ -26,7 +26,7 @@ export type QueryResult<T> =
 /** Links per answer when `limit` is missing. */
 export const defaultLinkLimit = 25;
 /** Far beyond any real account; keeps the number an ordinary integer. */
-const maxOffset = 1_000_000;
+export const maxLinkOffset = 1_000_000;
 
 /** Query parameters with all their values, as `c.req.queries()` answers them. */
 type Params = Readonly<Record<string, readonly string[] | undefined>>;
@@ -92,7 +92,7 @@ export function parseLinkListParams(params: Params): QueryResult<LinkSliceQuery>
     { min: 1, max: linkSliceMaxLimit, fallback: defaultLinkLimit },
     invalid,
   );
-  const offset = integer(params, 'offset', { min: 0, max: maxOffset, fallback: 0 }, invalid);
+  const offset = integer(params, 'offset', { min: 0, max: maxLinkOffset, fallback: 0 }, invalid);
   const state = oneOf(params, 'status', linkStateFilters, 'all', invalid);
   const sort = oneOf(params, 'sort', linkSorts, 'newest', invalid);
   const q = single(params, 'q', invalid)?.trim() ?? '';

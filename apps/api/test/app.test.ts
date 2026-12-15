@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import {
+  linkListSchema,
+  linkSchema,
+  listedLinkSchema,
+  problemSchema,
+  statisticsSchema,
+} from '../src/schemas.ts';
 import { clientAddress, setup } from './support.ts';
 
-const problemSchema = z.object({
-  type: z.literal('about:blank'),
-  title: z.string(),
-  status: z.number(),
-  detail: z.string(),
-  code: z.string(),
-});
+const strictProblemSchema = problemSchema.extend({ type: z.literal('about:blank') }).strict();
 
 /** The key with its last character changed: always a different, wrong key. */
 function tampered(token: string) {
@@ -18,27 +19,11 @@ function tampered(token: string) {
 
 async function problem(response: Response) {
   expect(response.headers.get('Content-Type')).toBe('application/problem+json');
-  return problemSchema.loose().parse(await response.json());
+  return strictProblemSchema.parse(await response.json());
 }
 
-const linkSchema = z.object({
-  id: z.string(),
-  code: z.string(),
-  shortUrl: z.string(),
-  targetUrl: z.string(),
-  title: z.string().nullable(),
-  status: z.enum(['active', 'disabled']),
-  state: z.enum(['active', 'disabled', 'expired']),
-  expiresAt: z.string().nullable(),
-  createdAt: z.string(),
-  updatedAt: z.string(),
-});
-const listSchema = z.object({
-  data: z.array(linkSchema.extend({ clicks: z.number() }).strict()),
-  total: z.number(),
-  limit: z.number(),
-  offset: z.number(),
-});
+/** Answers carry no field the document does not describe. */
+const listSchema = linkListSchema.extend({ data: z.array(listedLinkSchema.strict()) });
 
 describe('authentication', () => {
   it('asks for a key without one, without asking the rate limiter', async () => {
@@ -305,22 +290,7 @@ describe('statistics', () => {
     const response = await request(`/v1/links/${link.id}/stats?range=24h`, token);
 
     expect(response.status).toBe(200);
-    const body = z
-      .object({
-        range: z.string(),
-        unit: z.string(),
-        clicks: z.number(),
-        uniqueVisitors: z.number(),
-        buckets: z.array(z.object({ start: z.string(), clicks: z.number() })),
-        breakdowns: z.record(
-          z.string(),
-          z.object({
-            top: z.array(z.object({ value: z.string().nullable(), clicks: z.number() })),
-            otherClicks: z.number(),
-          }),
-        ),
-      })
-      .parse(await response.json());
+    const body = statisticsSchema.parse(await response.json());
     expect(body).toMatchObject({ range: '24h', unit: 'hour', clicks: 2, uniqueVisitors: 1 });
     expect(body.buckets).toHaveLength(24);
     expect(Object.keys(body.breakdowns)).toEqual([
@@ -330,7 +300,7 @@ describe('statistics', () => {
       'browser',
       'os',
     ]);
-    expect(body.breakdowns['referrer']?.top).toEqual([
+    expect(body.breakdowns.referrer.top).toEqual([
       { value: 'news.example', clicks: 1 },
       { value: null, clicks: 1 },
     ]);

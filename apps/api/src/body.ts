@@ -24,22 +24,36 @@ const instant = z.iso.datetime({ offset: true }).transform((value) => new Date(v
  * Bodies are checked strictly: an unknown field (a typo like `target_url`) is refused
  * instead of being ignored, so a request never quietly does less than it says.
  */
-const createLinkSchema = z.strictObject({
-  targetUrl: text,
-  alias: text.optional(),
-  title: text.optional(),
-  expiresAt: instant.nullable().optional(),
+export const createLinkSchema = z.strictObject({
+  targetUrl: text.describe('Where the short link leads: an https:// or http:// address.'),
+  alias: text
+    .optional()
+    .describe(
+      'Your own code instead of a random one: 3 to 50 lower-case letters, digits or hyphens.',
+    ),
+  title: text.optional().describe('Your own name for the link, up to 200 characters.'),
+  expiresAt: instant
+    .nullable()
+    .optional()
+    .describe('When the link stops working, in the future; `null` or missing for never.'),
 });
 
-const updateLinkSchema = z
+export const updateLinkSchema = z
   .strictObject({
-    targetUrl: text.optional(),
-    // `null` or an empty string removes the title.
-    title: text.nullable().optional(),
-    status: z.enum(['active', 'disabled']).optional(),
-    expiresAt: instant.nullable().optional(),
+    targetUrl: text.optional().describe('A new target: an https:// or http:// address.'),
+    title: text.nullable().optional().describe('A new name; `null` or `""` removes it.'),
+    status: z
+      .enum(['active', 'disabled'])
+      .optional()
+      .describe('`disabled` stops the short link until it is `active` again.'),
+    expiresAt: instant
+      .nullable()
+      .optional()
+      .describe('A new expiry in the future; `null` lets the link work forever.'),
   })
-  .refine((body) => Object.keys(body).length > 0, { error: 'must change at least one field' });
+  .refine((body) => Object.keys(body).length > 0, { error: 'must change at least one field' })
+  // The check above, for the OpenAPI document.
+  .meta({ minProperties: 1 });
 
 export type BodyResult<T> =
   | { readonly ok: true; readonly value: T }

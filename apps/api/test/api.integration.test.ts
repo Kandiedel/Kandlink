@@ -29,6 +29,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { createApiApp } from '../src/app.ts';
+import { createOpenApiDocument } from '../src/openapi.ts';
+import { linkSchema } from '../src/schemas.ts';
 
 import type { AccountUser, ApiKeyService, LinkService } from '@kandlink/core';
 import type { DatabaseConnection } from '@kandlink/db';
@@ -90,6 +92,7 @@ beforeAll(async () => {
     rateLimiter: limiter('api'),
     linkCreationLimiter: limiter(linkCreationKeyPrefix),
     shortUrl: (code) => `https://short.example/${code}`,
+    openApiDocument: createOpenApiDocument({ title: 'Test API', serverUrl: 'https://api.example' }),
     https: false,
     logger: { info: () => undefined, warn: () => undefined, error: () => undefined },
   });
@@ -203,7 +206,6 @@ describe('the API with PostgreSQL and Valkey', () => {
   it('creates, changes and deletes links with the API role and drops cached redirects', async () => {
     const user = await createUser();
     const { token } = await keys.create(user, { name: 'CI', access: 'readWrite', locale: 'en' });
-    const linkSchema = z.object({ id: z.string(), code: z.string(), targetUrl: z.string() });
 
     const created = await send('/v1/links', token, undefined, {
       method: 'POST',

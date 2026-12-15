@@ -13,6 +13,7 @@ import {
 } from '@kandlink/core/testing';
 
 import { createApiApp } from '../src/app.ts';
+import { createOpenApiDocument } from '../src/openapi.ts';
 
 import type { AccountUser, ApiKeyAccess } from '@kandlink/core';
 import type { RateLimitDecision, RateLimitRule } from '@kandlink/rate-limit';
@@ -81,6 +82,7 @@ export async function setup() {
     rateLimiter,
     linkCreationLimiter: rateLimiter,
     shortUrl: (code) => `https://short.example/${code}`,
+    openApiDocument: createOpenApiDocument({ title: 'Test API', serverUrl: 'https://api.example' }),
     https: true,
     logger: { info: log('info'), warn: log('warn'), error: log('error') },
     now,
