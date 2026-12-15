@@ -23,6 +23,7 @@ export const appEnvironment = {
   BRAND_NAME: brandName,
   BRAND_PARENT_NAME: 'Parent',
   BRAND_PARENT_URL: 'http://parent.e2e.localhost',
+  BRAND_API_KEY_PREFIX: 'tb',
   SITE_ORIGIN: `http://e2e.localhost:${String(e2ePort + 1)}`,
   APP_ORIGIN: appOrigin,
   API_ORIGIN: `http://api.e2e.localhost:${String(e2ePort + 2)}`,

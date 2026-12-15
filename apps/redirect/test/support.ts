@@ -14,6 +14,7 @@ export const site = loadSiteConfig({
   BRAND_NAME: 'Brand',
   BRAND_PARENT_NAME: 'Parent',
   BRAND_PARENT_URL: 'https://parent.example',
+  BRAND_API_KEY_PREFIX: 'tb',
   SITE_ORIGIN: 'https://example.com',
   APP_ORIGIN: 'https://app.example.com',
   API_ORIGIN: 'https://api.example.com',

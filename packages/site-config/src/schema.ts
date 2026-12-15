@@ -72,6 +72,10 @@ export const siteEnvSchema = z.object({
   BRAND_NAME: requiredString,
   BRAND_PARENT_NAME: requiredString,
   BRAND_PARENT_URL: origin,
+  /** Starts every API key, so keys are recognizable (e.g. by secret scanners). */
+  BRAND_API_KEY_PREFIX: z
+    .string({ error: 'is required' })
+    .regex(/^[a-z]{2,8}$/, { error: 'must be 2 to 8 lower-case letters' }),
 
   SITE_ORIGIN: origin,
   APP_ORIGIN: origin,

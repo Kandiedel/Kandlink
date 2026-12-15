@@ -16,6 +16,7 @@ const validEnv = {
   BRAND_NAME: 'Brand',
   BRAND_PARENT_NAME: 'Parent',
   BRAND_PARENT_URL: 'https://parent.example',
+  BRAND_API_KEY_PREFIX: 'tb',
   SITE_ORIGIN: 'https://example.com',
   APP_ORIGIN: 'https://app.example.com',
   API_ORIGIN: 'https://api.example.com',
@@ -52,6 +53,7 @@ describe('loadSiteConfig', () => {
       name: 'Brand',
       parentName: 'Parent',
       parentUrl: 'https://parent.example',
+      apiKeyPrefix: 'tb',
     });
     expect(config.mail).toEqual({
       provider: 'resend',
@@ -138,6 +140,12 @@ describe('loadSiteConfig', () => {
   it('rejects an invalid sender address', () => {
     expect(issuesFor({ ...validEnv, MAIL_FROM_ADDRESS: 'not-an-email' })).toEqual([
       'MAIL_FROM_ADDRESS: must be an email address',
+    ]);
+  });
+
+  it.each(['k', 'KL', 'k1', 'toolongpx', 'k_l'])('rejects the API key prefix %s', (prefix) => {
+    expect(issuesFor({ ...validEnv, BRAND_API_KEY_PREFIX: prefix })).toEqual([
+      'BRAND_API_KEY_PREFIX: must be 2 to 8 lower-case letters',
     ]);
   });
 

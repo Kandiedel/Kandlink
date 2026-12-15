@@ -9,6 +9,7 @@ import { requestError } from './request-error.server.ts';
 import type {
   AccountDataService,
   AccountService,
+  ApiKeyService,
   AccountUser,
   EmailChangeService,
   EmailVerificationService,
@@ -23,6 +24,7 @@ import type { MiddlewareFunction, RouterContextProvider } from 'react-router';
 export interface AuthServices {
   readonly accounts: AccountService;
   readonly accountData: AccountDataService;
+  readonly apiKeys: ApiKeyService;
   readonly sessions: SessionService;
   readonly emailVerification: EmailVerificationService;
   readonly passwordReset: PasswordResetService;

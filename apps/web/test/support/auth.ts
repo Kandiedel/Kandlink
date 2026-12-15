@@ -1,6 +1,7 @@
 import {
   createAccountDataService,
   createAccountService,
+  createApiKeyService,
   createEmailChangeService,
   createEmailVerificationService,
   createLinkService,
@@ -12,6 +13,7 @@ import {
 import {
   fastArgon2,
   InMemoryAccountData,
+  InMemoryApiKeys,
   InMemoryClickStatistics,
   InMemoryLinkCache,
   InMemoryLinks,
@@ -35,6 +37,7 @@ export interface TestAuth {
   readonly links: InMemoryLinks;
   readonly clicks: InMemoryClickStatistics;
   readonly linkCache: InMemoryLinkCache;
+  readonly apiKeys: InMemoryApiKeys;
 }
 
 /** The real account, session and link services on in-memory storage, with fast hashing. */
@@ -49,6 +52,7 @@ export function createTestAuth(
   const links = new InMemoryLinks();
   const clicks = new InMemoryClickStatistics(links);
   const linkCache = new InMemoryLinkCache();
+  const apiKeys = new InMemoryApiKeys();
   const sessionService = createSessionService({ sessions });
   const linkService = createLinkService({
     links,
@@ -67,7 +71,9 @@ export function createTestAuth(
     links,
     clicks,
     linkCache,
+    apiKeys,
     services: {
+      apiKeys: createApiKeyService({ keys: apiKeys, mail, prefix: 'tb' }),
       accounts: createAccountService({
         users,
         breachedPasswords,
@@ -83,6 +89,7 @@ export function createTestAuth(
           emailChanges,
           links,
           clicks,
+          apiKeys,
           mail,
           createdAt: new Date(Date.UTC(2026, 0, 2)),
         }),

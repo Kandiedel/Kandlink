@@ -1,6 +1,7 @@
 import { asc, eq, sql } from 'drizzle-orm';
 
-import { links, mailOutbox, retiredCodes, users } from '../schema/index.ts';
+import { apiKeys, links, mailOutbox, retiredCodes, users } from '../schema/index.ts';
+import { apiKeyColumns } from './api-keys.ts';
 import { CODE_LOCK_SPACE, codeLockBucket } from './code-locks.ts';
 
 import type { Database } from '../client.ts';
@@ -122,6 +123,11 @@ export function createAccountDataRepository(db: Database): AccountDataRepository
               });
             }
           }
+          const keys = await tx
+            .select(apiKeyColumns)
+            .from(apiKeys)
+            .where(eq(apiKeys.userId, userId))
+            .orderBy(asc(apiKeys.createdAt), asc(apiKeys.id));
           const change = pending.rows[0];
           return {
             account,
@@ -137,6 +143,7 @@ export function createAccountDataRepository(db: Database): AccountDataRepository
               ...link,
               days: [...(daysByLink.get(link.id)?.values() ?? [])],
             })),
+            apiKeys: keys,
           };
         },
         { isolationLevel: 'repeatable read', accessMode: 'read only' },

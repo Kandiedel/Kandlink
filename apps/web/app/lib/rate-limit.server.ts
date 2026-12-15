@@ -117,6 +117,16 @@ export const rateLimitRules = {
     windowSeconds: 15 * 60,
     whenUnavailable: 'deny',
   }),
+  /**
+   * API keys created per account (user ID). Each one sends a notice mail, and keys are
+   * limited in number anyway. Without Valkey it is refused (503).
+   */
+  apiKeyCreateAccount: defineRateLimitRule({
+    name: 'api-key-create-account',
+    limit: 10,
+    windowSeconds: 60 * 60,
+    whenUnavailable: 'deny',
+  }),
   /** New accounts per client address, against mass registration. */
   signUpAddress: defineRateLimitRule({
     name: 'sign-up-ip',

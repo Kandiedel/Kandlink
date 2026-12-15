@@ -92,6 +92,11 @@ async function setup(limit: RecipientLimit = () => Promise.resolve('allowed')) {
         newEmail: account.email,
         signInUrl: 'https://app.example.com/login',
       }),
+      api_key_created: (account) => ({
+        kind: 'api_key_created',
+        username: account.username,
+        manageUrl: 'https://app.example.com/account/api-keys',
+      }),
       account_deleted: () => ({
         kind: 'account_deleted',
         signUpUrl: 'https://app.example.com/signup',

@@ -8,6 +8,7 @@ export type {
   AccountlessMailRequest,
   AccountMailKind,
   AccountMailRequest,
+  ApiKeyCreatedMail,
   EmailChangedMail,
   EmailChangeNewMail,
   EmailChangeOldMail,

@@ -25,6 +25,7 @@ export default [
   route('account/sessions', 'routes/account-sessions.tsx'),
   route('account/username', 'routes/account-username.tsx'),
   route('account/email', 'routes/account-email.tsx'),
+  route('account/api-keys', 'routes/account-api-keys.tsx'),
   route('account/export', 'routes/account-export.ts'),
   route('account/delete', 'routes/account-delete.tsx'),
   route('confirm-email-change', 'routes/confirm-email-change.tsx'),

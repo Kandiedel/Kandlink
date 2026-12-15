@@ -5,12 +5,33 @@ export type {
   AccountExport,
   DeleteAccountFieldErrors,
   DeleteAccountInput,
+  ExportedApiKey,
   ExportedCount,
   ExportedDay,
   ExportedLink,
   ExportedSession,
 } from './account-data.ts';
 export { createAccountService } from './accounts.ts';
+export {
+  apiKeyNameMaxLength,
+  createApiKeyService,
+  defaultMaxActiveApiKeys,
+  digestApiKey,
+} from './api-keys.ts';
+export type {
+  ApiKey,
+  ApiKeyAccess,
+  ApiKeyNameError,
+  ApiKeyRepository,
+  ApiKeyScope,
+  ApiKeyService,
+  ApiKeyServiceOptions,
+  CreateApiKeyFieldErrors,
+  CreateApiKeyInput,
+  CreateApiKeyResult,
+  CreatedApiKey,
+  NewApiKey,
+} from './api-keys.ts';
 export type {
   AccountService,
   AccountServiceOptions,

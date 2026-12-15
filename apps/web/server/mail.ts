@@ -81,6 +81,13 @@ export const recipientLimits = {
     windowSeconds: 60 * 60,
     whenUnavailable: 'deny',
   }),
+  /** Each one needs a signed-in session and the per-account limit of the form; a backstop. */
+  api_key_created: defineRateLimitRule({
+    name: 'mail-api-key-created',
+    limit: 5,
+    windowSeconds: 60 * 60,
+    whenUnavailable: 'deny',
+  }),
   /** One per deleted account; an address can only lose a few accounts in an hour. */
   account_deleted: defineRateLimitRule({
     name: 'mail-account-deleted',
@@ -153,6 +160,11 @@ export function createAppMail({
         resetUrl: absoluteUrl(site.origins.app, '/forgot-password'),
       }),
       ...emailChange.prepare,
+      api_key_created: (user) => ({
+        kind: 'api_key_created',
+        username: user.username,
+        manageUrl: absoluteUrl(site.origins.app, '/account/api-keys'),
+      }),
       account_deleted: () => ({
         kind: 'account_deleted',
         signUpUrl: absoluteUrl(site.origins.app, '/signup'),

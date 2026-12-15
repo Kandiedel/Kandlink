@@ -5,6 +5,7 @@
 
 import type { StatisticsDimension } from '../clicks/statistics.ts';
 import type { Link } from '../links/ports.ts';
+import type { ApiKey } from './api-keys.ts';
 import type { Locale } from '@kandlink/i18n';
 
 export type UserRole = 'user' | 'admin';
@@ -225,6 +226,8 @@ export interface AccountExportSource {
   } | null;
   /** Oldest first, each with its days of clicks, oldest first. */
   readonly links: readonly (Link & { readonly days: readonly ExportedLinkDay[] })[];
+  /** Every key, revoked ones included, oldest first; never the digest. */
+  readonly apiKeys: readonly ApiKey[];
 }
 
 export interface DeletedAccount {

@@ -1,0 +1,1 @@
+ALTER TYPE "public"."mail_kind" ADD VALUE 'api_key_created' BEFORE 'account_deleted';

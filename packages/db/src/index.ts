@@ -9,6 +9,7 @@ export { connectionErrorHint } from './errors.ts';
 export { migrationsFolder, runMigrations } from './migrate.ts';
 export { provisionAppRole, provisionRedirectRole } from './provision.ts';
 export { createAccountDataRepository } from './repositories/account-data.ts';
+export { createApiKeyRepository } from './repositories/api-keys.ts';
 export { createLinkRepository } from './repositories/links.ts';
 export { createMailOutboxRepository } from './repositories/mail-outbox.ts';
 export { createPendingEmailChangeRepository } from './repositories/pending-email-changes.ts';

@@ -809,3 +809,147 @@ describe('deleting the account', () => {
     );
   });
 });
+
+describe('API keys', () => {
+  async function createKey(browser: Browser, form: Record<string, string>) {
+    await browser.get('/account/api-keys');
+    return browser.post('/account/api-keys', { intent: 'create', ...form });
+  }
+
+  function tokenIn(html: string): string {
+    return /value="(tb_[^"]+)"/.exec(html)?.[1] ?? '';
+  }
+
+  it('creates a key, shows it once and lists only its visible part', async () => {
+    const finnId = await signUp('finn');
+    const browser = await signIn('finn');
+    auth.mail.requests.length = 0;
+    browser.cookies.set(preferenceCookieNames.locale, 'de');
+
+    const response = await createKey(browser, { name: 'Deploy', access: 'readWrite' });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    const token = tokenIn(await response.text());
+    expect(token).toMatch(/^tb_[2-9A-HJ-NP-Za-km-z]{8}_[2-9A-HJ-NP-Za-km-z]{32}$/);
+    expect(auth.apiKeys.rows).toMatchObject([
+      { userId: finnId, name: 'Deploy', scopes: ['read', 'write'], prefix: token.slice(0, 11) },
+    ]);
+    expect(auth.mail.requests).toEqual([{ kind: 'api_key_created', userId: finnId, locale: 'de' }]);
+    expect(checks).toContainEqual({ rule: 'api-key-create-account', subject: finnId });
+
+    const later = mainOf(await (await browser.get('/account/api-keys')).text());
+    expect(later).toContain(token.slice(0, 11));
+    expect(later).not.toContain(token.slice(12));
+    const overview = mainOf(await (await browser.get('/account')).text());
+    expect(overview).toContain('href="/account/api-keys"');
+    expect(overview).toContain('1 aktiver API-Key.');
+  });
+
+  it('creates read-only keys unless write access is chosen', async () => {
+    await signUp('finn');
+    const browser = await signIn('finn');
+    await createKey(browser, { name: 'Report' });
+    expect(auth.apiKeys.rows[0]?.scopes).toEqual(['read']);
+  });
+
+  it('asks for a short name and stops at the limit of active keys', async () => {
+    await signUp('finn');
+    const browser = await signIn('finn');
+
+    const empty = await createKey(browser, { name: '  ' });
+    expect(empty.status).toBe(400);
+    expect(await empty.text()).toContain('Enter a name.');
+    const long = await createKey(browser, { name: 'x'.repeat(101) });
+    expect(long.status).toBe(400);
+    expect(await long.text()).toContain('Use at most 100 characters.');
+
+    for (let index = 0; index < 10; index += 1) {
+      expect((await createKey(browser, { name: `key ${String(index)}` })).status).toBe(200);
+    }
+    const eleventh = await createKey(browser, { name: 'one more' });
+    expect(eleventh.status).toBe(400);
+    expect(await eleventh.text()).toContain('You already have 10 active keys.');
+    expect(auth.apiKeys.rows).toHaveLength(10);
+  });
+
+  it('needs a confirmed address', async () => {
+    await signUp('finn');
+    const userId = auth.users.rows[0]?.id ?? '';
+    auth.users.update(userId, { emailVerifiedAt: null });
+    const browser = await signIn('finn');
+    const page = await browser.get('/account/api-keys');
+    expect(await page.text()).toContain('Confirm your email address to create API keys.');
+    const response = await browser.post('/account/api-keys', { intent: 'create', name: 'x' });
+    expect(response.status).toBe(403);
+    expect(auth.apiKeys.rows).toEqual([]);
+  });
+
+  it("revokes the own key and never someone else's", async () => {
+    await signUp('finn');
+    await signUp('mia');
+    const finn = await signIn('finn');
+    const mia = await signIn('mia');
+    await createKey(finn, { name: 'Finn key' });
+    await createKey(mia, { name: 'Mia key' });
+    const finnKey = auth.apiKeys.rows.find((row) => row.name === 'Finn key');
+    const miaKey = auth.apiKeys.rows.find((row) => row.name === 'Mia key');
+
+    await finn.get('/account/api-keys');
+    const foreign = await finn.post('/account/api-keys', {
+      intent: 'revoke',
+      key: miaKey?.id ?? '',
+    });
+    expect(foreign.headers.get('location')).toBe('/account/api-keys?done=missing');
+    expect(auth.apiKeys.rows.find((row) => row.id === miaKey?.id)?.revokedAt).toBeNull();
+    expect(mainOf(await (await finn.get('/account/api-keys')).text())).not.toContain('Mia key');
+
+    const own = await finn.post('/account/api-keys', { intent: 'revoke', key: finnKey?.id ?? '' });
+    expect(own.headers.get('location')).toBe('/account/api-keys?done=revoked');
+    expect(auth.apiKeys.rows.find((row) => row.id === finnKey?.id)?.revokedAt).not.toBeNull();
+    const after = await (await finn.get('/account/api-keys?done=revoked')).text();
+    expect(after).toContain('The key is revoked.');
+    expect(after).toContain('No active API keys.');
+
+    const malformed = await finn.post('/account/api-keys', { intent: 'revoke', key: 'x' });
+    expect(malformed.headers.get('location')).toBe('/account/api-keys?done=missing');
+  });
+
+  it('stops when the account created too many keys', async () => {
+    await signUp('finn');
+    const browser = await signIn('finn');
+    refuse = 'api-key-create-account';
+    expect((await createKey(browser, { name: 'x' })).status).toBe(429);
+    expect(auth.apiKeys.rows).toEqual([]);
+  });
+
+  it('refuses forms without a valid CSRF token, unknown intents and visitors', async () => {
+    await signUp('finn');
+    const browser = await signIn('finn');
+    await browser.get('/account/api-keys');
+    expect((await browser.post('/account/api-keys', { intent: 'other' })).status).toBe(400);
+    browser.token = '';
+    expect((await browser.post('/account/api-keys', { intent: 'create', name: 'x' })).status).toBe(
+      403,
+    );
+    expect(auth.apiKeys.rows).toEqual([]);
+
+    const visitor = await new Browser(handle).get('/account/api-keys');
+    expect(visitor.status).toBe(302);
+  });
+
+  it('are part of the export and go with the account', async () => {
+    await signUp('finn');
+    const browser = await signIn('finn');
+    await createKey(browser, { name: 'Deploy' });
+    const token = auth.apiKeys.rows[0]?.prefix ?? '';
+    await browser.get('/account');
+    const text = await (await browser.post('/account/export', {})).text();
+    expect(text).toContain(`"prefix": "${token}"`);
+    expect(text).not.toContain('keyHash');
+
+    await browser.get('/account/delete');
+    await browser.post('/account/delete', { confirmUsername: 'finn', password });
+    expect(auth.apiKeys.rows).toEqual([]);
+  });
+});

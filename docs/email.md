@@ -35,6 +35,7 @@ Before the first attempt, the worker checks the per-recipient limit in Valkey:
 | Email change link (new address)           | 3 per hour                  |
 | Address already in use notice             | 1 per 6 hours               |
 | Address changed notice (previous address) | 3 per hour                  |
+| New API key notice                        | 5 per hour                  |
 | Account deleted notice                    | 3 per hour                  |
 
 Mails over the limit are dropped silently, so a form can never be used to flood an inbox,
@@ -98,6 +99,13 @@ inline styles from the design tokens, because mail apps ignore most CSS. Texts l
 4. Confirming the second link sets the new address (confirmed), removes the user's other
    links and sends an `email_changed` notice to the previous address.
 5. Both links open the same page with a button, like the other links; no sign-in needed.
+
+## API key notice
+
+Every API key created on `/account/api-keys` queues an `api_key_created` mail to the
+account's confirmed address. It names neither the key nor its secret, only that a key was
+created, and links to the key page so that an unknown key can be revoked at once. Keys
+can only be created with a confirmed address, so the notice always reaches the owner.
 
 ## Account deletion
 

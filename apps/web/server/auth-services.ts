@@ -1,6 +1,7 @@
 import {
   createAccountDataService,
   createAccountService,
+  createApiKeyService,
   createEmailChangeService,
   createEmailVerificationService,
   createLinkService,
@@ -12,6 +13,7 @@ import {
 } from '@kandlink/core';
 import {
   createAccountDataRepository,
+  createApiKeyRepository,
   createDatabase,
   createClickStatisticsRepository,
   createLinkRepository,
@@ -137,9 +139,15 @@ export function createAppAuthServices({
       );
     },
   });
+  const apiKeys = createApiKeyService({
+    keys: createApiKeyRepository(connection.db),
+    mail: mail.queue,
+    prefix: site.brand.apiKeyPrefix,
+  });
   return {
     services: {
       accounts,
+      apiKeys,
       accountData: {
         ...accountData,
         async delete(user, input) {

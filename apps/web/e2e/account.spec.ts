@@ -238,6 +238,43 @@ test.describe('data and deletion', () => {
   });
 });
 
+test.describe('API keys', () => {
+  test('creates a key, shows it once, sends a notice and revokes it', async ({ page, account }) => {
+    await signUp(page, account);
+    const verify = await linkFrom(account.email, `Confirm your email address for ${brandName}`);
+    await page.goto(verify);
+    await page.getByRole('button', { name: 'Confirm email address' }).click();
+    await page.goto('/login');
+    await signIn(page, account.username, account.password);
+    await expect(page.getByRole('heading', { level: 1, name: 'Links' })).toBeVisible();
+    await page.goto('/account');
+    await page.getByRole('link', { name: 'Manage API keys' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'API keys' })).toBeVisible();
+
+    await page.getByLabel('Name', { exact: true }).fill('Deploy script');
+    await page.getByLabel('Read and write').check();
+    await page.getByRole('button', { name: 'Create key' }).click();
+    const field = page.getByLabel('API key: Deploy script');
+    await expect(field).toHaveValue(
+      /^[a-z]{2,8}_[2-9A-HJ-NP-Za-km-z]{8}_[2-9A-HJ-NP-Za-km-z]{32}$/,
+    );
+    const token = await field.inputValue();
+    const visible = token.split('_').slice(0, 2).join('_');
+    await expect(page.getByRole('main').getByRole('listitem')).toContainText(visible);
+    await linkFrom(account.email, `A new API key for your ${brandName} account`);
+
+    await page.reload();
+    await expect(page.getByLabel('API key: Deploy script')).toHaveCount(0);
+    await expect(page.getByRole('main')).not.toContainText(token);
+
+    await page.getByRole('button', { name: 'Revoke Deploy script' }).click();
+    await expect(page.getByRole('main').getByRole('status')).toHaveText(
+      'The key is revoked. Programs that use it are refused from now on.',
+    );
+    await expect(page.getByRole('main')).toContainText('No active API keys.');
+  });
+});
+
 test.describe('account without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 

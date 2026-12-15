@@ -73,6 +73,17 @@ export interface EmailChangedMail {
 }
 
 /**
+ * Sent when a new API key was created, so a key nobody wanted gets noticed. Names no key:
+ * the list in the account shows them all.
+ */
+export interface ApiKeyCreatedMail {
+  readonly kind: 'api_key_created';
+  readonly username: string;
+  /** The API key page of the account, to revoke a key. */
+  readonly manageUrl: string;
+}
+
+/**
  * Sent to the address of an account right after the account was deleted, so a deletion
  * nobody wanted gets noticed. Sent after the account is gone: it has no account to name.
  */
@@ -92,6 +103,7 @@ export type MailContent =
   | EmailChangeNewMail
   | EmailChangeTakenMail
   | EmailChangedMail
+  | ApiKeyCreatedMail
   | AccountDeletedMail;
 
 export type MailKind = MailContent['kind'];
@@ -111,6 +123,7 @@ export const mailKinds = [
   'email_change_new',
   'email_change_taken',
   'email_changed',
+  'api_key_created',
   'account_deleted',
 ] as const satisfies readonly MailKind[];
 

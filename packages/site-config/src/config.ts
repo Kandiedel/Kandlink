@@ -25,6 +25,8 @@ export interface SiteConfig {
     readonly name: string;
     readonly parentName: string;
     readonly parentUrl: string;
+    /** First part of every API key, e.g. `kl` in `kl_AbCd2345_…`. */
+    readonly apiKeyPrefix: string;
   };
   readonly origins: Origins;
   /** Host names (including a non-default port, if any) of every origin. */
@@ -87,6 +89,7 @@ export function loadSiteConfig(source: EnvSource): SiteConfig {
       name: env.BRAND_NAME,
       parentName: env.BRAND_PARENT_NAME,
       parentUrl: env.BRAND_PARENT_URL.origin,
+      apiKeyPrefix: env.BRAND_API_KEY_PREFIX,
     },
     origins: {
       site: urls.site.origin,

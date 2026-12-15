@@ -16,6 +16,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const services = requireAuthServices(request, context);
   const sessions = await services.sessions.list(user.id, currentSessionToken(context));
   const pendingEmail = await services.emailChange.pending(user);
+  const apiKeys = await services.apiKeys.list(user);
   const query = new URL(request.url).searchParams;
   return {
     brandName: siteConfig.brand.name,
@@ -24,6 +25,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     email: user.email,
     pendingEmail: pendingEmail?.newEmail ?? null,
     sessionCount: sessions.length,
+    apiKeyCount: apiKeys.length,
     // Set by the password and username changes, which redirect here.
     passwordChanged: query.get('password') === 'changed',
     usernameChanged: query.get('username') === 'changed',
@@ -100,6 +102,21 @@ export default function Account({ loaderData }: Route.ComponentProps) {
             </p>
           </li>
         </ul>
+      </section>
+      <section className={styles.section} aria-labelledby="api-title">
+        <h2 id="api-title" className={styles.sectionTitle}>
+          {t('account.apiKeys.overviewTitle')}
+        </h2>
+        <div className={styles.setting}>
+          <Link to="/account/api-keys" className={cx(styles.settingLink, 'text-action')}>
+            {t('account.apiKeys.link')}
+          </Link>
+          <p className={styles.body}>
+            {loaderData.apiKeyCount === 0
+              ? t('account.apiKeys.none')
+              : t('account.apiKeys.summary', { count: loaderData.apiKeyCount })}
+          </p>
+        </div>
       </section>
       <section id="data" className={styles.section} aria-labelledby="data-title">
         <h2 id="data-title" className={styles.sectionTitle}>

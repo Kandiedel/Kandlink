@@ -4,7 +4,9 @@
 // instead of breaking the page in the browser.
 export {
   checkEmail,
+  defaultMaxActiveApiKeys,
   defaultPasswordResetPolicy,
+  isDomainError,
   isSecretToken,
   isValidationError,
   parseLoginIdentifier,

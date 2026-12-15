@@ -212,6 +212,7 @@ fails if a configured domain is written anywhere outside `.env.example`,
 | `pnpm verify`           | Run all of the above checks in CI order                                        |
 | `pnpm test:integration` | Integration tests against real PostgreSQL and Valkey (needs Docker)            |
 | `pnpm test:e2e`         | Builds the web app and runs the Playwright tests (see "End-to-end tests")      |
+| `pnpm dev`              | Web app and redirect service together (needs `.env`)                           |
 | `pnpm dev:web`          | Web app dev server on `APP_ORIGIN` (needs `.env`, see "Web app")               |
 | `pnpm dev:redirect`     | Redirect service on `SHORT_LINK_ORIGIN` (needs `.env`, see "Redirect service") |
 | `pnpm ui:preview`       | Component preview of `packages/ui` on localhost:5180 (needs `.env`)            |

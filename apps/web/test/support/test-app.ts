@@ -16,6 +16,7 @@ export const testEnv = {
   BRAND_NAME: 'Testbrand',
   BRAND_PARENT_NAME: 'Parent',
   BRAND_PARENT_URL: 'http://parent.localhost',
+  BRAND_API_KEY_PREFIX: 'tb',
   SITE_ORIGIN: 'http://brand.localhost:5174',
   APP_ORIGIN: testAppOrigin,
   API_ORIGIN: 'http://api.brand.localhost:5175',

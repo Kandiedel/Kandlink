@@ -206,4 +206,29 @@ describe('email change mails', () => {
     expect(de.subject).toBe('Dein Testbrand-Konto wurde gelöscht');
     expect(de.text).toContain('nie an jemand anderen vergeben');
   });
+
+  it('tells the owner about a new API key, with the way to revoke it', () => {
+    const mail = render(
+      {
+        kind: 'api_key_created',
+        username: 'finn',
+        manageUrl: 'https://app.example.com/account/api-keys',
+      },
+      'en',
+    );
+    expect(mail.subject).toBe('A new API key for your Testbrand account');
+    expect(mail.text).toContain('Hi finn,');
+    expect(mail.text).toContain('revoke the key right away');
+    expect(mail.html).toContain('href="https://app.example.com/account/api-keys"');
+    expect(
+      render(
+        {
+          kind: 'api_key_created',
+          username: 'finn',
+          manageUrl: 'https://app.example.com/account/api-keys',
+        },
+        'de',
+      ).subject,
+    ).toBe('Ein neuer API-Key für dein Testbrand-Konto');
+  });
 });

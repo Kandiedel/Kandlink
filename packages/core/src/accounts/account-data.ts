@@ -5,6 +5,7 @@ import { defaultArgon2Parameters, verifyPassword } from './password.ts';
 import type { StatisticsDimension } from '../clicks/statistics.ts';
 import type { LinkStatus } from '../links/ports.ts';
 import type { LinkCacheInvalidation } from '../links/redirects.ts';
+import type { ApiKeyScope } from './api-keys.ts';
 import type { Argon2Parameters } from './password.ts';
 import type {
   AccountDataRepository,
@@ -59,11 +60,22 @@ export interface ExportedSession {
   readonly lastSeenAt: string;
 }
 
+export interface ExportedApiKey {
+  readonly name: string;
+  /** The visible part of the key; the key itself is never stored. */
+  readonly prefix: string;
+  readonly scopes: readonly ApiKeyScope[];
+  readonly createdAt: string;
+  readonly lastUsedAt: string | null;
+  readonly revokedAt: string | null;
+}
+
 /**
  * Everything stored about an account that is its owner's to take along, as plain JSON:
  * times are ISO 8601 strings in UTC. Left out on purpose: the password hash, digests of
  * tokens, sessions and keys, the session IDs, visitor hashes and single raw clicks (they
- * appear counted per day, like on the statistics pages).
+ * appear counted per day, like on the statistics pages), and API keys themselves (only
+ * their visible part).
  */
 export interface AccountExport {
   readonly formatVersion: typeof accountExportFormatVersion;
@@ -83,6 +95,8 @@ export interface AccountExport {
   readonly links: readonly ExportedLink[];
   /** The signed-in devices, as the account page lists them. */
   readonly sessions: readonly ExportedSession[];
+  /** Every API key the account created, revoked ones included, oldest first. */
+  readonly apiKeys: readonly ExportedApiKey[];
 }
 
 export interface DeleteAccountInput {
@@ -200,6 +214,14 @@ export function createAccountDataService({
           device: session.userAgentLabel,
           createdAt: session.createdAt.toISOString(),
           lastSeenAt: session.lastSeenAt.toISOString(),
+        })),
+        apiKeys: source.apiKeys.map((key) => ({
+          name: key.name,
+          prefix: key.prefix,
+          scopes: key.scopes,
+          createdAt: key.createdAt.toISOString(),
+          lastUsedAt: isoOrNull(key.lastUsedAt),
+          revokedAt: isoOrNull(key.revokedAt),
         })),
       };
     },

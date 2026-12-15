@@ -159,7 +159,8 @@ finalized in the last project step. It will document, mapped to OWASP ASVS:
   (username, address, confirmation and creation time, a pending email change), every link
   with its statistics per UTC day (clicks, unique visitors and the breakdowns by referrer,
   country, device, browser and system, from raw clicks and daily aggregates of one
-  snapshot), and the signed-in devices as the device page lists them. Left out on
+  snapshot), the signed-in devices as the device page lists them, and every API key
+  (also revoked ones) with name, visible prefix, access and times. Left out on
   purpose: the password hash, digests of tokens, sessions and keys, session IDs and
   handles, visitor hashes and single raw clicks. The download is a POST with the CSRF
   token (a link cannot trigger it from another site), needs no password, is limited per
@@ -178,11 +179,28 @@ finalized in the last project step. It will document, mapped to OWASP ASVS:
   removed from the redirect cache right after, so they stop forwarding at once. The visitor's
   cookie is removed and the sign-in page says what happened. Successful and refused
   deletions are logged with the user ID only.
+- **API keys:** `/account/api-keys` creates and revokes personal keys for the public API.
+  Only an account with a confirmed email address can create one (403 otherwise), since a
+  key outlives the session that made it. A key has the form `<prefix>_<id>_<secret>`: the
+  prefix comes from `BRAND_API_KEY_PREFIX` (2 to 8 lower-case letters, validated at
+  startup) so secret scanners can recognize leaked keys, the 8-character id is unique and
+  stored in plain text to show which key is which, and the 32-character secret (about 190
+  bits from the code alphabet, `crypto.randomInt`) is never stored. The database keeps
+  only the SHA-256 digest of the whole key. The key is shown once, in the response to the
+  form (`Cache-Control: no-store`); a reload or a later visit shows only the id. Access is
+  either read only or read and write (write includes read), read only by default. An
+  account has at most 10 active keys; the limit is checked under a lock on the account
+  row, so parallel requests cannot pass it. Keys do not expire; a revoked key stays
+  revoked and is listed no more. Every new key sends a notice to the account's address
+  with a link to the key page, so a key created from a session left open does not go
+  unnoticed. Only the account's own keys are listed and revoked; a foreign or unknown id
+  gives the same "not found" answer. Creating and revoking keys is logged with the user ID
+  and key ID only, never the key.
 - **Redirect after sign-in** only to paths of the app itself (`/…`, never `//…`, `/\…` or
   absolute URLs).
 - **Logs:** sign-ins, sign-outs, created accounts, password resets and changes, ended
-  sessions, username changes, the steps of email changes, data exports and account
-  deletions are logged with the user ID; failed sign-ins and reset requests with the truncated client address only. Email addresses, usernames entered at
+  sessions, username changes, the steps of email changes, created and revoked API keys,
+  data exports and account deletions are logged with the user ID; failed sign-ins and reset requests with the truncated client address only. Email addresses, usernames entered at
   sign-in and passwords are never logged.
 
 ### Logging (in place)
@@ -268,7 +286,7 @@ a root middleware, so no action can opt out:
   - `allow` for general endpoints, so an outage does not take the site down.
   - `deny` with 503 for endpoints where unlimited attempts are a security risk (sign-in,
     sign-up, password reset requests, password and account changes, data export, account
-    deletion, link creation).
+    deletion, link and API key creation).
 - Current rules:
   - all web app form submissions (`web-mutation`): 60 per minute per client address,
     `allow` on outage. GET requests are not limited here.
@@ -286,6 +304,8 @@ a root middleware, so no action can opt out:
     `deny` on outage; counted like password changes. Username changes per account
     (`username-change-account`): 10 per hour, `deny` on outage.
   - data exports per account (`data-export-account`): 5 per hour, `deny` on outage.
+  - API key creation per account (`api-key-create-account`): 10 per hour, `deny` on
+    outage. Counted for every attempt with a name, so refused attempts count too.
   - account deletion attempts per account (`account-delete-account`): 10 per 15 minutes,
     `deny` on outage; counted like password changes, so wrong passwords use up the budget.
   - link creation per account (`link-create-account`, the user ID): 50 attempts per hour,
@@ -301,8 +321,8 @@ a root middleware, so no action can opt out:
     per hour to the current and to the new address each (`mail-email-change-old`,
     `mail-email-change-new`), 1 "address already in use" notice per 6 hours
     (`mail-email-change-taken`), 3 "address changed" notices per hour
-    (`mail-email-changed`) and 3 "account deleted" notices per hour
-    (`mail-account-deleted`).
+    (`mail-email-changed`), 5 "new API key" notices per hour (`mail-api-key-created`) and
+    3 "account deleted" notices per hour (`mail-account-deleted`).
 - Limited requests get 429, unavailable ones 503, both with `Retry-After` and the
   translated error page. They are logged as warnings with method, path, truncated address
   and rule; Valkey connection errors are logged at most once per minute.

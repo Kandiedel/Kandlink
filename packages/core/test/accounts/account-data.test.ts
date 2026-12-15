@@ -10,6 +10,7 @@ import {
 import {
   fastArgon2,
   InMemoryAccountData,
+  InMemoryApiKeys,
   InMemoryClickStatistics,
   InMemoryLinkCache,
   InMemoryLinks,
@@ -34,6 +35,7 @@ async function setup() {
   const links = new InMemoryLinks(now);
   const clicks = new InMemoryClickStatistics(links);
   const mail = new RecordingMailQueue();
+  const apiKeys = new InMemoryApiKeys(now);
   const cache = new InMemoryLinkCache();
   const cacheErrors: unknown[] = [];
   const passwordHash = await hashPassword(password, fastArgon2);
@@ -47,6 +49,7 @@ async function setup() {
     emailChanges,
     links,
     clicks,
+    apiKeys,
     mail,
     createdAt: new Date(Date.UTC(2026, 0, 2)),
   });
@@ -84,6 +87,7 @@ async function setup() {
   };
   return {
     users,
+    apiKeys,
     sessions,
     tokens,
     emailChanges,
@@ -196,6 +200,49 @@ describe('account export', () => {
     expect(json).not.toContain('visitor-hash-x');
     expect(json).not.toContain('handle');
     expect(json).not.toMatch(/"id"|"userId"/);
+  });
+
+  it('lists the API keys by their visible part, revoked ones included, never the digest', async () => {
+    const { service, user, apiKeys } = await setup();
+    await apiKeys.create(
+      {
+        userId: user('finn').id,
+        name: 'Deploy',
+        prefix: 'tb_AbCd2345',
+        keyHash: Buffer.alloc(32, 7),
+        scopes: ['read', 'write'],
+      },
+      10,
+    );
+    await apiKeys.create(
+      {
+        userId: user('mia').id,
+        name: 'Other',
+        prefix: 'tb_XyZa2345',
+        keyHash: Buffer.alloc(32, 8),
+        scopes: ['read'],
+      },
+      10,
+    );
+    await apiKeys.revokeOwned(
+      user('finn').id,
+      apiKeys.rows[0]?.id ?? '',
+      new Date(Date.UTC(2026, 11, 11)),
+    );
+
+    const exported = await service.export(user('finn'), null);
+
+    expect(exported.apiKeys).toEqual([
+      {
+        name: 'Deploy',
+        prefix: 'tb_AbCd2345',
+        scopes: ['read', 'write'],
+        createdAt: '2026-12-10T12:00:00.000Z',
+        lastUsedAt: null,
+        revokedAt: '2026-12-11T00:00:00.000Z',
+      },
+    ]);
+    expect(JSON.stringify(exported)).not.toMatch(/keyHash|0707070707/);
   });
 
   it('only contains the own account and links', async () => {

@@ -73,6 +73,7 @@ async function setup({ verified = true } = {}) {
       case 'email_verification':
       case 'password_reset':
       case 'password_changed':
+      case 'api_key_created':
       case 'account_deleted':
         throw new Error(`not an email change mail: ${kind}`);
     }

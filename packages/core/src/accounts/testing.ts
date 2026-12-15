@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { statisticsDimensions } from '../clicks/statistics.ts';
 import { utcDay } from '../clicks/visitors.ts';
 
+import type { ApiKey, ApiKeyRepository, CreateApiKeyResult, NewApiKey } from './api-keys.ts';
 import type { Argon2Parameters } from './password.ts';
 import type { StatisticsDimension } from '../clicks/statistics.ts';
 import type { InMemoryClickStatistics, RecordedClick } from '../clicks/testing.ts';
@@ -361,6 +362,61 @@ export class InMemoryPendingEmailChanges implements PendingEmailChangeRepository
   }
 }
 
+/** API keys in memory, with the same limit and ownership rules as PostgreSQL. */
+export class InMemoryApiKeys implements ApiKeyRepository {
+  rows: (ApiKey & { readonly keyHash: Buffer })[] = [];
+
+  private readonly now: () => Date;
+
+  constructor(now: () => Date = () => new Date()) {
+    this.now = now;
+  }
+
+  create(key: NewApiKey, maxActive: number): Promise<CreateApiKeyResult> {
+    const active = this.rows.filter((row) => row.userId === key.userId && row.revokedAt === null);
+    if (active.length >= maxActive) {
+      return Promise.resolve({ created: false, reason: 'limitReached' });
+    }
+    if (this.rows.some((row) => row.prefix === key.prefix)) {
+      return Promise.resolve({ created: false, reason: 'prefixTaken' });
+    }
+    const row = {
+      ...key,
+      id: randomUUID(),
+      lastUsedAt: null,
+      createdAt: this.now(),
+      revokedAt: null,
+    };
+    this.rows.push(row);
+    return Promise.resolve({ created: true, key: withoutHash(row) });
+  }
+
+  listActive(userId: string): Promise<readonly ApiKey[]> {
+    return Promise.resolve(
+      this.rows
+        .filter((row) => row.userId === userId && row.revokedAt === null)
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        .map(withoutHash),
+    );
+  }
+
+  revokeOwned(userId: string, id: string, now: Date): Promise<boolean> {
+    const index = this.rows.findIndex(
+      (row) => row.id === id && row.userId === userId && row.revokedAt === null,
+    );
+    const row = this.rows[index];
+    if (row === undefined) {
+      return Promise.resolve(false);
+    }
+    this.rows[index] = { ...row, revokedAt: now };
+    return Promise.resolve(true);
+  }
+}
+
+function withoutHash({ keyHash: _hidden, ...key }: ApiKey & { readonly keyHash: Buffer }): ApiKey {
+  return key;
+}
+
 export interface InMemoryAccountDataOptions {
   readonly users: InMemoryUsers;
   readonly sessions: InMemorySessions;
@@ -368,6 +424,7 @@ export interface InMemoryAccountDataOptions {
   readonly emailChanges: InMemoryPendingEmailChanges;
   readonly links: InMemoryLinks;
   readonly clicks: InMemoryClickStatistics;
+  readonly apiKeys?: InMemoryApiKeys;
   readonly mail: MailQueue;
   /** When the accounts were created; storage keeps this, the in-memory users do not. */
   readonly createdAt?: Date;
@@ -385,7 +442,7 @@ export class InMemoryAccountData implements AccountDataRepository {
   }
 
   readExport(userId: string): Promise<AccountExportSource | null> {
-    const { users, emailChanges, links, clicks, createdAt = new Date(0) } = this.stores;
+    const { users, emailChanges, links, clicks, apiKeys, createdAt = new Date(0) } = this.stores;
     const user = users.rows.find((row) => row.id === userId);
     if (user === undefined) {
       return Promise.resolve(null);
@@ -409,11 +466,15 @@ export class InMemoryAccountData implements AccountDataRepository {
           ...link,
           days: daysOf(clicks.clicks.filter((click) => click.linkId === link.id)),
         })),
+      apiKeys: (apiKeys?.rows ?? [])
+        .filter((key) => key.userId === userId)
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+        .map(withoutHash),
     });
   }
 
   async deleteAccount(userId: string, notice: { readonly locale: Locale }) {
-    const { users, sessions, tokens, emailChanges, links, clicks, mail } = this.stores;
+    const { users, sessions, tokens, emailChanges, links, clicks, apiKeys, mail } = this.stores;
     const index = users.rows.findIndex((row) => row.id === userId);
     const user = users.rows[index];
     if (user === undefined) {
@@ -433,6 +494,9 @@ export class InMemoryAccountData implements AccountDataRepository {
     await sessions.deleteAllForUser(userId);
     tokens.rows = tokens.rows.filter((row) => row.userId !== userId);
     emailChanges.rows.delete(userId);
+    if (apiKeys !== undefined) {
+      apiKeys.rows = apiKeys.rows.filter((key) => key.userId !== userId);
+    }
     users.rows.splice(index, 1);
     await mail.enqueue({
       kind: 'account_deleted',

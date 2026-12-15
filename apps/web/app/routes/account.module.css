@@ -140,3 +140,69 @@
   border: var(--border-hairline) solid var(--color-line);
   border-radius: var(--radius-ctrl);
 }
+
+/* The visible part of an API key, next to its name. */
+.keyPrefix {
+  color: var(--color-text-2);
+  overflow-wrap: anywhere;
+}
+
+/* The key that was just created: set apart, because it is shown only this once. */
+.newKey {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 40rem;
+  padding: var(--space-4);
+  border: var(--border-control) solid var(--color-line);
+  border-inline-start: var(--space-1) solid var(--color-accent);
+  border-radius: var(--radius-ctrl);
+}
+
+.newKey > button {
+  justify-self: start;
+}
+
+.alert {
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-control) solid var(--color-error);
+  border-radius: var(--radius-ctrl);
+  color: var(--color-text);
+}
+
+/* Choices with a line of explanation each, e.g. the access of a new key. */
+.choices {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  margin-block-end: var(--space-2);
+  padding: 0;
+  font-weight: var(--font-weight-semibold);
+}
+
+.choice {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 var(--space-3);
+  align-items: center;
+  min-height: var(--touch-target);
+  padding-block: var(--space-2);
+}
+
+.choice input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+/* Below the name, aligned with it. */
+.choiceHint {
+  grid-column: 2;
+  color: var(--color-text-2);
+  font-size: var(--text-small-size);
+}

@@ -23,6 +23,7 @@ export const mailKind = pgEnum('mail_kind', [
   'email_change_new',
   'email_change_taken',
   'email_changed',
+  'api_key_created',
   'account_deleted',
 ]);
 
