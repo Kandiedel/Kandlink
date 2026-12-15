@@ -1,4 +1,4 @@
-import type { LinkState } from '@kandlink/core';
+import type { LinkBlockReason, LinkState } from '@kandlink/core';
 
 /** What a page shows of a link. Dates as ISO strings, formatted in the browser's zone. */
 export interface LinkView {
@@ -8,6 +8,8 @@ export interface LinkView {
   readonly targetUrl: string;
   readonly title: string | null;
   readonly state: LinkState;
+  /** Why an admin blocked the link; `null` unless it is blocked. */
+  readonly blockReason: LinkBlockReason | null;
   readonly expiresAt: string | null;
   readonly createdAt: string;
   /** The complete short link, for `href`. */

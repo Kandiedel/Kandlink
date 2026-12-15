@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { LinkCacheInvalidation, RedirectCache, RedirectTarget } from '@kandlink/core';
+import type { LinkCacheInvalidation, RedirectCache } from '@kandlink/core';
 import type { ValkeyClient } from '@kandlink/rate-limit';
 
 /**
@@ -13,8 +13,16 @@ export const linkCacheSeconds = 300;
 /** How long an unknown code is remembered. Creating a link with that code drops it too. */
 export const missingLinkCacheSeconds = 60;
 
-/** The version in the key lets a new entry format start with an empty cache. */
-const keyPrefix = 'link-cache:v1:';
+/**
+ * The version in the key lets a new entry format start with an empty cache. v2 added
+ * `blockedAt`.
+ */
+const keyPrefix = 'link-cache:v2:';
+
+/** The Valkey key of a code's entry. */
+export function linkCacheKey(code: string): string {
+  return keyPrefix + code;
+}
 
 const entrySchema = z.union([
   z.object({ missing: z.literal(true) }),
@@ -23,6 +31,7 @@ const entrySchema = z.union([
     targetUrl: z.string().min(1),
     status: z.enum(['active', 'disabled']),
     expiresAt: z.iso.datetime().nullable(),
+    blockedAt: z.iso.datetime().nullable(),
   }),
 ]);
 
@@ -36,7 +45,7 @@ export type LinkCache = RedirectCache & LinkCacheInvalidation;
 export function createValkeyLinkCache(client: ValkeyClient): LinkCache {
   return {
     async get(code) {
-      const value = await client.get(keyPrefix + code);
+      const value = await client.get(linkCacheKey(code));
       if (value === null) {
         return undefined;
       }
@@ -44,13 +53,23 @@ export function createValkeyLinkCache(client: ValkeyClient): LinkCache {
       if (entry === undefined || 'missing' in entry) {
         return entry === undefined ? undefined : null;
       }
-      return { ...entry, expiresAt: entry.expiresAt === null ? null : new Date(entry.expiresAt) };
+      return {
+        ...entry,
+        expiresAt: toDate(entry.expiresAt),
+        blockedAt: toDate(entry.blockedAt),
+      };
     },
 
     async set(code, target) {
       const value =
-        target === null ? { missing: true } : { ...target, expiresAt: serializeDate(target) };
-      await client.set(keyPrefix + code, JSON.stringify(value), {
+        target === null
+          ? { missing: true }
+          : {
+              ...target,
+              expiresAt: target.expiresAt?.toISOString() ?? null,
+              blockedAt: target.blockedAt?.toISOString() ?? null,
+            };
+      await client.set(linkCacheKey(code), JSON.stringify(value), {
         expiration: {
           type: 'EX',
           value: target === null ? missingLinkCacheSeconds : linkCacheSeconds,
@@ -59,13 +78,13 @@ export function createValkeyLinkCache(client: ValkeyClient): LinkCache {
     },
 
     async invalidate(code) {
-      await client.del(keyPrefix + code);
+      await client.del(linkCacheKey(code));
     },
   };
 }
 
-function serializeDate(target: RedirectTarget): string | null {
-  return target.expiresAt?.toISOString() ?? null;
+function toDate(value: string | null): Date | null {
+  return value === null ? null : new Date(value);
 }
 
 function parseEntry(value: string): z.infer<typeof entrySchema> | undefined {

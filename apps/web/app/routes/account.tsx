@@ -26,6 +26,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     pendingEmail: pendingEmail?.newEmail ?? null,
     sessionCount: sessions.length,
     apiKeyCount: apiKeys.length,
+    isAdmin: user.role === 'admin',
     // Set by the password and username changes, which redirect here.
     passwordChanged: query.get('password') === 'changed',
     usernameChanged: query.get('username') === 'changed',
@@ -103,6 +104,19 @@ export default function Account({ loaderData }: Route.ComponentProps) {
           </li>
         </ul>
       </section>
+      {loaderData.isAdmin ? (
+        <section className={styles.section} aria-labelledby="admin-title">
+          <h2 id="admin-title" className={styles.sectionTitle}>
+            {t('admin.overviewTitle')}
+          </h2>
+          <div className={styles.setting}>
+            <Link to="/admin" className={cx(styles.settingLink, 'text-action')}>
+              {t('admin.overviewLink')}
+            </Link>
+            <p className={styles.body}>{t('admin.overviewBody')}</p>
+          </div>
+        </section>
+      ) : null}
       <section className={styles.section} aria-labelledby="api-title">
         <h2 id="api-title" className={styles.sectionTitle}>
           {t('account.apiKeys.overviewTitle')}

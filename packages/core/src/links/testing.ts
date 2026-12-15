@@ -8,7 +8,21 @@ import { linkState } from './links.ts';
 import { utcDay } from '../clicks/visitors.ts';
 
 import type { ListedStoredLink, OwnedLinkPageQuery, StoredLinkPage } from './listing.ts';
-import type { CreateLinkResult, Link, LinkChanges, LinkRepository, NewLink } from './ports.ts';
+import type {
+  LinkModerationChange,
+  LinkModerationEvent,
+  LinkModerationRepository,
+  ModeratedLink,
+  ModerationResult,
+} from './moderation.ts';
+import type {
+  CreateLinkResult,
+  Link,
+  LinkBlockReason,
+  LinkChanges,
+  LinkRepository,
+  NewLink,
+} from './ports.ts';
 import type {
   LinkCacheInvalidation,
   RedirectCache,
@@ -34,7 +48,15 @@ export class InMemoryLinks implements LinkRepository, RedirectTargetSource {
       return Promise.resolve({ created: false });
     }
     const at = this.now();
-    const row: Link = { id: randomUUID(), status: 'active', createdAt: at, updatedAt: at, ...link };
+    const row: Link = {
+      id: randomUUID(),
+      status: 'active',
+      blockedAt: null,
+      blockReason: null,
+      createdAt: at,
+      updatedAt: at,
+      ...link,
+    };
     this.rows.push(row);
     return Promise.resolve({ created: true, link: row });
   }
@@ -44,7 +66,13 @@ export class InMemoryLinks implements LinkRepository, RedirectTargetSource {
     return Promise.resolve(
       row === undefined
         ? null
-        : { id: row.id, targetUrl: row.targetUrl, status: row.status, expiresAt: row.expiresAt },
+        : {
+            id: row.id,
+            targetUrl: row.targetUrl,
+            status: row.status,
+            expiresAt: row.expiresAt,
+            blockedAt: row.blockedAt,
+          },
     );
   }
 
@@ -106,7 +134,11 @@ export class InMemoryLinks implements LinkRepository, RedirectTargetSource {
   updateOwned(userId: string, id: string, changes: LinkChanges) {
     const index = this.rows.findIndex((row) => row.id === id && row.userId === userId);
     const row = this.rows[index];
+    // Like PostgreSQL: owners never change a blocked link.
     if (row === undefined) {
+      return Promise.resolve(null);
+    }
+    if (row.blockedAt !== null) {
       return Promise.resolve(null);
     }
     const updated: Link = { ...row, ...changes, updatedAt: this.now() };
@@ -122,6 +154,77 @@ export class InMemoryLinks implements LinkRepository, RedirectTargetSource {
     this.rows = this.rows.filter((candidate) => candidate !== row);
     this.retiredCodes.add(row.code);
     return Promise.resolve(true);
+  }
+}
+
+/** Moderation in memory, on top of `InMemoryLinks`; `usernameOf` names owners and admins. */
+export class InMemoryLinkModeration implements LinkModerationRepository {
+  readonly events: (LinkModerationEvent & { readonly linkId: string | null })[] = [];
+
+  private readonly links: InMemoryLinks;
+  private readonly usernameOf: (userId: string) => string | null;
+
+  constructor(links: InMemoryLinks, usernameOf: (userId: string) => string | null) {
+    this.links = links;
+    this.usernameOf = usernameOf;
+  }
+
+  findByCode(code: string): Promise<ModeratedLink | null> {
+    const row = this.links.rows.find((candidate) => candidate.code === code);
+    return Promise.resolve(
+      row === undefined
+        ? null
+        : { ...row, owner: { id: row.userId, username: this.usernameOf(row.userId) ?? '' } },
+    );
+  }
+
+  history(linkId: string): Promise<LinkModerationEvent[]> {
+    return Promise.resolve(
+      this.events
+        .filter((event) => event.linkId === linkId)
+        .map(({ linkId: _linkId, ...event }) => event)
+        .reverse(),
+    );
+  }
+
+  block(change: LinkModerationChange & { readonly reason: LinkBlockReason }) {
+    return this.#change(change, true, change.reason);
+  }
+
+  unblock(change: LinkModerationChange) {
+    return this.#change(change, false, null);
+  }
+
+  #change(
+    { linkId, adminId, note, at }: LinkModerationChange,
+    block: boolean,
+    reason: LinkBlockReason | null,
+  ): Promise<ModerationResult> {
+    const index = this.links.rows.findIndex((row) => row.id === linkId);
+    const row = this.links.rows[index];
+    if (row === undefined) {
+      return Promise.resolve('notFound');
+    }
+    if ((row.blockedAt !== null) === block) {
+      return Promise.resolve('unchanged');
+    }
+    const updated: Link = {
+      ...row,
+      blockedAt: block ? at : null,
+      blockReason: reason,
+      updatedAt: at,
+    };
+    this.links.rows[index] = updated;
+    this.events.push({
+      id: randomUUID(),
+      linkId,
+      action: block ? 'block' : 'unblock',
+      reason,
+      note,
+      adminUsername: this.usernameOf(adminId),
+      createdAt: at,
+    });
+    return Promise.resolve(updated);
   }
 }
 

@@ -12,6 +12,7 @@ import { formValue } from '../lib/forms.server.ts';
 import { useTranslator } from '../lib/i18n.ts';
 import {
   firstLinkErrors,
+  isLinkBlockedError,
   isValidationError,
   linkErrorResponse,
   linkTitleMaxLength,
@@ -36,6 +37,10 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
   const services = requireAuthServices(request, context);
   try {
     const link = await services.links.get(user, params.id);
+    if (link.blockedAt !== null) {
+      // Nothing to edit; the link's page says why.
+      throw redirect(`/links/${link.id}`);
+    }
     return {
       brandName: siteConfig.brand.name,
       username: user.username,
@@ -87,6 +92,9 @@ export async function action({ request, context, params }: Route.ActionArgs) {
       }
       return redirect(`/links/${link.id}?saved=1`, { status: 303 });
     } catch (error) {
+      if (isLinkBlockedError(error)) {
+        return redirect(`/links/${params.id}`, { status: 303 });
+      }
       if (!isValidationError(error)) {
         throw linkErrorResponse(request, error);
       }

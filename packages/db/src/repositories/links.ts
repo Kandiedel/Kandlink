@@ -1,5 +1,19 @@
 import { escapeLikePattern } from '@kandlink/core';
-import { and, asc, desc, eq, gt, gte, ilike, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  gte,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  or,
+  sql,
+} from 'drizzle-orm';
 
 import { clicks, linkDailyStats, links, retiredCodes } from '../schema/index.ts';
 import { lockCode } from './code-locks.ts';
@@ -17,6 +31,8 @@ const linkColumns = {
   title: links.title,
   status: links.status,
   expiresAt: links.expiresAt,
+  blockedAt: links.blockedAt,
+  blockReason: links.blockReason,
   createdAt: links.createdAt,
   updatedAt: links.updatedAt,
 };
@@ -99,7 +115,8 @@ export function createLinkRepository(db: Database): LinkRepository {
       const [row] = await db
         .update(links)
         .set({ ...changes, updatedAt: new Date() })
-        .where(and(eq(links.id, id), eq(links.userId, userId)))
+        // Only admins change a blocked link (see `createLinkModerationRepository`).
+        .where(and(eq(links.id, id), eq(links.userId, userId), isNull(links.blockedAt)))
         .returning(linkColumns);
       return row ?? null;
     },
@@ -144,11 +161,13 @@ function listConditions({ search, state, now }: OwnedLinkPageQuery): SQL[] {
     }
   }
   const notExpired = or(isNull(links.expiresAt), gt(links.expiresAt, now));
+  const notBlocked = isNull(links.blockedAt);
   const filters: Record<OwnedLinkPageQuery['state'], SQL | undefined> = {
     all: undefined,
-    active: and(eq(links.status, 'active'), notExpired),
-    expired: and(eq(links.status, 'active'), lte(links.expiresAt, now)),
-    disabled: eq(links.status, 'disabled'),
+    active: and(notBlocked, eq(links.status, 'active'), notExpired),
+    expired: and(notBlocked, eq(links.status, 'active'), lte(links.expiresAt, now)),
+    disabled: and(notBlocked, eq(links.status, 'disabled')),
+    blocked: isNotNull(links.blockedAt),
   };
   const filter = filters[state];
   if (filter !== undefined) {

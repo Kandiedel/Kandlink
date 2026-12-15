@@ -12,7 +12,13 @@ export {
   reservedAliases,
 } from './codes.ts';
 export type { AliasError, RandomIndex } from './codes.ts';
-export { codeAttempts, createLinkService, linkState, linkTitleMaxLength } from './links.ts';
+export {
+  codeAttempts,
+  createLinkService,
+  linkBlockedConflict,
+  linkState,
+  linkTitleMaxLength,
+} from './links.ts';
 export type {
   CreateLinkInput,
   ExpiresAtError,
@@ -48,9 +54,30 @@ export type {
   OwnedLinkPageQuery,
   StoredLinkPage,
 } from './listing.ts';
+export {
+  createLinkModerationMails,
+  createLinkModerationService,
+  moderationConflicts,
+  moderationNoteMaxLength,
+} from './moderation.ts';
+export type {
+  LinkModerationAction,
+  LinkModerationChange,
+  LinkModerationDetails,
+  LinkModerationEvent,
+  LinkModerationMailsOptions,
+  LinkModerationRepository,
+  LinkModerationService,
+  LinkModerationServiceOptions,
+  ModeratedLink,
+  ModerationNoteError,
+  ModerationResult,
+} from './moderation.ts';
+export { linkBlockReasons } from './ports.ts';
 export type {
   CreateLinkResult,
   Link,
+  LinkBlockReason,
   LinkChanges,
   LinkRepository,
   LinkStatus,

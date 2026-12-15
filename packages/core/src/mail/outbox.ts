@@ -159,7 +159,7 @@ export function createMailOutbox({
       return { skipped: 'notNeeded' };
     }
     const prepareForAccount = prepare[mail.kind];
-    return { to, prepare: async () => prepareForAccount(user, mail.id) };
+    return { to, prepare: async () => prepareForAccount(user, mail.id, mail) };
   }
 
   async function handleFailure(mail: QueuedMail, error: unknown): Promise<void> {

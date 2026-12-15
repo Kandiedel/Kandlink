@@ -18,7 +18,9 @@ const render: MailRenderer = (content, locale) => ({
   html:
     content.kind === 'email_verification'
       ? `<a href="${content.verifyUrl}">${content.username}</a>`
-      : `<p>${label(content)}</p>`,
+      : content.kind === 'link_blocked'
+        ? `<a href="${content.linkUrl}">${content.shortLink}</a>`
+        : `<p>${label(content)}</p>`,
   text: label(content),
 });
 
@@ -100,6 +102,19 @@ async function setup(limit: RecipientLimit = () => Promise.resolve('allowed')) {
       account_deleted: () => ({
         kind: 'account_deleted',
         signUpUrl: 'https://app.example.com/signup',
+      }),
+      link_blocked: (account, _mailId, mail) => ({
+        kind: 'link_blocked',
+        username: account.username,
+        shortLink: 'short.example/abc1234',
+        reason: 'spam',
+        linkUrl: `https://app.example.com/links/${mail.linkId ?? ''}`,
+      }),
+      link_unblocked: (account, _mailId, mail) => ({
+        kind: 'link_unblocked',
+        username: account.username,
+        shortLink: 'short.example/abc1234',
+        linkUrl: `https://app.example.com/links/${mail.linkId ?? ''}`,
       }),
     },
     recipients: {
@@ -189,6 +204,14 @@ describe('mail outbox', () => {
     await outbox.deliverDue();
     expect(mailer.sent).toHaveLength(1);
     expect(events.at(-1)).toMatchObject({ type: 'skipped', reason: 'notNeeded' });
+  });
+
+  it('hands the queued mail with its link to the preparer', async () => {
+    const { user, mailer, outbox } = await setup();
+    const linkId = '00000000-0000-4000-8000-000000000009';
+    await outbox.enqueue({ kind: 'link_blocked', userId: user.id, locale: 'en', linkId });
+    await outbox.deliverDue();
+    expect(mailer.sent[0]?.html).toContain(`/links/${linkId}`);
   });
 
   it('sends to another address where the kind says so, and counts the limit for it', async () => {

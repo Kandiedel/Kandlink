@@ -1,4 +1,4 @@
-import { ForbiddenError, NotFoundError, ValidationError } from '../errors.ts';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../errors.ts';
 import { checkAlias, generateCode, normalizeAlias } from './codes.ts';
 import {
   defaultLinkListQuery,
@@ -45,10 +45,22 @@ export interface UpdateLinkInput {
   readonly expiresAt?: Date | null | undefined;
 }
 
-/** What a visitor of the short link gets: derived from status and expiry. */
-export type LinkState = 'active' | 'disabled' | 'expired';
+/**
+ * What a visitor of the short link gets: derived from block, status and expiry, in this
+ * order. A block overrides everything the owner set.
+ */
+export type LinkState = 'active' | 'disabled' | 'expired' | 'blocked';
 
-export function linkState(link: Pick<Link, 'status' | 'expiresAt'>, now: Date): LinkState {
+/** Refused change of a blocked link (`ConflictError` reason). */
+export const linkBlockedConflict = 'link_blocked';
+
+export function linkState(
+  link: Pick<Link, 'status' | 'expiresAt' | 'blockedAt'>,
+  now: Date,
+): LinkState {
+  if (link.blockedAt !== null) {
+    return 'blocked';
+  }
   if (link.status === 'disabled') {
     return 'disabled';
   }
@@ -74,9 +86,12 @@ export interface LinkService {
   listSlice(user: AccountUser, query: LinkSliceQuery): Promise<LinkSlice>;
   /** Throws `NotFoundError` for unknown IDs and for links of other users alike. */
   get(user: AccountUser, id: string): Promise<Link>;
-  /** Like `get`; validates changed fields like `create`. The code never changes. */
+  /**
+   * Like `get`; validates changed fields like `create`. The code never changes. A blocked
+   * link cannot be changed at all (`ConflictError` with `linkBlockedConflict`).
+   */
   update(user: AccountUser, id: string, input: UpdateLinkInput): Promise<Link>;
-  /** Like `get`. The code is retired and never given out again. */
+  /** Like `get`, also for a blocked link. The code is retired and never given out again. */
   delete(user: AccountUser, id: string): Promise<void>;
 }
 
@@ -227,6 +242,9 @@ export function createLinkService({
 
     async update(user, id, input) {
       const current = await owned(user, id);
+      if (current.blockedAt !== null) {
+        throw new ConflictError(linkBlockedConflict);
+      }
       const errors: LinkFieldErrors = {};
       const changes: { -readonly [Key in keyof LinkChanges]: LinkChanges[Key] } = {};
       if (input.targetUrl !== undefined) {
@@ -255,8 +273,11 @@ export function createLinkService({
       }
       const updated = await links.updateOwned(user.id, id, changes);
       if (updated === null) {
-        // Deleted in the meantime.
-        throw new NotFoundError('link');
+        // Deleted or blocked in the meantime.
+        const again = await links.findOwned(user.id, id);
+        throw (again?.blockedAt ?? null) === null
+          ? new NotFoundError('link')
+          : new ConflictError(linkBlockedConflict);
       }
       await invalidate(updated.code);
       return updated;

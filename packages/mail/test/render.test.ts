@@ -231,4 +231,35 @@ describe('email change mails', () => {
       ).subject,
     ).toBe('Ein neuer API-Key für dein Testbrand-Konto');
   });
+
+  it('tells the owner that a link was blocked, why, and what is left to do', () => {
+    const blocked = {
+      kind: 'link_blocked',
+      username: 'finn',
+      shortLink: 'short.example/free-prize',
+      reason: 'phishing',
+      linkUrl: 'https://app.example.com/links/1',
+    } as const;
+    const mail = render(blocked, 'en');
+    expect(mail.subject).toBe('Your short link short.example/free-prize was blocked');
+    expect(mail.text).toContain('Reason: Phishing.');
+    expect(mail.text).toContain('you can delete it');
+    expect(mail.html).toContain('href="https://app.example.com/links/1"');
+    const de = render({ ...blocked, reason: 'malware' }, 'de');
+    expect(de.subject).toBe('Dein Kurzlink short.example/free-prize wurde gesperrt');
+    expect(de.text).toContain('Grund: Schadsoftware.');
+  });
+
+  it('tells the owner that a block was lifted', () => {
+    const unblocked = {
+      kind: 'link_unblocked',
+      username: 'finn',
+      shortLink: 'short.example/free-prize',
+      linkUrl: 'https://app.example.com/links/1',
+    } as const;
+    expect(render(unblocked, 'en').subject).toBe(
+      'Your short link short.example/free-prize works again',
+    );
+    expect(render(unblocked, 'de').text).toContain('Sperre deines Kurzlinks');
+  });
 });

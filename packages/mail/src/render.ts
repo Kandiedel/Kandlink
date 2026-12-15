@@ -11,6 +11,7 @@ import {
 } from './templates/email-change.ts';
 import { emailVerificationLayout } from './templates/email-verification.ts';
 import { renderLayout } from './templates/layout.ts';
+import { linkBlockedLayout, linkUnblockedLayout } from './templates/link-moderation.ts';
 import { passwordChangedLayout } from './templates/password-changed.ts';
 import { passwordResetLayout } from './templates/password-reset.ts';
 
@@ -46,6 +47,10 @@ function layoutOf(
       return apiKeyCreatedLayout(content, translator, brand);
     case 'account_deleted':
       return accountDeletedLayout(content, translator, brand);
+    case 'link_blocked':
+      return linkBlockedLayout(content, translator, brand);
+    case 'link_unblocked':
+      return linkUnblockedLayout(content, translator, brand);
   }
 }
 

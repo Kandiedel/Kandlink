@@ -228,7 +228,8 @@ function Dashboard({ loaderData }: Pick<Route.ComponentProps, 'loaderData'>) {
     },
     onEdit: (id) => {
       const link = linkById(id);
-      if (link !== undefined) {
+      // A blocked link cannot be changed; its owner can only delete it.
+      if (link !== undefined && link.state !== 'blocked') {
         openDialog({ kind: 'edit', link });
       }
     },
@@ -272,14 +273,16 @@ function Dashboard({ loaderData }: Pick<Route.ComponentProps, 'loaderData'>) {
         >
           {t('links.qr.menu')}
         </MenuLinkItem>
-        <MenuLinkItem
-          href={`/links/${link.id}/edit`}
-          linkComponent={RouterLink}
-          onClick={openFromLink({ kind: 'edit', link })}
-          {...(hydrated ? { shortcut: ledgerShortcutKeys.edit } : {})}
-        >
-          {t('links.list.edit')}
-        </MenuLinkItem>
+        {link.state === 'blocked' ? null : (
+          <MenuLinkItem
+            href={`/links/${link.id}/edit`}
+            linkComponent={RouterLink}
+            onClick={openFromLink({ kind: 'edit', link })}
+            {...(hydrated ? { shortcut: ledgerShortcutKeys.edit } : {})}
+          >
+            {t('links.list.edit')}
+          </MenuLinkItem>
+        )}
         <MenuLinkItem
           href={`/links/${link.id}/delete`}
           linkComponent={RouterLink}

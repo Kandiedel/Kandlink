@@ -4,6 +4,7 @@ import {
   createApiKeyService,
   createEmailChangeService,
   createEmailVerificationService,
+  createLinkModerationService,
   createLinkService,
   createLinkStatisticsService,
   createPasswordResetService,
@@ -16,6 +17,7 @@ import {
   createApiKeyRepository,
   createDatabase,
   createClickStatisticsRepository,
+  createLinkModerationRepository,
   createLinkRepository,
   createPendingEmailChangeRepository,
   createSessionRepository,
@@ -81,6 +83,7 @@ export function createAppAuthServices({
   const users = createUserRepository(connection.db);
   const tokens = createUserTokenRepository(connection.db);
   const emailChanges = createPendingEmailChangeRepository(connection.db);
+  const linkRepository = createLinkRepository(connection.db);
   const mail = createAppMail({
     env,
     site,
@@ -88,6 +91,7 @@ export function createAppAuthServices({
     users,
     tokens,
     emailChanges,
+    links: linkRepository,
     rateLimiter,
     logger,
   });
@@ -110,17 +114,24 @@ export function createAppAuthServices({
     changes: emailChanges,
     mail: mail.queue,
   });
+  const onLinkCacheError = (error: unknown) => {
+    logger.warn(
+      { err: error },
+      'Link cache could not be updated; the redirect may be stale for a few minutes',
+    );
+  };
   const links = createLinkService({
-    links: createLinkRepository(connection.db),
+    links: linkRepository,
     policy: { ownHostnames: site.ownHostnames, blockedDomains: site.links.blockedDomains },
     extraReservedAliases: brandNames(site.brand),
     cache: linkCache,
-    onCacheError: (error) => {
-      logger.warn(
-        { err: error },
-        'Link cache could not be updated; the redirect may be stale for a few minutes',
-      );
-    },
+    onCacheError: onLinkCacheError,
+  });
+  const moderation = createLinkModerationService({
+    moderation: createLinkModerationRepository(connection.db),
+    mail: mail.queue,
+    cache: linkCache,
+    onCacheError: onLinkCacheError,
   });
   const statistics = createLinkStatisticsService({
     links,
@@ -162,6 +173,7 @@ export function createAppAuthServices({
       emailChange,
       links,
       statistics,
+      moderation,
     },
     mailWorker: mail.worker,
     close: () => connection.close(),

@@ -1,6 +1,12 @@
 // The link rules of @kandlink/core use node:crypto and must never reach the browser (see
 // accounts.server.ts). Route modules import them, and the link view, only from here.
-import { isDomainError, isValidationError, linkState, toPublicError } from '@kandlink/core';
+import {
+  isDomainError,
+  isValidationError,
+  linkBlockedConflict,
+  linkState,
+  toPublicError,
+} from '@kandlink/core';
 
 import { siteConfig } from './config.server.ts';
 import { formValue } from './forms.server.ts';
@@ -31,6 +37,7 @@ export function toLinkView(link: Link, now = new Date()): LinkView {
     targetUrl: link.targetUrl,
     title: link.title,
     state: linkState(link, now),
+    blockReason: link.blockReason,
     expiresAt: link.expiresAt?.toISOString() ?? null,
     createdAt: link.createdAt.toISOString(),
     shortUrl: `${siteConfig.origins.shortLink}/${link.code}`,
@@ -53,6 +60,11 @@ export function linkErrorResponse(request: Request, error: unknown): unknown {
     return requestError(request, toPublicError(error).status);
   }
   return error;
+}
+
+/** Whether a change was refused because an admin blocked the link. */
+export function isLinkBlockedError(error: unknown): boolean {
+  return isDomainError(error) && toPublicError(error).conflictReason === linkBlockedConflict;
 }
 
 /** One known error code per field; unknown codes are dropped rather than shown raw. */

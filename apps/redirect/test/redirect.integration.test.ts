@@ -1,9 +1,15 @@
 import { randomUUID } from 'node:crypto';
 
-import { createLinkService, createRedirectResolver } from '@kandlink/core';
+import {
+  createLinkModerationService,
+  createLinkService,
+  createRedirectResolver,
+} from '@kandlink/core';
+import { RecordingMailQueue } from '@kandlink/core/testing';
 import {
   createClickWriter,
   createDatabase,
+  createLinkModerationRepository,
   createLinkRepository,
   createRedirectTargetSource,
   schema,
@@ -11,7 +17,7 @@ import {
 import { startTestDatabase } from '@kandlink/db/testing';
 import { createValkeyClient } from '@kandlink/rate-limit';
 import { startTestValkey } from '@kandlink/rate-limit/testing';
-import { createValkeyLinkCache } from '@kandlink/server';
+import { createValkeyLinkCache, linkCacheKey } from '@kandlink/server';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createClickBuffer } from '../src/click-buffer.ts';
@@ -21,7 +27,7 @@ import { createRedirectHandler } from '../src/handler.ts';
 import { assets, FakeRateLimiter, site } from './support.ts';
 
 import type { ClickBuffer } from '../src/click-buffer.ts';
-import type { AccountUser, LinkService } from '@kandlink/core';
+import type { AccountUser, LinkModerationService, LinkService } from '@kandlink/core';
 import type { DatabaseConnection } from '@kandlink/db';
 import type { TestDatabase } from '@kandlink/db/testing';
 import type { ValkeyClient } from '@kandlink/rate-limit';
@@ -36,6 +42,7 @@ let links: LinkService;
 let clicks: ClickBuffer;
 let send: (code: string, headers?: Headers) => ReturnType<ReturnType<typeof createRedirectHandler>>;
 const cacheErrors: unknown[] = [];
+let moderation: LinkModerationService;
 
 beforeAll(async () => {
   [database, valkey] = await Promise.all([startTestDatabase(), startTestValkey()]);
@@ -47,6 +54,14 @@ beforeAll(async () => {
   links = createLinkService({
     links: createLinkRepository(app.db),
     policy: { ownHostnames: site.ownHostnames, blockedDomains: [] },
+    cache,
+    onCacheError: (error) => {
+      cacheErrors.push(error);
+    },
+  });
+  moderation = createLinkModerationService({
+    moderation: createLinkModerationRepository(app.db),
+    mail: new RecordingMailQueue(),
     cache,
     onCacheError: (error) => {
       cacheErrors.push(error);
@@ -114,7 +129,7 @@ describe('redirect service with PostgreSQL and Valkey', () => {
     expect(first.status).toBe(302);
     expect(first.headers['Location']).toBe('https://example.org/first');
     // The answer is cached now; a change must not wait for the cache to expire.
-    expect(await client.exists(`link-cache:v1:${link.code}`)).toBe(1);
+    expect(await client.exists(linkCacheKey(link.code))).toBe(1);
 
     await links.update(user, link.id, { targetUrl: 'https://example.org/second' });
     expect((await send(link.code)).headers['Location']).toBe('https://example.org/second');
@@ -130,11 +145,28 @@ describe('redirect service with PostgreSQL and Valkey', () => {
     expect(cacheErrors).toEqual([]);
   });
 
+  it('stops a blocked link at once and lets it go again once the block is lifted', async () => {
+    const user = await createUser();
+    const admin: AccountUser = { ...(await createUser()), role: 'admin' };
+    const link = await links.create(user, { targetUrl: 'https://example.org/phish' });
+    expect((await send(link.code)).status).toBe(302);
+    expect(await client.exists(linkCacheKey(link.code))).toBe(1);
+
+    await moderation.block(admin, link.id, { reason: 'phishing', note: '' });
+    const blocked = await send(link.code);
+    expect(blocked.status).toBe(410);
+    expect(blocked.headers['Location']).toBeUndefined();
+
+    await moderation.unblock(admin, link.id, { note: '' });
+    expect((await send(link.code)).headers['Location']).toBe('https://example.org/phish');
+    expect(cacheErrors).toEqual([]);
+  });
+
   it('forgets a cached "unknown" when a link with that alias is created', async () => {
     const user = await createUser();
     const alias = `launch-${randomUUID().slice(0, 8)}`;
     expect((await send(alias)).status).toBe(404);
-    expect(await client.exists(`link-cache:v1:${alias}`)).toBe(1);
+    expect(await client.exists(linkCacheKey(alias))).toBe(1);
 
     await links.create(user, { targetUrl: 'https://example.org/launch', alias });
     const response = await send(alias);
@@ -153,7 +185,7 @@ describe('redirect service with PostgreSQL and Valkey', () => {
       "UPDATE links SET expires_at = now() - interval '1 minute' WHERE id = $1",
       [link.id],
     );
-    await client.del(`link-cache:v1:${link.code}`);
+    await client.del(linkCacheKey(link.code));
     expect((await send(link.code)).status).toBe(410);
   });
 

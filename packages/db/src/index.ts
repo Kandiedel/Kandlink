@@ -1,3 +1,5 @@
+export { setUserRole } from './admin-role.ts';
+export type { RoleChange } from './admin-role.ts';
 export { createDatabase } from './client.ts';
 export {
   loadApiDatabaseUrl,
@@ -11,6 +13,7 @@ export { migrationsFolder, runMigrations } from './migrate.ts';
 export { provisionApiRole, provisionAppRole, provisionRedirectRole } from './provision.ts';
 export { createAccountDataRepository } from './repositories/account-data.ts';
 export { createApiKeyAuthRepository, createApiKeyRepository } from './repositories/api-keys.ts';
+export { createLinkModerationRepository } from './repositories/link-moderation.ts';
 export { createLinkRepository } from './repositories/links.ts';
 export { createMailOutboxRepository } from './repositories/mail-outbox.ts';
 export { createPendingEmailChangeRepository } from './repositories/pending-email-changes.ts';

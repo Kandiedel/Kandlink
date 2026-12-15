@@ -17,6 +17,8 @@ function link(code: string, changes: Partial<Link> = {}): Link {
     title: null,
     status: 'active',
     expiresAt: null,
+    blockedAt: null,
+    blockReason: null,
     createdAt: now,
     updatedAt: now,
     ...changes,
@@ -94,6 +96,20 @@ describe('createRedirectResolver', () => {
     expect(await resolve('ends-now')).toEqual({ kind: 'expired' });
   });
 
+  it('reports blocked links before anything their owner set', async () => {
+    const { resolve } = setup(
+      link('blocked', { blockedAt: now, blockReason: 'phishing' }),
+      link('blocked-paused', {
+        status: 'disabled',
+        expiresAt: new Date(now.getTime() - 1),
+        blockedAt: now,
+        blockReason: 'spam',
+      }),
+    );
+    expect(await resolve('blocked')).toEqual({ kind: 'blocked' });
+    expect(await resolve('blocked-paused')).toEqual({ kind: 'blocked' });
+  });
+
   it('checks the expiry of cached links on every request', async () => {
     const { resolve, cache } = setup();
     cache.entries.set('cached', {
@@ -101,6 +117,7 @@ describe('createRedirectResolver', () => {
       targetUrl: 'https://example.com/',
       status: 'active',
       expiresAt: new Date(now.getTime() - 1),
+      blockedAt: null,
     });
     expect(await resolve('cached')).toEqual({ kind: 'expired' });
   });

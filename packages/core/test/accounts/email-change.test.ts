@@ -75,6 +75,8 @@ async function setup({ verified = true } = {}) {
       case 'password_changed':
       case 'api_key_created':
       case 'account_deleted':
+      case 'link_blocked':
+      case 'link_unblocked':
         throw new Error(`not an email change mail: ${kind}`);
     }
   }

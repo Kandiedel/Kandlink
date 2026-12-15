@@ -9,6 +9,7 @@ export interface RedirectTarget {
   readonly targetUrl: string;
   readonly status: LinkStatus;
   readonly expiresAt: Date | null;
+  readonly blockedAt: Date | null;
 }
 
 /** The links table as the redirect service sees it (read-only, by code). */
@@ -34,7 +35,8 @@ export type RedirectOutcome =
   | { readonly kind: 'redirect'; readonly target: RedirectTarget }
   | { readonly kind: 'notFound' }
   | { readonly kind: 'expired' }
-  | { readonly kind: 'disabled' };
+  | { readonly kind: 'disabled' }
+  | { readonly kind: 'blocked' };
 
 export interface RedirectResolverOptions {
   readonly source: RedirectTargetSource;

@@ -14,6 +14,7 @@ import type {
   EmailChangeService,
   EmailVerificationService,
   LinkService,
+  LinkModerationService,
   LinkStatisticsService,
   PasswordResetService,
   SessionService,
@@ -31,6 +32,7 @@ export interface AuthServices {
   readonly emailChange: EmailChangeService;
   readonly links: LinkService;
   readonly statistics: LinkStatisticsService;
+  readonly moderation: LinkModerationService;
 }
 
 /** `null` when the app runs without its server, e.g. in tests without a database. */

@@ -3,7 +3,7 @@ import { normalizeUsername } from './credentials.ts';
 import { defaultArgon2Parameters, verifyPassword } from './password.ts';
 
 import type { StatisticsDimension } from '../clicks/statistics.ts';
-import type { LinkStatus } from '../links/ports.ts';
+import type { LinkBlockReason, LinkStatus } from '../links/ports.ts';
 import type { LinkCacheInvalidation } from '../links/redirects.ts';
 import type { ApiKeyScope } from './api-keys.ts';
 import type { Argon2Parameters } from './password.ts';
@@ -45,6 +45,9 @@ export interface ExportedLink {
   readonly title: string | null;
   readonly status: LinkStatus;
   readonly expiresAt: string | null;
+  /** When and why an admin blocked the link; both `null` unless it is blocked. */
+  readonly blockedAt: string | null;
+  readonly blockReason: LinkBlockReason | null;
   readonly createdAt: string;
   readonly updatedAt: string;
   /** Per UTC day, oldest first; days without clicks are left out. */
@@ -205,6 +208,8 @@ export function createAccountDataService({
           title: link.title,
           status: link.status,
           expiresAt: isoOrNull(link.expiresAt),
+          blockedAt: isoOrNull(link.blockedAt),
+          blockReason: link.blockReason,
           createdAt: link.createdAt.toISOString(),
           updatedAt: link.updatedAt.toISOString(),
           days: link.days.map(exportDay),

@@ -303,6 +303,8 @@ describe('API role', () => {
     ['read the mail outbox', 'SELECT 1 FROM mail_outbox'],
     ['change the code of links', "UPDATE links SET code = 'x2345678'"],
     ['move links to another account', 'UPDATE links SET user_id = gen_random_uuid()'],
+    ['lift a block', 'UPDATE links SET blocked_at = NULL, block_reason = NULL'],
+    ['read the moderation history', 'SELECT 1 FROM link_moderation_events'],
     ['give retired codes free', 'DELETE FROM retired_codes'],
     ['change retired codes', "UPDATE retired_codes SET code = 'x'"],
     ['delete clicks', 'DELETE FROM clicks'],

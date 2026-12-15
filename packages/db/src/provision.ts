@@ -8,7 +8,14 @@ const SEQUENCE_PRIVILEGES = 'USAGE, SELECT';
  * Columns of `links` the redirect service may read: what it needs to redirect, and nothing
  * about the owner (`user_id`) or the title.
  */
-const REDIRECT_LINK_COLUMNS = ['id', 'code', 'target_url', 'status', 'expires_at'] as const;
+const REDIRECT_LINK_COLUMNS = [
+  'id',
+  'code',
+  'target_url',
+  'status',
+  'expires_at',
+  'blocked_at',
+] as const;
 
 /** Columns of `clicks` the redirect service may write. `id` is generated. */
 const REDIRECT_CLICK_COLUMNS = [

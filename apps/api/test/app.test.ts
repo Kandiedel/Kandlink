@@ -526,6 +526,31 @@ describe('changing links', () => {
     expect(code.status).toBe(400);
   });
 
+  it('shows a blocked link as blocked, refuses to change it and still deletes it', async () => {
+    const { request, keyOf, linkService, user, links } = await setup();
+    const own = await linkService.create(user('finn'), { targetUrl: 'https://example.org/' });
+    const index = links.rows.findIndex((row) => row.id === own.id);
+    const row = links.rows[index];
+    if (row === undefined) {
+      throw new Error('no link');
+    }
+    links.rows[index] = { ...row, blockedAt: new Date(), blockReason: 'phishing' };
+    const { token } = await keyOf('finn');
+
+    const read = await request(`/v1/links/${own.id}`, token);
+    expect(linkSchema.strict().parse(await read.json())).toMatchObject({ state: 'blocked' });
+    const listed = listSchema.parse(
+      await (await request('/v1/links?status=blocked', token)).json(),
+    );
+    expect(listed.data.map((link) => link.id)).toEqual([own.id]);
+
+    const change = await request(`/v1/links/${own.id}`, token, json({ status: 'active' }, 'PATCH'));
+    expect(change.status).toBe(409);
+    expect(await problem(change)).toMatchObject({ code: 'link_blocked' });
+
+    expect((await request(`/v1/links/${own.id}`, token, { method: 'DELETE' })).status).toBe(204);
+  });
+
   it('deletes an own link once', async () => {
     const { request, keyOf, linkService, user, links } = await setup();
     const own = await linkService.create(user('finn'), { targetUrl: 'https://example.org/' });

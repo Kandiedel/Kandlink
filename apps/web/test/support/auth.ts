@@ -4,6 +4,7 @@ import {
   createApiKeyService,
   createEmailChangeService,
   createEmailVerificationService,
+  createLinkModerationService,
   createLinkService,
   createLinkStatisticsService,
   createPasswordResetService,
@@ -16,6 +17,7 @@ import {
   InMemoryApiKeys,
   InMemoryClickStatistics,
   InMemoryLinkCache,
+  InMemoryLinkModeration,
   InMemoryLinks,
   InMemoryPendingEmailChanges,
   InMemorySessions,
@@ -116,6 +118,14 @@ export function createTestAuth(
       }),
       links: linkService,
       statistics: createLinkStatisticsService({ links: linkService, statistics: clicks }),
+      moderation: createLinkModerationService({
+        moderation: new InMemoryLinkModeration(
+          links,
+          (id) => users.rows.find((row) => row.id === id)?.username ?? null,
+        ),
+        mail,
+        cache: linkCache,
+      }),
     },
   };
 }

@@ -18,6 +18,7 @@ export function createRedirectTargetSource(db: Database): RedirectTargetSource {
           targetUrl: links.targetUrl,
           status: links.status,
           expiresAt: links.expiresAt,
+          blockedAt: links.blockedAt,
         })
         .from(links)
         .where(eq(links.code, code))

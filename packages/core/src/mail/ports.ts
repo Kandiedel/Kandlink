@@ -4,6 +4,7 @@
  * files) and `@kandlink/db` (the outbox).
  */
 import type { AccountUser } from '../accounts/ports.ts';
+import type { LinkBlockReason } from '../links/ports.ts';
 import type { Locale } from '@kandlink/i18n';
 
 /** Sent to the owner of an address that someone tried to sign up with again. */
@@ -93,6 +94,25 @@ export interface AccountDeletedMail {
   readonly signUpUrl: string;
 }
 
+/** Sent to the owner when an admin blocked one of their links. */
+export interface LinkBlockedMail {
+  readonly kind: 'link_blocked';
+  readonly username: string;
+  /** The short link as people read it, e.g. `short.example/abc1234`. */
+  readonly shortLink: string;
+  readonly reason: LinkBlockReason;
+  /** The link in the dashboard, where it can be deleted. */
+  readonly linkUrl: string;
+}
+
+/** Sent to the owner when an admin lifted the block of one of their links. */
+export interface LinkUnblockedMail {
+  readonly kind: 'link_unblocked';
+  readonly username: string;
+  readonly shortLink: string;
+  readonly linkUrl: string;
+}
+
 /** Everything a template needs, by kind. Links are absolute URLs. */
 export type MailContent =
   | AccountExistsMail
@@ -104,7 +124,9 @@ export type MailContent =
   | EmailChangeTakenMail
   | EmailChangedMail
   | ApiKeyCreatedMail
-  | AccountDeletedMail;
+  | AccountDeletedMail
+  | LinkBlockedMail
+  | LinkUnblockedMail;
 
 export type MailKind = MailContent['kind'];
 
@@ -125,6 +147,14 @@ export const mailKinds = [
   'email_changed',
   'api_key_created',
   'account_deleted',
+  'link_blocked',
+  'link_unblocked',
+] as const satisfies readonly MailKind[];
+
+/** Kinds about one link of the account: they carry its ID (`linkId`). */
+export const linkMailKinds = [
+  'link_blocked',
+  'link_unblocked',
 ] as const satisfies readonly MailKind[];
 
 export interface RenderedMail {
@@ -175,6 +205,8 @@ export interface AccountMailRequest {
    * recipient through the account at delivery time.
    */
   readonly recipient?: string;
+  /** Only for mails about a link (`linkMailKinds`): the link, read at delivery time. */
+  readonly linkId?: string;
 }
 
 /**
@@ -236,6 +268,7 @@ export type MailPreparers = {
   readonly [Kind in AccountMailKind]: (
     user: AccountUser,
     mailId: string,
+    mail: QueuedAccountMail,
   ) =>
     | Promise<Extract<MailContent, { kind: Kind }> | null>
     | Extract<MailContent, { kind: Kind }>

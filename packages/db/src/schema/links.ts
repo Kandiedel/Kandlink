@@ -6,6 +6,17 @@ import { users } from './users.ts';
 
 export const linkStatus = pgEnum('link_status', ['active', 'disabled']);
 
+/** Why an admin blocked a link; shown to its owner. */
+export const linkBlockReason = pgEnum('link_block_reason', [
+  'phishing',
+  'malware',
+  'spam',
+  'illegal',
+  'other',
+]);
+
+export const linkModerationAction = pgEnum('link_moderation_action', ['block', 'unblock']);
+
 /**
  * Generated codes: 7 characters from an alphabet without the look-alikes 0/O and 1/l/I,
  * case-sensitive. Custom aliases: lower case only (no "MyBank" vs. "mybank" confusion).
@@ -28,10 +39,20 @@ export const links = pgTable(
     title: text(),
     status: linkStatus().notNull().default('active'),
     expiresAt: timestamp({ withTimezone: true }),
+    /**
+     * Set by an admin: a blocked link leads nowhere, whatever its status, and its owner can
+     * only delete it. Only admins block and unblock (see `link_moderation_events`).
+     */
+    blockedAt: timestamp({ withTimezone: true }),
+    blockReason: linkBlockReason(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (table) => [
+    check(
+      'links_block_reason_with_blocked_at',
+      sql`(${table.blockedAt} IS NULL) = (${table.blockReason} IS NULL)`,
+    ),
     check(
       'links_code_format',
       sql`CASE WHEN ${table.isAlias} THEN ${table.code} ~ ${sql.raw(`'${ALIAS_PATTERN}'`)} ELSE ${table.code} ~ ${sql.raw(`'${GENERATED_CODE_PATTERN}'`)} END`,
@@ -54,3 +75,36 @@ export const retiredCodes = pgTable('retired_codes', {
   code: text().primaryKey(),
   retiredAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
+
+export const linkModerationNoteMaxLength = 1000;
+
+/**
+ * Every block and unblock, for the admins: who, when, why. The note is internal and never
+ * shown to the owner. Rows outlive the link (`link_id` becomes `null`, the code stays) and
+ * the admin's account; they hold nothing about the owner.
+ */
+export const linkModerationEvents = pgTable(
+  'link_moderation_events',
+  {
+    id: primaryId(),
+    linkId: uuid().references(() => links.id, { onDelete: 'set null' }),
+    code: text().notNull(),
+    adminId: uuid().references(() => users.id, { onDelete: 'set null' }),
+    action: linkModerationAction().notNull(),
+    /** Only for `block`. */
+    reason: linkBlockReason(),
+    note: text(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    check(
+      'link_moderation_events_reason_only_for_block',
+      sql`(${table.action} = 'block') = (${table.reason} IS NOT NULL)`,
+    ),
+    check(
+      'link_moderation_events_note_length',
+      sql`char_length(${table.note}) <= ${sql.raw(String(linkModerationNoteMaxLength))}`,
+    ),
+    index('link_moderation_events_link_id_created_at_idx').on(table.linkId, table.createdAt.desc()),
+  ],
+);

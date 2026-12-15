@@ -43,7 +43,8 @@ finalized in the last project step. It will document, mapped to OWASP ASVS:
   role that can only read and write rows (no DDL, no `TRUNCATE`, no access to the
   migration history). Provisioning refuses an app role with elevated attributes.
 - The redirect service has a third role (`kandlink_redirect`) that may only `SELECT` the
-  columns `id`, `code`, `target_url`, `status` and `expires_at` of `links` and `INSERT`
+  columns `id`, `code`, `target_url`, `status`, `expires_at` and `blocked_at` of `links`
+  (not the reason of a block) and `INSERT`
   clicks: no owner, no title, no other table, no reading, changing or deleting clicks.
   Provisioning revokes every other privilege on each run, so the role always has exactly
   these rights. Covered by integration tests.
@@ -424,6 +425,31 @@ a root middleware, so no action can opt out:
   clicked of those links only. Covered by unit, integration and server-side tests with a
   second account.
 
+### Moderation (in place)
+
+- **Admin role:** given and taken only with `pnpm admin:grant` and `pnpm admin:revoke` on
+  the command line; nothing in the app or the API can change a role. Every request reads
+  the role from the database, so a revoked admin loses access at once.
+- **Admin area:** `/admin` checks the role on the server in the loader and in the action.
+  For every other account it answers the same 404 as an unknown page, so it does not show
+  that the area exists. Its forms carry the CSRF token like all others.
+- **Blocking:** a block sets `blocked_at` and a reason in one conditional update, so two
+  admins acting at once change the link only once. A blocked link stops redirecting at
+  once (the cached copy is dropped; cache entries have a new key version, so no entry
+  without the block field is ever read). The account it belongs to can still see and
+  delete it, but every change is refused in the service and in the SQL query itself, in
+  the dashboard and in the API (409 `link_blocked`).
+- **Moderation log:** every block and unblock is stored in `link_moderation_events` with
+  admin, action, reason and an optional note of at most 1000 characters. The note is
+  internal: it is never shown to the account or sent in a mail. The log outlives a deleted
+  link or admin account (the reference is set to `NULL`, the code is kept).
+- **Mails:** the account gets a mail when its link is blocked or unblocked, with the reason
+  category only, never a note or who reported it. At most 20 such mails per hour and
+  account. The mail is built at sending time from the current state of the link, so a
+  deleted link or a block that was lifted in the meantime sends nothing stale.
+- **Logs:** blocks and unblocks are logged with admin ID, link ID and reason; never the
+  note, the target or the owner's address.
+
 ### Redirect service (in place)
 
 - A plain `node:http` server with a fixed set of routes: `GET`/`HEAD /<code>`, `/` (to the
@@ -438,7 +464,7 @@ a root middleware, so no action can opt out:
   them and changes and deletions apply at once. No `Referrer-Policy` on redirects: the page
   that holds the short link decides what its target sees.
 - **Error pages:** 404 for unknown and paused links (a paused link may come back), 410 for
-  expired ones, 429 and 503 with `Retry-After`. No scripts, no forms, no cookies; content
+  expired and blocked ones (a neutral notice that names neither reason nor target), 429 and 503 with `Retry-After`. No scripts, no forms, no cookies; content
   is built with an escaping template tag. CSP `default-src 'none'` with only `style-src`,
   `font-src` and `img-src 'self'`, `frame-ancestors 'none'`, `Referrer-Policy: no-referrer`,
   `Cache-Control: no-store`, `noindex`.
@@ -475,8 +501,8 @@ same-origin` and, over https, HSTS. Errors never contain internal details.
 - **Database role:** the API connects as `kandlink_api` (`API_DATABASE_URL`). It may read
   `id`, `email`, `username`, `role` and `email_verified_at` of `users` (no password hash),
   `id`, `user_id`, `key_hash`, `scopes`, `last_used_at` and `revoked_at` of `api_keys`
-  and change only `last_used_at`, create, change and delete links (never their code or
-  owner), read and add `retired_codes` (never remove them), and read `clicks`,
+  and change only `last_used_at`, create, change and delete links (never their code,
+  owner or block, so a key cannot lift a block), read and add `retired_codes` (never remove them), and read `clicks`,
   `link_daily_stats` and `link_daily_breakdowns`. Sessions, tokens, pending email changes and mails are out of
   reach. Provisioning revokes every other privilege on each run; integration tests check
   both what the role can and what it cannot do.

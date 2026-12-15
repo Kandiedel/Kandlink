@@ -296,13 +296,17 @@ describe('redirect cache', () => {
 });
 
 describe('link state', () => {
-  it('derives what a visitor gets from status and expiry', () => {
+  it('derives what a visitor gets from block, status and expiry', () => {
     const now = new Date(Date.UTC(2026, 0, 1));
     const later = new Date(now.getTime() + 1);
-    expect(linkState({ status: 'active', expiresAt: null }, now)).toBe('active');
-    expect(linkState({ status: 'active', expiresAt: later }, now)).toBe('active');
-    expect(linkState({ status: 'active', expiresAt: now }, now)).toBe('expired');
-    expect(linkState({ status: 'disabled', expiresAt: null }, now)).toBe('disabled');
-    expect(linkState({ status: 'disabled', expiresAt: now }, now)).toBe('disabled');
+    const open = { blockedAt: null };
+    expect(linkState({ ...open, status: 'active', expiresAt: null }, now)).toBe('active');
+    expect(linkState({ ...open, status: 'active', expiresAt: later }, now)).toBe('active');
+    expect(linkState({ ...open, status: 'active', expiresAt: now }, now)).toBe('expired');
+    expect(linkState({ ...open, status: 'disabled', expiresAt: null }, now)).toBe('disabled');
+    expect(linkState({ ...open, status: 'disabled', expiresAt: now }, now)).toBe('disabled');
+    const blocked = { blockedAt: now };
+    expect(linkState({ ...blocked, status: 'active', expiresAt: null }, now)).toBe('blocked');
+    expect(linkState({ ...blocked, status: 'disabled', expiresAt: now }, now)).toBe('blocked');
   });
 });

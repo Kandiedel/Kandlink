@@ -29,6 +29,7 @@ const errorResponses = {
   401: 'Unauthorized',
   403: 'Forbidden',
   404: 'NotFound',
+  409: 'Conflict',
   413: 'ContentTooLarge',
   415: 'UnsupportedMediaType',
   422: 'UnprocessableContent',
@@ -163,12 +164,13 @@ export const apiOperations: readonly ApiOperation[] = [
     path: '/v1/links/{id}',
     operationId: 'updateLink',
     summary: 'Change a link',
-    description: 'Changes only the fields in the body. The code of a link never changes.',
+    description:
+      'Changes only the fields in the body. The code of a link never changes, and a blocked link cannot be changed.',
     scope: 'write',
     parameters: [ref('parameters', 'LinkId')],
     requestBody: 'UpdateLink',
     success: { status: 200, description: 'The changed link.', schema: ref('schemas', 'Link') },
-    errors: [400, 403, 404, 413, 415, 422],
+    errors: [400, 403, 404, 409, 413, 415, 422],
   },
   {
     method: 'delete',
@@ -355,6 +357,7 @@ export function createOpenApiDocument({ title, serverUrl }: OpenApiDocumentOptio
           wwwAuthenticate,
         ),
         NotFound: problem('`not_found`: there is no such link in your account.'),
+        Conflict: problem('`link_blocked`: the link is blocked and can only be deleted.'),
         ContentTooLarge: problem(
           `\`body_too_large\`: the body has more than ${String(maxBodyBytes)} bytes.`,
         ),

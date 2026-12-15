@@ -11,6 +11,7 @@ export const pageKinds = [
   'notFound',
   'expired',
   'disabled',
+  'blocked',
   'tooManyRequests',
   'unavailable',
 ] as const;
@@ -22,6 +23,8 @@ export const pageStatus: Readonly<Record<PageKind, number>> = {
   expired: 410,
   // A paused link can come back, so it is not "gone".
   disabled: 404,
+  // Blocked for good, as far as visitors can tell.
+  blocked: 410,
   tooManyRequests: 429,
   unavailable: 503,
 };

@@ -25,8 +25,10 @@ export const linkSchema = z.object({
     .enum(['active', 'disabled'])
     .describe('Set by you: a disabled link leads nowhere until it is active again.'),
   state: z
-    .enum(['active', 'disabled', 'expired'] satisfies LinkState[])
-    .describe('What the short link does now: `expired` once `expiresAt` has passed.'),
+    .enum(['active', 'disabled', 'expired', 'blocked'] satisfies LinkState[])
+    .describe(
+      'What the short link does now: `expired` once `expiresAt` has passed, `blocked` when we blocked it for breaking the rules. A blocked link can only be deleted.',
+    ),
   expiresAt: instant.nullable().describe('When the link stops working, `null` for never.'),
   createdAt: instant,
   updatedAt: instant,

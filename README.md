@@ -152,7 +152,8 @@ openssl rand -base64 32
 
 The redirect service (`apps/redirect`) answers the short links on `SHORT_LINK_ORIGIN`:
 `/<code>` redirects to the target (302), `/` leads to the product website, and unknown,
-paused or expired links get a small error page in English or German. It is a plain
+paused, expired or blocked links get a small error page in English or German (blocked
+links answer 410 with a neutral notice). It is a plain
 `node:http` server without a framework.
 
 ```sh
@@ -206,6 +207,8 @@ an offset, e.g. `2027-01-31T23:00:00Z`. Link creation shares the dashboard's lim
 hour and account.
 
 Errors are Problem Details (RFC 9457, `application/problem+json`) with a stable `code`.
+A link that an admin blocked has the `state` `blocked`: it can still be read and deleted,
+but `PATCH` answers 409 `link_blocked`.
 The OpenAPI document is generated from the same zod schemas that check the bodies and type
 the answers (`apps/api/src/openapi.ts`); a test fails when it and the routes of the app
 differ, when it is not valid OpenAPI or when an answer has a field it does not describe.
@@ -224,6 +227,25 @@ The web app sends account mails through an outbox in PostgreSQL and a background
 development set `MAIL_PROVIDER=file`, as in `.env.example`: mails are then written to
 `apps/web/.mail/` instead of being sent. Open the `.html` files in a browser to see them.
 `MAIL_PROVIDER=resend` needs `RESEND_API_KEY`; without it the app does not start.
+
+## Administration
+
+Admins block links that break the rules in the web app under `/admin` (linked from the
+account page of admins). They find a link by its code or short link, block it with a reason
+(phishing, malware, spam, illegal, other) and an optional internal note, or lift the block.
+A blocked link stops redirecting at once and answers 410; the account it belongs to gets a
+mail with the reason, can still delete the link, but can neither change nor reactivate it.
+Every block and unblock is recorded with admin, reason and note.
+
+The admin role is given and taken only on the command line, with `DATABASE_URL` from
+`.env`; there is no way to do it in the app:
+
+```sh
+pnpm admin:grant <username>
+pnpm admin:revoke <username>
+```
+
+Running sessions keep working; every request reads the current role, so a change applies at once.
 
 ## Configuration
 
@@ -256,6 +278,8 @@ fails if a configured domain is written anywhere outside `.env.example`,
 | `pnpm ui:preview`       | Component preview of `packages/ui` on localhost:5180 (needs `.env`)            |
 | `pnpm ui:tokens`        | Regenerate `packages/ui/src/styles/tokens.css` from the tokens                 |
 | `pnpm brand:assets`     | Regenerate favicons, app icons and the social image in `assets/brand/public/`  |
+| `pnpm admin:grant`      | Make an account an admin: `pnpm admin:grant <username>` (see "Administration") |
+| `pnpm admin:revoke`     | Take the admin role away again: `pnpm admin:revoke <username>`                 |
 
 ## End-to-end tests
 

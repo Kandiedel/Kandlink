@@ -65,6 +65,18 @@ export default function LinkPage({ loaderData }: Route.ComponentProps) {
             {t('links.page.saved')}
           </p>
         ) : null}
+        {link.blockReason === null ? null : (
+          <section className={styles.blocked} aria-labelledby="blocked-title">
+            <h2 id="blocked-title" className={styles.sectionTitle}>
+              {t('links.page.blockedTitle')}
+            </h2>
+            <p>
+              {t('links.page.blockedBody', {
+                reason: t(`links.blockReasons.${link.blockReason}`),
+              })}
+            </p>
+          </section>
+        )}
         <LinkTicket link={link} />
         <div className={styles.actions}>
           <CopyButton link={link} />
@@ -103,9 +115,11 @@ export default function LinkPage({ loaderData }: Route.ComponentProps) {
           <Link to={`/links/${link.id}/stats`} className={cx(styles.navLink, 'text-action')}>
             {t('links.page.statistics')}
           </Link>
-          <Link to={`/links/${link.id}/edit`} className={cx(styles.navLink, 'text-action')}>
-            {t('links.page.edit')}
-          </Link>
+          {link.state === 'blocked' ? null : (
+            <Link to={`/links/${link.id}/edit`} className={cx(styles.navLink, 'text-action')}>
+              {t('links.page.edit')}
+            </Link>
+          )}
           <Link
             to={`/links/${link.id}/delete`}
             className={cx(styles.destructiveLink, 'text-action')}

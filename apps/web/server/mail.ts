@@ -1,6 +1,7 @@
 import {
   createEmailChangeMails,
   createEmailVerificationMail,
+  createLinkModerationMails,
   createMailOutbox,
   createPasswordResetMail,
   startMailWorker,
@@ -11,6 +12,7 @@ import { defineRateLimitRule } from '@kandlink/rate-limit';
 import { absoluteUrl } from '@kandlink/site-config';
 
 import type {
+  LinkRepository,
   MailEvent,
   MailKind,
   MailQueue,
@@ -95,6 +97,22 @@ export const recipientLimits = {
     windowSeconds: 60 * 60,
     whenUnavailable: 'deny',
   }),
+  /**
+   * Only admins trigger these, one per block or unblock. Generous, so an admin who blocks
+   * many links of one spammer still has every block told; mails over it are dropped.
+   */
+  link_blocked: defineRateLimitRule({
+    name: 'mail-link-blocked',
+    limit: 20,
+    windowSeconds: 60 * 60,
+    whenUnavailable: 'deny',
+  }),
+  link_unblocked: defineRateLimitRule({
+    name: 'mail-link-unblocked',
+    limit: 20,
+    windowSeconds: 60 * 60,
+    whenUnavailable: 'deny',
+  }),
 } as const satisfies Record<MailKind, RateLimitRule>;
 
 export interface AppMail {
@@ -110,6 +128,8 @@ export interface AppMailOptions {
   readonly users: Pick<UserRepository, 'findById'>;
   readonly tokens: Pick<UserTokenRepository, 'issue'>;
   readonly emailChanges: Pick<PendingEmailChangeRepository, 'find'>;
+  /** Read by the mails about blocked links when they are sent. */
+  readonly links: Pick<LinkRepository, 'findOwned'>;
   readonly rateLimiter: RateLimiter;
   readonly logger: Pick<Logger, 'info' | 'warn' | 'error'>;
 }
@@ -125,6 +145,7 @@ export function createAppMail({
   users,
   tokens,
   emailChanges,
+  links,
   rateLimiter,
   logger,
 }: AppMailOptions): AppMail {
@@ -168,6 +189,11 @@ export function createAppMail({
       account_deleted: () => ({
         kind: 'account_deleted',
         signUpUrl: absoluteUrl(site.origins.app, '/signup'),
+      }),
+      ...createLinkModerationMails({
+        links,
+        shortLinkText: (code) => `${site.hosts.shortLink}/${code}`,
+        linkUrl: (id) => absoluteUrl(site.origins.app, `/links/${id}`),
       }),
     },
     recipients: emailChange.recipients,

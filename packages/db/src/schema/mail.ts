@@ -11,6 +11,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
+import { links } from './links.ts';
 import { citext, createdAt, primaryId } from './types.ts';
 import { users } from './users.ts';
 
@@ -25,6 +26,8 @@ export const mailKind = pgEnum('mail_kind', [
   'email_changed',
   'api_key_created',
   'account_deleted',
+  'link_blocked',
+  'link_unblocked',
 ]);
 
 /**
@@ -47,6 +50,11 @@ export const mailOutbox = pgTable(
      * email change (`email_changed`), the last one after a deletion (`account_deleted`).
      */
     recipient: citext(),
+    /**
+     * Only for mails about a link (`link_blocked`, `link_unblocked`). Deleting the link drops
+     * the mail: there is nothing left to tell about.
+     */
+    linkId: uuid().references(() => links.id, { onDelete: 'cascade' }),
     attempts: integer().notNull().default(0),
     /** Set once the per-recipient limit has let the mail through, so retries do not count again. */
     admitted: boolean().notNull().default(false),
@@ -65,7 +73,12 @@ export const mailOutbox = pgTable(
       'mail_outbox_no_account_only_for_account_deleted',
       sql`(${table.kind}::text = 'account_deleted') = (${table.userId} IS NULL)`,
     ),
+    check(
+      'mail_outbox_link_only_for_link_mails',
+      sql`(${table.kind}::text IN ('link_blocked', 'link_unblocked')) = (${table.linkId} IS NOT NULL)`,
+    ),
     index('mail_outbox_next_attempt_at_idx').on(table.nextAttemptAt),
     index('mail_outbox_user_id_idx').on(table.userId),
+    index('mail_outbox_link_id_idx').on(table.linkId),
   ],
 );

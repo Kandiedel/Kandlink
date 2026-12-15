@@ -1,4 +1,10 @@
-import { hasApiScope, isDomainError, isValidationError } from '@kandlink/core';
+import {
+  hasApiScope,
+  isDomainError,
+  isValidationError,
+  linkBlockedConflict,
+  toPublicError,
+} from '@kandlink/core';
 import { anonymizeIp } from '@kandlink/logger';
 import { linkCreationRule } from '@kandlink/server';
 import { Hono } from 'hono';
@@ -358,6 +364,13 @@ export function createApiApp(options: ApiAppOptions): Hono<ApiEnv> {
             })),
           ),
         },
+      });
+    }
+    if (isDomainError(error) && toPublicError(error).conflictReason === linkBlockedConflict) {
+      return problemResponse({
+        status: 409,
+        code: 'link_blocked',
+        detail: 'The link is blocked for breaking the rules. It can only be deleted.',
       });
     }
     if (isDomainError(error) && error.code === 'forbidden') {

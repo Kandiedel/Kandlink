@@ -7,6 +7,10 @@ import type { OwnedLinkPageQuery, StoredLinkPage } from './listing.ts';
 
 export type LinkStatus = 'active' | 'disabled';
 
+/** Why an admin blocked a link; its owner is told. */
+export const linkBlockReasons = ['phishing', 'malware', 'spam', 'illegal', 'other'] as const;
+export type LinkBlockReason = (typeof linkBlockReasons)[number];
+
 export interface Link {
   readonly id: string;
   readonly userId: string;
@@ -18,6 +22,10 @@ export interface Link {
   /** Set by the owner. Whether the link has expired follows from `expiresAt`. */
   readonly status: LinkStatus;
   readonly expiresAt: Date | null;
+  /** Set by an admin; a blocked link leads nowhere and its owner can only delete it. */
+  readonly blockedAt: Date | null;
+  /** Set exactly when `blockedAt` is. */
+  readonly blockReason: LinkBlockReason | null;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }
@@ -55,6 +63,7 @@ export interface LinkRepository {
   findOwned(userId: string, id: string): Promise<Link | null>;
   /** One page of the owner's links that match search and filter, with their clicks. */
   pageOwned(userId: string, query: OwnedLinkPageQuery): Promise<StoredLinkPage>;
+  /** `null` also for a blocked link: only admins change those (see `LinkModerationRepository`). */
   updateOwned(userId: string, id: string, changes: LinkChanges): Promise<Link | null>;
   /** Deletes the link and its clicks and retires its code. `false` if there was none. */
   deleteOwned(userId: string, id: string): Promise<boolean>;

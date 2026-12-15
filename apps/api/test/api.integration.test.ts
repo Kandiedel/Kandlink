@@ -21,6 +21,7 @@ import { createRateLimiter, createValkeyClient, valkeyScriptRunner } from '@kand
 import { startTestValkey } from '@kandlink/rate-limit/testing';
 import {
   createValkeyLinkCache,
+  linkCacheKey,
   linkCacheSeconds,
   linkCreationKeyPrefix,
   linkCreationRule,
@@ -216,7 +217,7 @@ describe('the API with PostgreSQL and Valkey', () => {
     expect(created.headers.get('Location')).toBe(`/v1/links/${link.id}`);
 
     // A visit cached the old target.
-    await client.set(`link-cache:v1:${link.code}`, 'stale', {
+    await client.set(linkCacheKey(link.code), 'stale', {
       expiration: { type: 'EX', value: linkCacheSeconds },
     });
     const changed = await send(`/v1/links/${link.id}`, token, undefined, {
@@ -225,7 +226,7 @@ describe('the API with PostgreSQL and Valkey', () => {
     });
     expect(changed.status).toBe(200);
     expect(linkSchema.parse(await changed.json()).targetUrl).toBe('https://example.org/second');
-    expect(await client.exists(`link-cache:v1:${link.code}`)).toBe(0);
+    expect(await client.exists(linkCacheKey(link.code))).toBe(0);
 
     expect(
       (await send(`/v1/links/${link.id}`, token, undefined, { method: 'DELETE' })).status,

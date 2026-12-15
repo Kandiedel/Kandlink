@@ -10,7 +10,7 @@ import { provisionRedirectRole } from '../src/provision.ts';
 import { createClickWriter } from '../src/repositories/clicks.ts';
 import { createLinkRepository } from '../src/repositories/links.ts';
 import { createRedirectTargetSource } from '../src/repositories/redirects.ts';
-import { clicks, users } from '../src/schema/index.ts';
+import { clicks, links as linkTable, users } from '../src/schema/index.ts';
 
 import type { NewClick } from '@kandlink/core';
 
@@ -57,7 +57,18 @@ describe('redirect lookups', () => {
       targetUrl: 'https://example.org/target',
       status: 'disabled',
       expiresAt,
+      blockedAt: null,
     });
+  });
+
+  it('sees when an admin blocked a link', async () => {
+    const link = await createLink();
+    const blockedAt = new Date(Date.UTC(2026, 11, 15, 12));
+    await app.db
+      .update(linkTable)
+      .set({ blockedAt, blockReason: 'phishing' })
+      .where(eq(linkTable.id, link.id));
+    expect(await source.findByCode(link.code)).toMatchObject({ blockedAt });
   });
 
   it('answers null for unknown codes', async () => {
@@ -159,6 +170,8 @@ describe('redirect role', () => {
   it.each([
     ['read the owner of a link', 'SELECT user_id FROM links'],
     ['read the title of a link', 'SELECT title FROM links'],
+    ['read why a link was blocked', 'SELECT block_reason FROM links'],
+    ['read the moderation history', 'SELECT 1 FROM link_moderation_events'],
     ['read every column of links', 'SELECT * FROM links'],
     ['read users', 'SELECT id FROM users'],
     ['read sessions', 'SELECT 1 FROM sessions'],

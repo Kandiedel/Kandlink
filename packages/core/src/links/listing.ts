@@ -9,7 +9,7 @@ export const linkTrendDays = 14;
 /** Longer search terms are cut; nobody types more to find a link. */
 export const linkSearchMaxLength = 200;
 
-export const linkStateFilters = ['all', 'active', 'expired', 'disabled'] as const;
+export const linkStateFilters = ['all', 'active', 'expired', 'disabled', 'blocked'] as const;
 export type LinkStateFilter = (typeof linkStateFilters)[number];
 
 export const linkSorts = ['newest', 'oldest', 'clicks', 'code'] as const;

@@ -46,6 +46,14 @@ function newLink(userId: string, code = generateCode()) {
   };
 }
 
+/** Blocks a link like an admin would, without the history. */
+async function block(linkId: string) {
+  await db
+    .update(linkTable)
+    .set({ blockedAt: new Date(), blockReason: 'spam' })
+    .where(eq(linkTable.id, linkId));
+}
+
 async function createOwned(userId: string, code?: string) {
   const result = await links.create(newLink(userId, code));
   if (!result.created) {
@@ -187,14 +195,18 @@ describe('links with PostgreSQL', () => {
       const active = await createOwned(userId);
       const expired = await createOwned(userId);
       const paused = await createOwned(userId);
+      const blocked = await createOwned(userId);
       const past = new Date(now.getTime() - 60_000);
       await links.updateOwned(userId, expired.id, { expiresAt: past });
       await links.updateOwned(userId, paused.id, { status: 'disabled', expiresAt: past });
+      await links.updateOwned(userId, blocked.id, { status: 'disabled', expiresAt: past });
+      await block(blocked.id);
       const ids = async (state: OwnedLinkPageQuery['state']) =>
         (await links.pageOwned(userId, query({ state }))).links.map((link) => link.id);
       expect(await ids('active')).toEqual([active.id]);
       expect(await ids('expired')).toEqual([expired.id]);
       expect(await ids('disabled')).toEqual([paused.id]);
+      expect(await ids('blocked')).toEqual([blocked.id]);
     });
 
     it('sorts by clicks and by code', async () => {
@@ -230,6 +242,18 @@ describe('links with PostgreSQL', () => {
       expiresAt: null,
     });
     expect(updated?.updatedAt.getTime()).toBeGreaterThanOrEqual(link.updatedAt.getTime());
+  });
+
+  it('never lets the owner change a blocked link', async () => {
+    const userId = await createUser();
+    const link = await createOwned(userId);
+    await block(link.id);
+    expect(await links.updateOwned(userId, link.id, { status: 'active' })).toBeNull();
+    expect(await links.findOwned(userId, link.id)).toMatchObject({
+      status: 'active',
+      blockReason: 'spam',
+    });
+    expect(await links.deleteOwned(userId, link.id)).toBe(true);
   });
 
   it('lets only one of two concurrent uses of a new code succeed', async () => {

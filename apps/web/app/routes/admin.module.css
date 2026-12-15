@@ -1,0 +1,82 @@
+/* The search for a link: the field and its button stacked, the button at its own width. */
+.find {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  max-width: 40rem;
+}
+
+.find > :first-child {
+  justify-self: stretch;
+}
+
+/* What admins see of a link: label above value, values that may be long break anywhere. */
+.facts {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.fact {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.fact dt {
+  color: var(--color-text-2);
+  font-size: var(--text-small-size);
+}
+
+.fact dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.formTitle {
+  font-size: var(--text-body-size);
+  font-weight: var(--font-weight-semibold);
+}
+
+.history {
+  display: grid;
+  gap: var(--space-3);
+  padding-block-start: var(--space-4);
+  border-block-start: var(--border-hairline) solid var(--color-line);
+}
+
+/* Newest first; each entry: when, who and why, and the internal note below. */
+.events {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.event time {
+  color: var(--color-text-2);
+  font-size: var(--text-small-size);
+}
+
+.note {
+  padding-inline-start: var(--space-3);
+  border-inline-start: var(--border-hairline) solid var(--color-line);
+  color: var(--color-text-2);
+  overflow-wrap: anywhere;
+}
+
+@media (width >= 48rem) {
+  .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-6);
+  }
+}

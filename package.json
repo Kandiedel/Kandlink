@@ -9,6 +9,8 @@
     "node": ">=26.0.0 <27.0.0"
   },
   "scripts": {
+    "admin:grant": "node --env-file=.env packages/db/scripts/admin-role.ts grant",
+    "admin:revoke": "node --env-file=.env packages/db/scripts/admin-role.ts revoke",
     "build": "pnpm --recursive --if-present build",
     "check:domains": "node packages/site-config/scripts/check-hardcoded-domains.ts",
     "db:generate": "pnpm --filter @kandlink/db generate",

@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 
-import { mailKinds } from '@kandlink/core';
+import { generateCode, linkMailKinds, mailKinds } from '@kandlink/core';
 import { eq, isNull } from 'drizzle-orm';
 import { afterAll, describe, expect, inject, it } from 'vitest';
 
 import { createDatabase } from '../src/client.ts';
 import { createMailOutboxRepository } from '../src/repositories/mail-outbox.ts';
-import { mailOutbox, users } from '../src/schema/index.ts';
+import { links, mailOutbox, users } from '../src/schema/index.ts';
 
 // Runs as the least-privilege app role, like the web app's mail worker.
 const connection = createDatabase({ url: inject('databaseUrls').appUrl, applicationName: 'test' });
@@ -36,6 +36,17 @@ function timeline(year: number) {
   return (ms: number) => new Date(start.getTime() + ms);
 }
 
+async function createLink(userId: string) {
+  const [link] = await db
+    .insert(links)
+    .values({ userId, code: generateCode(), targetUrl: 'https://example.org/' })
+    .returning({ id: links.id });
+  if (link === undefined) {
+    throw new Error('insert returned no row');
+  }
+  return link.id;
+}
+
 async function rowsOf(userId: string) {
   return db.select().from(mailOutbox).where(eq(mailOutbox.userId, userId));
 }
@@ -46,11 +57,18 @@ describe('mail outbox with PostgreSQL', () => {
     const at = timeline(2990);
     const userId = await createUser();
     const recipient = `gone-${randomUUID()}@example.com`;
+    const linkId = await createLink(userId);
     for (const kind of mailKinds) {
       await outbox.add(
         kind === 'account_deleted'
           ? { kind, userId: null, locale: 'en', recipient }
-          : { kind, userId, locale: 'en', ...(kind === 'email_changed' ? { recipient } : {}) },
+          : {
+              kind,
+              userId,
+              locale: 'en',
+              ...(kind === 'email_changed' ? { recipient } : {}),
+              ...(linkMailKinds.some((linkKind) => linkKind === kind) ? { linkId } : {}),
+            },
         at(0),
       );
     }
@@ -118,6 +136,23 @@ describe('mail outbox with PostgreSQL', () => {
     }
   });
 
+  it('keeps a link only for mails about a link, and drops them with the link', async () => {
+    const at = timeline(1987);
+    const userId = await createUser();
+    const linkId = await createLink(userId);
+    await outbox.add({ kind: 'link_blocked', userId, locale: 'en', linkId }, at(0));
+    const claimed = await outbox.claimDue({ now: at(0), leaseUntil: at(60_000), limit: 100 });
+    expect(claimed).toMatchObject([{ kind: 'link_blocked', userId, linkId }]);
+    await expect(
+      outbox.add({ kind: 'link_unblocked', userId, locale: 'en' }, at(0)),
+    ).rejects.toThrow();
+    await expect(
+      outbox.add({ kind: 'account_exists', userId, locale: 'en', linkId }, at(0)),
+    ).rejects.toThrow();
+    await db.delete(links).where(eq(links.id, linkId));
+    expect(await rowsOf(userId)).toEqual([]);
+  });
+
   it('claims due mails once, counts the attempt and hides them until the lease ends', async () => {
     const at = timeline(1991);
     const userId = await createUser();
@@ -183,6 +218,7 @@ describe('mail outbox with PostgreSQL', () => {
       'createdAt',
       'id',
       'kind',
+      'linkId',
       'locale',
       'nextAttemptAt',
       'recipient',

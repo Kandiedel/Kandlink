@@ -10,6 +10,7 @@ const target = {
   targetUrl: 'https://destination.example/path?q=1',
   status: 'active',
   expiresAt: null,
+  blockedAt: null,
 } as const;
 
 function text(body: string | Uint8Array): string {
@@ -133,6 +134,7 @@ describe('error pages', () => {
     ['notFound', 404],
     ['expired', 410],
     ['disabled', 404],
+    ['blocked', 410],
   ] as const)('shows the %s page with status %i', async (kind, status) => {
     const service = setup();
     service.outcome = { kind };
