@@ -2,6 +2,7 @@ import { InvalidEnvironmentError } from '@kandlink/site-config';
 import { describe, expect, it } from 'vitest';
 
 import {
+  loadApiDatabaseUrl,
   loadClickAggregationEnv,
   loadDatabaseUrl,
   loadMigrationEnv,
@@ -22,16 +23,25 @@ describe('database environment', () => {
     expect(() => loadRedirectDatabaseUrl({})).toThrow('REDIRECT_DATABASE_URL: is required');
   });
 
+  it('reads the API connection URL', () => {
+    expect(loadApiDatabaseUrl({ API_DATABASE_URL: 'postgres://api:pw@localhost/db' })).toBe(
+      'postgres://api:pw@localhost/db',
+    );
+    expect(() => loadApiDatabaseUrl({})).toThrow('API_DATABASE_URL: is required');
+  });
+
   it('reads the role and owner URLs for operational scripts', () => {
     expect(
       loadMigrationEnv({
         DATABASE_URL: 'postgresql://app:pw@db:5432/db',
         REDIRECT_DATABASE_URL: 'postgresql://redirect:pw@db:5432/db',
+        API_DATABASE_URL: 'postgresql://api:pw@db:5432/db',
         DATABASE_MIGRATION_URL: 'postgresql://owner:pw@db:5432/db',
       }),
     ).toEqual({
       appUrl: 'postgresql://app:pw@db:5432/db',
       redirectUrl: 'postgresql://redirect:pw@db:5432/db',
+      apiUrl: 'postgresql://api:pw@db:5432/db',
       ownerUrl: 'postgresql://owner:pw@db:5432/db',
     });
   });

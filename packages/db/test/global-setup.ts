@@ -4,7 +4,7 @@ import type { TestProject } from 'vitest/node';
 
 declare module 'vitest' {
   export interface ProvidedContext {
-    databaseUrls: { ownerUrl: string; appUrl: string; redirectUrl: string };
+    databaseUrls: { ownerUrl: string; appUrl: string; redirectUrl: string; apiUrl: string };
   }
 }
 
@@ -15,6 +15,7 @@ export default async function setup(project: TestProject): Promise<() => Promise
     ownerUrl: database.ownerUrl,
     appUrl: database.appUrl,
     redirectUrl: database.redirectUrl,
+    apiUrl: database.apiUrl,
   });
   return () => database.stop();
 }

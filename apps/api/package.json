@@ -1,0 +1,30 @@
+{
+  "name": "@kandlink/api",
+  "version": "0.0.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "description": "The public REST API on the API domain: links and their statistics for API keys.",
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file=../../.env server.ts --dev",
+    "start": "node server.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.12",
+    "@kandlink/core": "workspace:*",
+    "@kandlink/db": "workspace:*",
+    "@kandlink/logger": "workspace:*",
+    "@kandlink/rate-limit": "workspace:*",
+    "@kandlink/server": "workspace:*",
+    "@kandlink/site-config": "workspace:*",
+    "hono": "5.0.3",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@kandlink/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

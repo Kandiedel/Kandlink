@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  apiKeyTouchIntervalMs,
+  createApiKeyAuthenticator,
   createApiKeyService,
   digestApiKey,
   ForbiddenError,
@@ -12,14 +14,15 @@ import { InMemoryApiKeys, InMemoryUsers, RecordingMailQueue } from '../../src/te
 import type { AccountUser } from '../../src/index.ts';
 
 async function setup({ randomIndex }: { randomIndex?: (size: number) => number } = {}) {
-  const now = () => new Date(Date.UTC(2026, 11, 15, 9));
+  let clock = Date.UTC(2026, 11, 15, 9);
+  const now = () => new Date(clock);
   const users = new InMemoryUsers();
   await users.create({ email: 'finn@example.com', username: 'finn', passwordHash: '!' });
   await users.create({ email: 'mia@example.com', username: 'mia', passwordHash: '!' });
   for (const row of users.rows) {
     users.confirmEmail(row.id, now());
   }
-  const keys = new InMemoryApiKeys(now);
+  const keys = new InMemoryApiKeys(now, users);
   const mail = new RecordingMailQueue();
   const service = createApiKeyService({
     keys,
@@ -36,7 +39,10 @@ async function setup({ randomIndex }: { randomIndex?: (size: number) => number }
     }
     return found;
   };
-  return { users, keys, mail, service, user };
+  const advance = (ms: number) => {
+    clock += ms;
+  };
+  return { users, keys, mail, service, user, now, advance };
 }
 
 describe('API keys', () => {
@@ -154,5 +160,94 @@ describe('API keys', () => {
     await service.revoke(user('mia'), key.id);
     expect(keys.rows[0]?.revokedAt).toEqual(new Date(Date.UTC(2026, 11, 15, 9)));
     await expect(service.revoke(user('mia'), key.id)).rejects.toBeInstanceOf(NotFoundError);
+  });
+});
+
+describe('authenticating API keys', () => {
+  async function authSetup() {
+    const context = await setup();
+    const touchErrors: unknown[] = [];
+    const authenticator = createApiKeyAuthenticator({
+      keys: context.keys,
+      prefix: 'tb',
+      now: context.now,
+      onTouchError: (error) => touchErrors.push(error),
+    });
+    return { ...context, authenticator, touchErrors };
+  }
+
+  it('answers the account and scopes of an active key', async () => {
+    const { service, authenticator, user } = await authSetup();
+    const { key, token } = await service.create(user('finn'), {
+      name: 'CI',
+      access: 'read',
+      locale: 'en',
+    });
+
+    const principal = await authenticator.authenticate(token);
+
+    expect(principal).toEqual({ user: user('finn'), keyId: key.id, scopes: ['read'] });
+  });
+
+  it('refuses unknown, malformed, foreign-prefix and revoked keys alike', async () => {
+    const { service, authenticator, user } = await authSetup();
+    const { key, token } = await service.create(user('finn'), {
+      name: 'CI',
+      access: 'readWrite',
+      locale: 'en',
+    });
+    const secretless = token.slice(0, -1);
+    const unknown = `${secretless}${token.endsWith('2') ? '3' : '2'}`;
+
+    for (const candidate of [
+      unknown,
+      secretless,
+      `${token}x`,
+      `xx${token.slice(2)}`,
+      token.replace(/_/g, '-'),
+      '',
+      ` ${token}`,
+    ]) {
+      expect(await authenticator.authenticate(candidate)).toBeNull();
+    }
+
+    await service.revoke(user('finn'), key.id);
+    expect(await authenticator.authenticate(token)).toBeNull();
+  });
+
+  it('notes the last use at most once a minute', async () => {
+    const { service, authenticator, keys, user, now, advance } = await authSetup();
+    const { token } = await service.create(user('finn'), {
+      name: 'CI',
+      access: 'read',
+      locale: 'en',
+    });
+    const lastUsed = () => keys.rows[0]?.lastUsedAt?.getTime();
+
+    await authenticator.authenticate(token);
+    const first = now().getTime();
+    expect(lastUsed()).toBe(first);
+
+    advance(apiKeyTouchIntervalMs - 1);
+    await authenticator.authenticate(token);
+    expect(lastUsed()).toBe(first);
+
+    advance(2);
+    await authenticator.authenticate(token);
+    expect(lastUsed()).toBe(now().getTime());
+  });
+
+  it('lets the request pass when the last use cannot be saved', async () => {
+    const { service, authenticator, keys, user, touchErrors } = await authSetup();
+    const { token } = await service.create(user('finn'), {
+      name: 'CI',
+      access: 'read',
+      locale: 'en',
+    });
+    const failure = new Error('database down');
+    keys.touch = () => Promise.reject(failure);
+
+    expect(await authenticator.authenticate(token)).not.toBeNull();
+    expect(touchErrors).toEqual([failure]);
   });
 });

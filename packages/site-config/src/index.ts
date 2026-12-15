@@ -1,5 +1,5 @@
 export { brandAssetPaths } from './brand-assets.ts';
-export { loadSiteConfig } from './config.ts';
+export { brandNames, loadSiteConfig } from './config.ts';
 export { InvalidEnvironmentError, parseEnv, requiredString } from './env.ts';
 export { mailProviders, nodeEnvironments, siteEnvSchema } from './schema.ts';
 export { absoluteUrl, isOwnHostname, shortLinkUrl } from './urls.ts';

@@ -197,3 +197,8 @@ function deepFreeze<T extends object>(value: T): T {
   }
   return Object.freeze(value);
 }
+
+/** The product and parent brand in lower case: no one may take them as username or alias. */
+export function brandNames(brand: SiteConfig['brand']): ReadonlySet<string> {
+  return new Set([brand.name, brand.parentName].map((name) => name.toLowerCase()));
+}

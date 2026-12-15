@@ -88,6 +88,24 @@ export interface ListedLink extends Link {
   readonly trend: readonly number[];
 }
 
+/** A window of the user's links by position, for the API: `offset` links skipped, `limit` at most. */
+export interface LinkSliceQuery {
+  readonly search: string | null;
+  readonly state: LinkStateFilter;
+  readonly sort: LinkSort;
+  readonly offset: number;
+  readonly limit: number;
+}
+
+export interface LinkSlice {
+  readonly links: readonly ListedLink[];
+  /** All links of the owner that match search and filter. */
+  readonly total: number;
+}
+
+/** Most links of one slice. */
+export const linkSliceMaxLimit = 100;
+
 export interface LinkPage {
   readonly links: readonly ListedLink[];
   readonly total: number;

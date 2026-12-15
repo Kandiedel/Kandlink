@@ -116,4 +116,23 @@ describe('createRateLimiter', () => {
     });
     expect(onUnavailable).toHaveBeenCalledOnce();
   });
+
+  it('peeks with a script that reads the same keys and counts nothing', async () => {
+    const runScript = vi.fn<ScriptRunner>().mockResolvedValue([0, 3, 0]);
+    const { limiter } = limiterWith(runScript);
+    expect(await limiter.peek(strictRule, '203.0.113.7')).toMatchObject({
+      allowed: false,
+      reason: 'limited',
+    });
+    const [script, keys] = runScript.mock.calls[0] ?? [];
+    expect(script).not.toMatch(/INCR|EXPIRE|SET/);
+    expect(keys?.[0]).toMatch(/^web:rl:strict-rule:[\w-]{22}:1$/);
+  });
+
+  it('peeks like it checks while Valkey is unavailable', async () => {
+    const { limiter, onUnavailable } = limiterWith(() => Promise.reject(new Error('down')));
+    expect(await limiter.peek(rule, 'x')).toEqual({ allowed: true, remaining: null });
+    expect(await limiter.peek(strictRule, 'x')).toMatchObject({ reason: 'unavailable' });
+    expect(onUnavailable).toHaveBeenCalledTimes(2);
+  });
 });

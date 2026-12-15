@@ -27,6 +27,7 @@ export {
   defaultLinkListQuery,
   escapeLikePattern,
   linkPageSize,
+  linkSliceMaxLimit,
   linkSearchMaxLength,
   linkSorts,
   linkStateFilters,
@@ -38,6 +39,8 @@ export {
 export type {
   LinkListQuery,
   LinkPage,
+  LinkSlice,
+  LinkSliceQuery,
   LinkSort,
   LinkStateFilter,
   ListedLink,

@@ -7,7 +7,14 @@ import { randomUUID } from 'node:crypto';
 import { statisticsDimensions } from '../clicks/statistics.ts';
 import { utcDay } from '../clicks/visitors.ts';
 
-import type { ApiKey, ApiKeyRepository, CreateApiKeyResult, NewApiKey } from './api-keys.ts';
+import type {
+  ActiveApiKey,
+  ApiKey,
+  ApiKeyAuthRepository,
+  ApiKeyRepository,
+  CreateApiKeyResult,
+  NewApiKey,
+} from './api-keys.ts';
 import type { Argon2Parameters } from './password.ts';
 import type { StatisticsDimension } from '../clicks/statistics.ts';
 import type { InMemoryClickStatistics, RecordedClick } from '../clicks/testing.ts';
@@ -363,13 +370,36 @@ export class InMemoryPendingEmailChanges implements PendingEmailChangeRepository
 }
 
 /** API keys in memory, with the same limit and ownership rules as PostgreSQL. */
-export class InMemoryApiKeys implements ApiKeyRepository {
+export class InMemoryApiKeys implements ApiKeyRepository, ApiKeyAuthRepository {
   rows: (ApiKey & { readonly keyHash: Buffer })[] = [];
 
   private readonly now: () => Date;
+  private readonly users: Pick<UserRepository, 'findById'> | undefined;
 
-  constructor(now: () => Date = () => new Date()) {
+  /** `users` resolves the account of a key in `findActiveByDigest`. */
+  constructor(now: () => Date = () => new Date(), users?: Pick<UserRepository, 'findById'>) {
     this.now = now;
+    this.users = users;
+  }
+
+  async findActiveByDigest(digest: Buffer): Promise<ActiveApiKey | null> {
+    const row = this.rows.find((key) => key.revokedAt === null && key.keyHash.equals(digest));
+    const user = row === undefined ? null : await this.users?.findById(row.userId);
+    if (row === undefined || user === null || user === undefined) {
+      return null;
+    }
+    return { id: row.id, scopes: row.scopes, lastUsedAt: row.lastUsedAt, user };
+  }
+
+  touch(id: string, now: Date, notBefore: Date): Promise<void> {
+    const index = this.rows.findIndex(
+      (row) => row.id === id && (row.lastUsedAt === null || row.lastUsedAt < notBefore),
+    );
+    const row = this.rows[index];
+    if (row !== undefined) {
+      this.rows[index] = { ...row, lastUsedAt: now };
+    }
+    return Promise.resolve();
   }
 
   create(key: NewApiKey, maxActive: number): Promise<CreateApiKeyResult> {

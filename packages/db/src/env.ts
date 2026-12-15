@@ -12,6 +12,7 @@ const postgresUrl = requiredString.pipe(
 
 const databaseEnvSchema = z.object({ DATABASE_URL: postgresUrl });
 const redirectDatabaseEnvSchema = z.object({ REDIRECT_DATABASE_URL: postgresUrl });
+const apiDatabaseEnvSchema = z.object({ API_DATABASE_URL: postgresUrl });
 const clickAggregationEnvSchema = z.object({
   DATABASE_URL: postgresUrl,
   CLICK_RETENTION_DAYS: clickRetentionDaysSchema,
@@ -19,6 +20,7 @@ const clickAggregationEnvSchema = z.object({
 const migrationEnvSchema = z.object({
   DATABASE_URL: postgresUrl,
   REDIRECT_DATABASE_URL: postgresUrl,
+  API_DATABASE_URL: postgresUrl,
   DATABASE_MIGRATION_URL: postgresUrl,
 });
 
@@ -32,11 +34,18 @@ export function loadRedirectDatabaseUrl(source: EnvSource): string {
   return parseEnv(redirectDatabaseEnvSchema, source).REDIRECT_DATABASE_URL;
 }
 
+/** Connection URL of the API's role, which may only read and write what the API serves. */
+export function loadApiDatabaseUrl(source: EnvSource): string {
+  return parseEnv(apiDatabaseEnvSchema, source).API_DATABASE_URL;
+}
+
 export interface MigrationEnv {
   /** The web app's role, to provision. */
   readonly appUrl: string;
   /** The redirect service's role, to provision. */
   readonly redirectUrl: string;
+  /** The API's role, to provision. */
+  readonly apiUrl: string;
   /** The owner role, which runs migrations and provisioning. */
   readonly ownerUrl: string;
 }
@@ -47,6 +56,7 @@ export function loadMigrationEnv(source: EnvSource): MigrationEnv {
   return {
     appUrl: env.DATABASE_URL,
     redirectUrl: env.REDIRECT_DATABASE_URL,
+    apiUrl: env.API_DATABASE_URL,
     ownerUrl: env.DATABASE_MIGRATION_URL,
   };
 }

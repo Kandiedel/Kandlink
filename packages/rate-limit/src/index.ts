@@ -6,6 +6,7 @@ export type {
   RateLimitDecision,
   RateLimiter,
   RateLimiterOptions,
+  RateLimitPeek,
   RateLimitRule,
   ScriptRunner,
 } from './limiter.ts';

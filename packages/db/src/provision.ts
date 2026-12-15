@@ -23,8 +23,32 @@ const REDIRECT_CLICK_COLUMNS = [
 ] as const;
 
 /**
- * Creates or updates the least-privilege role the web app (and later the API) connects
- * with. User name and password are taken from `appUrl`; the statements run as the owner
+ * What the API role may do, per table: whole-table privileges, or privileges on single
+ * columns. The digests of sessions and tokens, password hashes, mails and everything else
+ * stay out of reach.
+ */
+const API_GRANTS: readonly { readonly table: string; readonly privileges: readonly string[] }[] = [
+  // The account behind a key: no password hash.
+  {
+    table: 'users',
+    privileges: ['SELECT (id, email, username, role, email_verified_at)'],
+  },
+  // Looking up a key by its digest and noting its last use: no name, no visible part.
+  {
+    table: 'api_keys',
+    privileges: [
+      'SELECT (id, user_id, key_hash, scopes, last_used_at, revoked_at)',
+      'UPDATE (last_used_at)',
+    ],
+  },
+  { table: 'links', privileges: ['SELECT'] },
+  { table: 'clicks', privileges: ['SELECT'] },
+  { table: 'link_daily_stats', privileges: ['SELECT'] },
+  { table: 'link_daily_breakdowns', privileges: ['SELECT'] },
+];
+
+/**
+ * Creates or updates the least-privilege role the web app connects with. User name and password are taken from `appUrl`; the statements run as the owner
  * role from `ownerUrl`. Idempotent: safe to run on every deploy, also before or after
  * migrations, because default privileges cover tables that migrations create later.
  *
@@ -62,6 +86,32 @@ export async function provisionRedirectRole(ownerUrl: string, redirectUrl: strin
     await client.query(`GRANT SELECT (${columns.join(', ')}) ON links TO ${role}`);
     const clickColumns = REDIRECT_CLICK_COLUMNS.map((column) => client.escapeIdentifier(column));
     await client.query(`GRANT INSERT (${clickColumns.join(', ')}) ON clicks TO ${role}`);
+  });
+}
+
+/**
+ * Creates or updates the role of the API, which may only read the account and key columns
+ * it needs to check a key, note its last use and read links with their statistics. Like
+ * the redirect role, every other privilege is revoked first, and it runs after the
+ * migrations.
+ */
+export async function provisionApiRole(ownerUrl: string, apiUrl: string): Promise<void> {
+  await provisionRole(ownerUrl, apiUrl, async (client, role) => {
+    const tables = API_GRANTS.map(({ table }) => table);
+    const missing = await client.query<{ table: string }>(
+      "SELECT name AS table FROM unnest($1::text[]) AS name WHERE to_regclass('public.' || name) IS NULL",
+      [tables],
+    );
+    if (missing.rows.length > 0) {
+      throw new Error('The API tables do not exist yet: run the migrations first');
+    }
+    await client.query(`REVOKE ALL ON ALL TABLES IN SCHEMA public FROM ${role}`);
+    await client.query(`REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM ${role}`);
+    for (const { table, privileges } of API_GRANTS) {
+      await client.query(
+        `GRANT ${privileges.join(', ')} ON ${client.escapeIdentifier(table)} TO ${role}`,
+      );
+    }
   });
 }
 

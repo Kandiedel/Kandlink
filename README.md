@@ -45,7 +45,7 @@ PostgreSQL and Valkey run in Docker for local development:
 cp .env.example .env          # local placeholder credentials
 docker compose up -d          # PostgreSQL 18 and Valkey 9, bound to 127.0.0.1
 pnpm db:migrate               # apply migrations as the owner role
-pnpm db:provision             # create the least-privilege app and redirect roles
+pnpm db:provision             # create the least-privilege app, redirect and API roles
 pnpm db:seed                  # optional: demo accounts, links and clicks (development only)
 ```
 
@@ -80,11 +80,11 @@ docker compose up -d
 ```
 
 **`password authentication failed for user "kandlink_app"`** (for example from the web
-app's mail worker) or **`"kandlink_redirect"`**: the role does not exist or has another
-password than the one in `DATABASE_URL` or `REDIRECT_DATABASE_URL`. This happens after
-`docker compose down -v` or a change of these URLs. `pnpm db:provision` creates both roles
-or resets their passwords (run it after `pnpm db:migrate`; the redirect role is granted
-on existing tables only):
+app's mail worker), **`"kandlink_redirect"`** or **`"kandlink_api"`**: the role does not
+exist or has another password than the one in `DATABASE_URL`, `REDIRECT_DATABASE_URL` or
+`API_DATABASE_URL`. This happens after `docker compose down -v` or a change of these URLs.
+`pnpm db:provision` creates the roles or resets their passwords (run it after
+`pnpm db:migrate`; the redirect and API roles are granted on existing tables only):
 
 ```sh
 pnpm db:provision
@@ -180,6 +180,32 @@ says so at startup; a path that cannot be read stops it.
 pnpm --filter @kandlink/redirect start   # listens on HOST:PORT (default 0.0.0.0:3000)
 ```
 
+## API
+
+The public REST API (`apps/api`, [Hono](https://hono.dev) on `@hono/node-server`) answers on
+`API_ORIGIN` under `/v1`. Every request needs a personal API key from the dashboard
+(`/account/api-keys`) as `Authorization: Bearer <key>`. A key reads links and their
+statistics; keys with write access will also change them (next step).
+
+```sh
+pnpm dev:api                  # http://api.kandlink.localhost:5175/v1/links
+```
+
+| Endpoint                   | Answer                                                                      |
+| -------------------------- | --------------------------------------------------------------------------- |
+| `GET /v1/links`            | Own links with clicks; `limit` (1–100, 25), `offset`, `q`, `status`, `sort` |
+| `GET /v1/links/{id}`       | One own link                                                                |
+| `GET /v1/links/{id}/stats` | Its statistics; `range` = `24h`, `7d`, `30d` (default), `all`               |
+
+Errors are Problem Details (RFC 9457, `application/problem+json`) with a stable `code`.
+There are no CORS headers: browsers on other sites cannot use the API, programs can. It
+connects with its own database role (`API_DATABASE_URL`), needs Valkey for its rate limits
+and `RATE_LIMIT_KEY_SECRET`, and behind the proxy `TRUST_PROXY_HOPS=1`.
+
+```sh
+pnpm --filter @kandlink/api start   # listens on HOST:PORT (default 0.0.0.0:3000)
+```
+
 ## Email
 
 The web app sends account mails through an outbox in PostgreSQL and a background worker
@@ -212,9 +238,10 @@ fails if a configured domain is written anywhere outside `.env.example`,
 | `pnpm verify`           | Run all of the above checks in CI order                                        |
 | `pnpm test:integration` | Integration tests against real PostgreSQL and Valkey (needs Docker)            |
 | `pnpm test:e2e`         | Builds the web app and runs the Playwright tests (see "End-to-end tests")      |
-| `pnpm dev`              | Web app and redirect service together (needs `.env`)                           |
+| `pnpm dev`              | Web app, redirect service and API together (needs `.env`)                      |
 | `pnpm dev:web`          | Web app dev server on `APP_ORIGIN` (needs `.env`, see "Web app")               |
 | `pnpm dev:redirect`     | Redirect service on `SHORT_LINK_ORIGIN` (needs `.env`, see "Redirect service") |
+| `pnpm dev:api`          | API on `API_ORIGIN` (needs `.env`, see "API")                                  |
 | `pnpm ui:preview`       | Component preview of `packages/ui` on localhost:5180 (needs `.env`)            |
 | `pnpm ui:tokens`        | Regenerate `packages/ui/src/styles/tokens.css` from the tokens                 |
 | `pnpm brand:assets`     | Regenerate favicons, app icons and the social image in `assets/brand/public/`  |

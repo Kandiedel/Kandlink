@@ -150,6 +150,37 @@ describe('listing links', () => {
   });
 });
 
+describe('listing a slice of links', () => {
+  const slice = { search: null, state: 'all', sort: 'oldest', offset: 0, limit: 2 } as const;
+
+  it('answers the links from the offset on, at most the limit, with the total', async () => {
+    const { service, create } = setup();
+    for (const alias of ['one', 'two', 'three']) {
+      await create(finn, { alias });
+    }
+    await create(mallory, { alias: 'other' });
+    const first = await service.listSlice(finn, slice);
+    expect(first.total).toBe(3);
+    expect(first.links.map((link) => link.code)).toEqual(['one', 'two']);
+    const rest = await service.listSlice(finn, { ...slice, offset: 2 });
+    expect(rest.links.map((link) => link.code)).toEqual(['three']);
+    const beyond = await service.listSlice(finn, { ...slice, offset: 10 });
+    expect(beyond).toEqual({ links: [], total: 3 });
+  });
+
+  it('refuses offsets and limits out of range', async () => {
+    const { service } = setup();
+    for (const range of [
+      { offset: -1, limit: 1 },
+      { offset: 0, limit: 0 },
+      { offset: 0, limit: 101 },
+      { offset: 0.5, limit: 1 },
+    ]) {
+      await expect(service.listSlice(finn, { ...slice, ...range })).rejects.toThrow(RangeError);
+    }
+  });
+});
+
 describe('trendDays', () => {
   it('lists the UTC days ending today', () => {
     expect(trendDays(new Date('2026-03-02T23:30:00-02:00'), 3)).toEqual([

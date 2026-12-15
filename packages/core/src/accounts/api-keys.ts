@@ -171,3 +171,86 @@ export function createApiKeyService({
 export function digestApiKey(token: string): Buffer {
   return createHash('sha256').update(token).digest();
 }
+
+/** An active key as the API sees it, with the account it belongs to. */
+export interface ActiveApiKey {
+  readonly id: string;
+  readonly scopes: readonly ApiKeyScope[];
+  readonly lastUsedAt: Date | null;
+  readonly user: AccountUser;
+}
+
+/** What the API needs from storage to check keys: nothing else of the key table. */
+export interface ApiKeyAuthRepository {
+  /** The key that is not revoked and has this digest, with its account; `null` otherwise. */
+  findActiveByDigest(digest: Buffer): Promise<ActiveApiKey | null>;
+  /**
+   * Sets the time of last use to `now`, unless it is already later than `notBefore`: two
+   * requests in the same minute write only once, also on different instances.
+   */
+  touch(id: string, now: Date, notBefore: Date): Promise<void>;
+}
+
+/** Who calls the API: the account behind the key, and what the key may do. */
+export interface ApiPrincipal {
+  readonly user: AccountUser;
+  readonly keyId: string;
+  readonly scopes: readonly ApiKeyScope[];
+}
+
+export interface ApiKeyAuthenticator {
+  /** The caller for a valid, active key; `null` for anything else, without saying why. */
+  authenticate(token: string): Promise<ApiPrincipal | null>;
+}
+
+export interface ApiKeyAuthenticatorOptions {
+  readonly keys: ApiKeyAuthRepository;
+  /** `brand.apiKeyPrefix` of the site config. */
+  readonly prefix: string;
+  readonly now?: () => Date;
+  /** Called when the time of last use could not be saved; the request goes on. */
+  readonly onTouchError?: (error: unknown) => void;
+}
+
+/** The time of last use is written at most this often per key. */
+export const apiKeyTouchIntervalMs = 60_000;
+
+export function createApiKeyAuthenticator({
+  keys,
+  prefix,
+  now = () => new Date(),
+  onTouchError = () => undefined,
+}: ApiKeyAuthenticatorOptions): ApiKeyAuthenticator {
+  const part = `[${codeAlphabet}]`;
+  // Anything else cannot be a key: storage is not asked.
+  const keyPattern = new RegExp(
+    `^${prefix}_${part}{${String(keyIdLength)}}_${part}{${String(keySecretLength)}}$`,
+  );
+
+  return {
+    async authenticate(token) {
+      if (!keyPattern.test(token)) {
+        return null;
+      }
+      const key = await keys.findActiveByDigest(digestApiKey(token));
+      if (key === null) {
+        return null;
+      }
+      const at = now();
+      const notBefore = new Date(at.getTime() - apiKeyTouchIntervalMs);
+      if (key.lastUsedAt === null || key.lastUsedAt < notBefore) {
+        try {
+          await keys.touch(key.id, at, notBefore);
+        } catch (error) {
+          onTouchError(error);
+        }
+      }
+      return { user: key.user, keyId: key.id, scopes: key.scopes };
+    },
+  };
+}
+
+/** Whether a key may use an endpoint that needs `scope`; writing includes reading. */
+export function hasApiScope(scopes: readonly ApiKeyScope[], scope: ApiKeyScope): boolean {
+  return scopes.includes(scope);
+}

@@ -34,6 +34,15 @@ export interface RateLimiter {
   check(rule: RateLimitRule, subject: string): Promise<RateLimitDecision>;
 }
 
+/**
+ * For limits on failures, such as wrong API keys: `peek` decides before the attempt
+ * whether one more would fit, without counting it, and `check` counts the failure after.
+ * Successful attempts are never counted.
+ */
+export interface RateLimitPeek {
+  peek(rule: RateLimitRule, subject: string): Promise<RateLimitDecision>;
+}
+
 /** Runs a Lua script atomically in Valkey (`EVAL`). */
 export type ScriptRunner = (
   script: string,
@@ -82,6 +91,19 @@ end
 return {1, current, previous}
 `;
 
+/** Like `slidingWindowScript`, without counting. */
+const peekScript = `
+local limit = tonumber(ARGV[1])
+local window = tonumber(ARGV[2])
+local elapsed = tonumber(ARGV[3])
+local current = tonumber(redis.call('GET', KEYS[1]) or '0')
+local previous = tonumber(redis.call('GET', KEYS[2]) or '0')
+if previous * (window - elapsed) / window + current + 1 > limit then
+  return {0, current, previous}
+end
+return {1, current, previous}
+`;
+
 /** Validates a rule once, where it is defined, so a typo fails at startup. */
 export function defineRateLimitRule(rule: RateLimitRule): RateLimitRule {
   if (!ruleNamePattern.test(rule.name)) {
@@ -102,48 +124,51 @@ export function createRateLimiter({
   keyPrefix,
   keySecret,
   now = Date.now,
-}: RateLimiterOptions): RateLimiter {
+}: RateLimiterOptions): RateLimiter & RateLimitPeek {
   if (keySecret.length < minimumKeySecretLength) {
     throw new TypeError(
       `Rate limit key secret must be at least ${String(minimumKeySecretLength)} characters`,
     );
   }
-  return {
-    async check(rule, subject) {
-      const windowMs = rule.windowSeconds * 1000;
-      const { index, elapsedMs } = windowPosition(now(), windowMs);
-      const base = `${keyPrefix}:rl:${rule.name}:${hashSubject(keySecret, subject)}`;
-      let reply: unknown;
-      try {
-        reply = await runScript(
-          slidingWindowScript,
-          [`${base}:${String(index)}`, `${base}:${String(index - 1)}`],
-          [String(rule.limit), String(windowMs), String(elapsedMs)],
-        );
-      } catch (error) {
-        return unavailable(rule, error, onUnavailable);
-      }
-      if (!isScriptReply(reply)) {
-        return unavailable(
-          rule,
-          new TypeError('Unexpected rate limit script reply'),
-          onUnavailable,
-        );
-      }
-      const [allowed, current, previous] = reply;
-      const counts = { limit: rule.limit, windowMs, elapsedMs, previous, current };
-      if (allowed === 1) {
-        return {
-          allowed: true,
-          remaining: Math.max(0, Math.floor(rule.limit - estimatedCount(counts))),
-        };
-      }
+  async function decide(
+    script: string,
+    rule: RateLimitRule,
+    subject: string,
+  ): Promise<RateLimitDecision> {
+    const windowMs = rule.windowSeconds * 1000;
+    const { index, elapsedMs } = windowPosition(now(), windowMs);
+    const base = `${keyPrefix}:rl:${rule.name}:${hashSubject(keySecret, subject)}`;
+    let reply: unknown;
+    try {
+      reply = await runScript(
+        script,
+        [`${base}:${String(index)}`, `${base}:${String(index - 1)}`],
+        [String(rule.limit), String(windowMs), String(elapsedMs)],
+      );
+    } catch (error) {
+      return unavailable(rule, error, onUnavailable);
+    }
+    if (!isScriptReply(reply)) {
+      return unavailable(rule, new TypeError('Unexpected rate limit script reply'), onUnavailable);
+    }
+    const [allowed, current, previous] = reply;
+    const counts = { limit: rule.limit, windowMs, elapsedMs, previous, current };
+    if (allowed === 1) {
       return {
-        allowed: false,
-        reason: 'limited',
-        retryAfterSeconds: Math.max(1, Math.ceil(retryAfterMs(counts) / 1000)),
+        allowed: true,
+        remaining: Math.max(0, Math.floor(rule.limit - estimatedCount(counts))),
       };
-    },
+    }
+    return {
+      allowed: false,
+      reason: 'limited',
+      retryAfterSeconds: Math.max(1, Math.ceil(retryAfterMs(counts) / 1000)),
+    };
+  }
+
+  return {
+    check: (rule, subject) => decide(slidingWindowScript, rule, subject),
+    peek: (rule, subject) => decide(peekScript, rule, subject),
   };
 }
 

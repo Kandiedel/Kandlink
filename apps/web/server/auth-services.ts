@@ -23,7 +23,7 @@ import {
   createUserTokenRepository,
   loadDatabaseUrl,
 } from '@kandlink/db';
-import { parseEnv } from '@kandlink/site-config';
+import { brandNames, parseEnv } from '@kandlink/site-config';
 import { z } from 'zod';
 
 import { createAppMail } from './mail.ts';
@@ -166,9 +166,4 @@ export function createAppAuthServices({
     mailWorker: mail.worker,
     close: () => connection.close(),
   };
-}
-
-/** The product and parent brand must not be taken as usernames or aliases by anyone. */
-function brandNames(brand: SiteConfig['brand']): ReadonlySet<string> {
-  return new Set([brand.name, brand.parentName].map((name) => name.toLowerCase()));
 }

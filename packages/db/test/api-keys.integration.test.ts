@@ -1,12 +1,20 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 
+import { generateCode } from '@kandlink/core';
 import { eq, inArray } from 'drizzle-orm';
-import { afterAll, afterEach, describe, expect, inject, it } from 'vitest';
+import { Client } from 'pg';
+import { afterAll, afterEach, beforeAll, describe, expect, inject, it } from 'vitest';
 
 import { createDatabase } from '../src/client.ts';
+import { provisionApiRole } from '../src/provision.ts';
 import { createAccountDataRepository } from '../src/repositories/account-data.ts';
-import { createApiKeyRepository } from '../src/repositories/api-keys.ts';
-import { apiKeys, mailOutbox, users } from '../src/schema/index.ts';
+import {
+  createApiKeyAuthRepository,
+  createApiKeyRepository,
+} from '../src/repositories/api-keys.ts';
+import { createClickStatisticsRepository } from '../src/repositories/click-statistics.ts';
+import { createLinkRepository } from '../src/repositories/links.ts';
+import { apiKeys, links, mailOutbox, users } from '../src/schema/index.ts';
 
 import type { NewApiKey } from '@kandlink/core';
 
@@ -16,13 +24,18 @@ const { db } = app;
 const keys = createApiKeyRepository(db);
 const data = createAccountDataRepository(db);
 
+// Runs as the API's role, like the API.
+const { ownerUrl, apiUrl } = inject('databaseUrls');
+const api = createDatabase({ url: apiUrl, applicationName: 'test-api' });
+const auth = createApiKeyAuthRepository(api.db);
+
 const createdUsers: string[] = [];
 
 afterEach(async () => {
   await db.delete(users).where(inArray(users.id, createdUsers.splice(0)));
 });
 
-afterAll(() => app.close());
+afterAll(() => Promise.all([app.close(), api.close()]));
 
 async function createUser() {
   const suffix = randomUUID().slice(0, 8);
@@ -121,5 +134,149 @@ describe('API keys with PostgreSQL', () => {
     await data.deleteAccount(user.id, { locale: 'en' });
     expect(await db.select().from(apiKeys).where(eq(apiKeys.userId, user.id))).toEqual([]);
     await db.delete(mailOutbox).where(eq(mailOutbox.recipient, user.email));
+  });
+});
+
+describe('checking API keys with the API role', () => {
+  it('finds an active key by its digest, with its account', async () => {
+    const user = await createUser();
+    const key = newKey(user.id);
+    const created = await keys.create(key, 10);
+    if (!created.created) {
+      throw new Error('key not created');
+    }
+
+    const found = await auth.findActiveByDigest(key.keyHash);
+
+    expect(found).toMatchObject({
+      id: created.key.id,
+      scopes: ['read', 'write'],
+      lastUsedAt: null,
+      user: { id: user.id, email: user.email, role: 'user', emailVerifiedAt: null },
+    });
+    expect(Object.keys(found?.user ?? {}).sort()).toEqual([
+      'email',
+      'emailVerifiedAt',
+      'id',
+      'role',
+      'username',
+    ]);
+    expect(await auth.findActiveByDigest(randomBytes(32))).toBeNull();
+  });
+
+  it('does not find a revoked key', async () => {
+    const user = await createUser();
+    const key = newKey(user.id);
+    const created = await keys.create(key, 10);
+    if (!created.created) {
+      throw new Error('key not created');
+    }
+    await keys.revokeOwned(user.id, created.key.id, new Date());
+
+    expect(await auth.findActiveByDigest(key.keyHash)).toBeNull();
+  });
+
+  it('notes the last use only when the earlier one is older than the given time', async () => {
+    const user = await createUser();
+    const key = newKey(user.id);
+    const created = await keys.create(key, 10);
+    if (!created.created) {
+      throw new Error('key not created');
+    }
+    const id = created.key.id;
+    const first = new Date('2026-12-15T10:00:00Z');
+    const lastUsed = async () => (await auth.findActiveByDigest(key.keyHash))?.lastUsedAt;
+
+    await auth.touch(id, first, new Date('2026-12-15T09:59:00Z'));
+    expect(await lastUsed()).toEqual(first);
+
+    await auth.touch(id, new Date('2026-12-15T10:00:30Z'), new Date('2026-12-15T09:59:30Z'));
+    expect(await lastUsed()).toEqual(first);
+
+    const later = new Date('2026-12-15T10:01:01Z');
+    await auth.touch(id, later, new Date('2026-12-15T10:00:01Z'));
+    expect(await lastUsed()).toEqual(later);
+  });
+});
+
+describe('API role', () => {
+  let client: Client;
+
+  beforeAll(async () => {
+    client = new Client({ connectionString: apiUrl });
+    await client.connect();
+  });
+
+  afterAll(async () => {
+    await client.end();
+  });
+
+  it('reads links with their clicks and statistics', async () => {
+    const user = await createUser();
+    const [link] = await db
+      .insert(links)
+      .values({
+        userId: user.id,
+        code: generateCode(),
+        targetUrl: 'https://x.example/',
+      })
+      .returning({ id: links.id });
+    if (link === undefined) {
+      throw new Error('insert returned no row');
+    }
+    const repository = createLinkRepository(api.db);
+    const now = new Date();
+
+    const page = await repository.pageOwned(user.id, {
+      search: 'x.example',
+      state: 'active',
+      sort: 'clicks',
+      offset: 0,
+      limit: 10,
+      now,
+      trendSince: new Date(now.getTime() - 14 * 86_400_000),
+    });
+    expect(page.links.map((found) => found.id)).toEqual([link.id]);
+    expect(await repository.findOwned(user.id, link.id)).toMatchObject({ id: link.id });
+
+    const statistics = createClickStatisticsRepository(api.db);
+    const stored = await statistics.read({ linkId: link.id }, { unit: 'day', sinceDay: null });
+    expect(stored.clicks).toBe(0);
+  });
+
+  it.each([
+    ['read password hashes', 'SELECT password_hash FROM users'],
+    ['read every column of users', 'SELECT * FROM users'],
+    ['change users', "UPDATE users SET username = 'x'"],
+    ['read key names', 'SELECT name FROM api_keys'],
+    ['revoke keys', 'UPDATE api_keys SET revoked_at = now()'],
+    [
+      'create keys',
+      "INSERT INTO api_keys (user_id, name, prefix, key_hash, scopes) VALUES (gen_random_uuid(), 'x', 'x', '\\x00', '{read}')",
+    ],
+    ['delete keys', 'DELETE FROM api_keys'],
+    ['read sessions', 'SELECT 1 FROM sessions'],
+    ['read tokens', 'SELECT 1 FROM user_tokens'],
+    ['read pending email changes', 'SELECT 1 FROM pending_email_changes'],
+    ['read the mail outbox', 'SELECT 1 FROM mail_outbox'],
+    ['change links', "UPDATE links SET target_url = 'https://evil.example/'"],
+    ['delete links', 'DELETE FROM links'],
+    ['delete clicks', 'DELETE FROM clicks'],
+    ['create tables', 'CREATE TABLE intruder (id integer)'],
+  ])('cannot %s', async (_label, statement) => {
+    await expect(client.query(statement)).rejects.toThrow(/permission denied/);
+  });
+
+  it('keeps exactly these rights when provisioned again', async () => {
+    const owner = new Client({ connectionString: ownerUrl });
+    await owner.connect();
+    const role = owner.escapeIdentifier(new URL(apiUrl).username);
+    try {
+      await owner.query(`GRANT SELECT ON sessions TO ${role}`);
+      await provisionApiRole(ownerUrl, apiUrl);
+    } finally {
+      await owner.end();
+    }
+    await expect(client.query('SELECT 1 FROM sessions')).rejects.toThrow(/permission denied/);
   });
 });

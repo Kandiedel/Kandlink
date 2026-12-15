@@ -1,9 +1,9 @@
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, lt, or, sql } from 'drizzle-orm';
 
 import { apiKeys, users } from '../schema/index.ts';
 
 import type { Database } from '../client.ts';
-import type { ApiKey, ApiKeyRepository } from '@kandlink/core';
+import type { ApiKey, ApiKeyAuthRepository, ApiKeyRepository } from '@kandlink/core';
 
 const UNIQUE_VIOLATION = '23505';
 
@@ -87,4 +87,46 @@ function violates(error: unknown, constraint: string): boolean {
     }
   }
   return false;
+}
+
+/**
+ * The API's view of the key table: a lookup by digest and the time of last use. Reads only
+ * the columns the API role may read (see `provisionApiRole`).
+ */
+export function createApiKeyAuthRepository(db: Database): ApiKeyAuthRepository {
+  return {
+    async findActiveByDigest(digest) {
+      const [row] = await db
+        .select({
+          id: apiKeys.id,
+          scopes: apiKeys.scopes,
+          lastUsedAt: apiKeys.lastUsedAt,
+          userId: users.id,
+          email: users.email,
+          username: users.username,
+          role: users.role,
+          emailVerifiedAt: users.emailVerifiedAt,
+        })
+        .from(apiKeys)
+        .innerJoin(users, eq(users.id, apiKeys.userId))
+        .where(and(eq(apiKeys.keyHash, digest), isNull(apiKeys.revokedAt)));
+      if (row === undefined) {
+        return null;
+      }
+      const { id, scopes, lastUsedAt, userId, ...user } = row;
+      return { id, scopes, lastUsedAt, user: { id: userId, ...user } };
+    },
+
+    async touch(id, now, notBefore) {
+      await db
+        .update(apiKeys)
+        .set({ lastUsedAt: now })
+        .where(
+          and(
+            eq(apiKeys.id, id),
+            or(isNull(apiKeys.lastUsedAt), lt(apiKeys.lastUsedAt, notBefore)),
+          ),
+        );
+    },
+  };
 }

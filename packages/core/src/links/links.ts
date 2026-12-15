@@ -1,11 +1,17 @@
 import { ForbiddenError, NotFoundError, ValidationError } from '../errors.ts';
 import { checkAlias, generateCode, normalizeAlias } from './codes.ts';
-import { defaultLinkListQuery, linkPageSize, toTrend, trendDays } from './listing.ts';
+import {
+  defaultLinkListQuery,
+  linkPageSize,
+  linkSliceMaxLimit,
+  toTrend,
+  trendDays,
+} from './listing.ts';
 import { checkTargetUrl } from './target-url.ts';
 
 import type { AccountUser } from '../accounts/ports.ts';
 import type { AliasError, RandomIndex } from './codes.ts';
-import type { LinkListQuery, LinkPage } from './listing.ts';
+import type { LinkListQuery, LinkPage, LinkSlice, LinkSliceQuery } from './listing.ts';
 import type { Link, LinkChanges, LinkRepository, LinkStatus } from './ports.ts';
 import type { LinkCacheInvalidation } from './redirects.ts';
 import type { TargetUrlError, TargetUrlPolicy } from './target-url.ts';
@@ -56,12 +62,16 @@ export interface LinkService {
    * including a taken alias.
    */
   create(user: AccountUser, input: CreateLinkInput): Promise<Link>;
-  /** The user's links, newest first. */
   /**
    * One page of the user's links with their clicks. A page beyond the last one answers the
    * last page instead.
    */
   list(user: AccountUser, query?: LinkListQuery): Promise<LinkPage>;
+  /**
+   * The user's links from `offset` on, at most `limit` (1 to `linkSliceMaxLimit`). An offset
+   * beyond the last link answers no links.
+   */
+  listSlice(user: AccountUser, query: LinkSliceQuery): Promise<LinkSlice>;
   /** Throws `NotFoundError` for unknown IDs and for links of other users alike. */
   get(user: AccountUser, id: string): Promise<Link>;
   /** Like `get`; validates changed fields like `create`. The code never changes. */
@@ -120,6 +130,27 @@ export function createLinkService({
     return link;
   }
 
+  async function slice(user: AccountUser, query: LinkSliceQuery): Promise<LinkSlice> {
+    const at = now();
+    const days = trendDays(at);
+    const stored = await links.pageOwned(user.id, {
+      search: query.search,
+      state: query.state,
+      sort: query.sort,
+      offset: query.offset,
+      limit: query.limit,
+      now: at,
+      trendSince: new Date(`${days[0] ?? ''}T00:00:00.000Z`),
+    });
+    return {
+      links: stored.links.map(({ dailyClicks, ...link }) => ({
+        ...link,
+        trend: toTrend(dailyClicks, days),
+      })),
+      total: stored.total,
+    };
+  }
+
   return {
     async create(user, input) {
       if (user.emailVerifiedAt === null) {
@@ -167,35 +198,29 @@ export function createLinkService({
     },
 
     async list(user, query = defaultLinkListQuery) {
-      const at = now();
-      const days = trendDays(at);
       const fetch = (page: number) =>
-        links.pageOwned(user.id, {
-          search: query.search,
-          state: query.state,
-          sort: query.sort,
-          offset: (page - 1) * linkPageSize,
-          limit: linkPageSize,
-          now: at,
-          trendSince: new Date(`${days[0] ?? ''}T00:00:00.000Z`),
-        });
+        slice(user, { ...query, offset: (page - 1) * linkPageSize, limit: linkPageSize });
       let page = query.page;
-      let stored = await fetch(page);
-      const pageCount = Math.max(1, Math.ceil(stored.total / linkPageSize));
+      let found = await fetch(page);
+      const pageCount = Math.max(1, Math.ceil(found.total / linkPageSize));
       if (page > pageCount) {
         page = pageCount;
-        stored = await fetch(page);
+        found = await fetch(page);
       }
-      return {
-        links: stored.links.map(({ dailyClicks, ...link }) => ({
-          ...link,
-          trend: toTrend(dailyClicks, days),
-        })),
-        total: stored.total,
-        page,
-        pageCount,
-        pageSize: linkPageSize,
-      };
+      return { ...found, page, pageCount, pageSize: linkPageSize };
+    },
+
+    async listSlice(user, query) {
+      if (
+        !Number.isInteger(query.offset) ||
+        query.offset < 0 ||
+        !Number.isInteger(query.limit) ||
+        query.limit < 1 ||
+        query.limit > linkSliceMaxLimit
+      ) {
+        throw new RangeError('offset or limit out of range');
+      }
+      return slice(user, query);
     },
 
     get: owned,

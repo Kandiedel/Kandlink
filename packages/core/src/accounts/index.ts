@@ -14,18 +14,26 @@ export type {
 export { createAccountService } from './accounts.ts';
 export {
   apiKeyNameMaxLength,
+  apiKeyTouchIntervalMs,
+  createApiKeyAuthenticator,
   createApiKeyService,
   defaultMaxActiveApiKeys,
   digestApiKey,
+  hasApiScope,
 } from './api-keys.ts';
 export type {
+  ActiveApiKey,
   ApiKey,
   ApiKeyAccess,
+  ApiKeyAuthenticator,
+  ApiKeyAuthenticatorOptions,
+  ApiKeyAuthRepository,
   ApiKeyNameError,
   ApiKeyRepository,
   ApiKeyScope,
   ApiKeyService,
   ApiKeyServiceOptions,
+  ApiPrincipal,
   CreateApiKeyFieldErrors,
   CreateApiKeyInput,
   CreateApiKeyResult,

@@ -50,6 +50,23 @@ function limiter() {
 }
 
 describe('rate limiting with Valkey', () => {
+  it('peeks without counting, so only checked failures fill the window', async () => {
+    clock = 2_000_000 * 60_000;
+    const rule = freshRule({ limit: 2 });
+    const subject = '198.51.100.4';
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      expect((await limiter().peek(rule, subject)).allowed).toBe(true);
+    }
+    await limiter().check(rule, subject);
+    expect(await limiter().peek(rule, subject)).toEqual({ allowed: true, remaining: 1 });
+    await limiter().check(rule, subject);
+    expect(await limiter().peek(rule, subject)).toMatchObject({
+      allowed: false,
+      reason: 'limited',
+    });
+    expect((await limiter().peek(rule, '198.51.100.5')).allowed).toBe(true);
+  });
+
   it('allows up to the limit, then refuses with a retry time', async () => {
     clock = 1_000_000 * 60_000;
     const rule = freshRule();

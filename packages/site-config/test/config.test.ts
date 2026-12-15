@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   absoluteUrl,
+  brandNames,
   InvalidEnvironmentError,
   isOwnHostname,
   loadSiteConfig,
@@ -258,5 +259,11 @@ describe('link blocklist', () => {
     expect(issues).toEqual([
       'LINK_BLOCKED_DOMAINS: must be a comma-separated list of host names (3 invalid)',
     ]);
+  });
+});
+
+describe('brandNames', () => {
+  it('lists the product and parent brand in lower case', () => {
+    expect([...brandNames(loadSiteConfig(validEnv).brand)]).toEqual(['brand', 'parent']);
   });
 });

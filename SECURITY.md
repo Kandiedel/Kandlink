@@ -47,6 +47,7 @@ finalized in the last project step. It will document, mapped to OWASP ASVS:
   clicks: no owner, no title, no other table, no reading, changing or deleting clicks.
   Provisioning revokes every other privilege on each run, so the role always has exactly
   these rights. Covered by integration tests.
+- The API has a fourth role (`kandlink_api`) with only what it serves: see "API".
 - Migrations run explicitly with an advisory lock, never implicitly on app start.
 - A statement timeout limits runaway queries.
 - Session IDs, email tokens and API keys are stored only as SHA-256 digests, passwords
@@ -184,7 +185,7 @@ finalized in the last project step. It will document, mapped to OWASP ASVS:
   key outlives the session that made it. A key has the form `<prefix>_<id>_<secret>`: the
   prefix comes from `BRAND_API_KEY_PREFIX` (2 to 8 lower-case letters, validated at
   startup) so secret scanners can recognize leaked keys, the 8-character id is unique and
-  stored in plain text to show which key is which, and the 32-character secret (about 190
+  stored in plain text to show which key is which, and the 32-character secret (about 186
   bits from the code alphabet, `crypto.randomInt`) is never stored. The database keeps
   only the SHA-256 digest of the whole key. The key is shown once, in the response to the
   form (`Cache-Control: no-store`); a reload or a later visit shows only the id. Access is
@@ -269,7 +270,7 @@ a root middleware, so no action can opt out:
 - `CSRF_SECRET` is validated at startup (at least 32 characters; production refuses the
   `change-me` placeholder).
 
-### Rate limiting (in place, web app and redirect service)
+### Rate limiting (in place, web app, redirect service and API)
 
 - Counters live in Valkey (`@kandlink/rate-limit`), so limits hold across app instances and
   restarts. A sliding window (current and previous fixed window, weighted) is checked and
@@ -313,6 +314,13 @@ a root middleware, so no action can opt out:
   - short link requests per client address in the redirect service (`redirect-ip`, own
     key prefix): 120 per minute, `allow` on outage, so an outage never breaks short links.
     Only requests for valid codes are counted.
+  - API requests per key (`api-key`, own key prefix `api`): 120 per minute, `allow` on
+    outage.
+  - API requests with an invalid key per client address (`api-auth-failure-ip`): 30 per
+    minute. Checked without counting before a key is looked up and counted only when the
+    key is refused, so a blocked address gets 429 even for a valid key and guessing cannot
+    go on. `allow` on outage: keys cannot be guessed (about 186 random bits), the limit
+    spares the database.
   - account mails per recipient address, whoever triggers them and from wherever, checked
     by the mail worker, not the request (see "Email"): 1 "account already exists" notice
     per 6 hours (`mail-account-exists`), 3 confirmation links per hour
@@ -443,6 +451,38 @@ a root middleware, so no action can opt out:
 - The client address is resolved like in the web app (`TRUST_PROXY_HOPS`) and used only
   for the rate limit (pseudonymized) and the visitor hash. It is never stored or logged in
   full.
+
+### API (in place, reading)
+
+- A Hono server (`apps/api`) on `API_ORIGIN` with the routes under `/v1`; everything else
+  is a 404, other methods on a known path get 405 with `Allow`. All answers, errors
+  included, are JSON (`application/problem+json` for errors, RFC 9457) with
+  `Cache-Control: no-store`, `nosniff`, `X-Frame-Options: DENY`, a CSP of
+  `default-src 'none'`, `Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy:
+same-origin` and, over https, HSTS. Errors never contain internal details.
+- **No CORS:** the API sends no `Access-Control-*` header, also not on preflight
+  requests, so no web page of another origin can read its answers. Keys are sent only as
+  `Authorization: Bearer`, never in cookies or URLs, so there is no CSRF surface.
+- **Keys:** a value that does not have the form of a key is refused without a database
+  lookup. Otherwise the SHA-256 digest of the whole key is looked up among the keys that
+  are not revoked; a revoked key fails at once. Missing, malformed, unknown and revoked
+  keys all get the same 401 with `WWW-Authenticate: Bearer`. A key acts with exactly the
+  rights of its account, through the same services as the dashboard: a link of another
+  account or an unknown ID is a 404, never a 403. Keys without the scope of an endpoint
+  get 403 `insufficient_scope`. The time of last use is written at most once a minute per
+  key (a conditional update, so several instances write only once).
+- **Database role:** the API connects as `kandlink_api` (`API_DATABASE_URL`). It may read
+  `id`, `email`, `username`, `role` and `email_verified_at` of `users` (no password hash),
+  `id`, `user_id`, `key_hash`, `scopes`, `last_used_at` and `revoked_at` of `api_keys`
+  and change only `last_used_at`, and read `links`, `clicks`, `link_daily_stats` and
+  `link_daily_breakdowns`. Sessions, tokens, pending email changes and mails are out of
+  reach. Provisioning revokes every other privilege on each run; integration tests check
+  both what the role can and what it cannot do.
+- **Input:** query parameters are validated strictly (a parameter given twice or out of
+  range is a 400 that names it) instead of falling back to defaults. Request bodies are not
+  read by any endpoint yet.
+- **Logs:** refused keys with the truncated client address, refused rate limits with
+  method, path, truncated address and rule; never the key or the `Authorization` header.
 
 ### Click statistics (in place)
 
