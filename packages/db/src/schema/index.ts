@@ -15,6 +15,8 @@ export {
   userTokenPurpose,
 } from './auth.ts';
 export {
+  blockedDomainNoteMaxLength,
+  blockedDomains,
   linkBlockReason,
   linkModerationAction,
   linkModerationEvents,

@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import {
   codeAlphabet,
+  ConflictError,
   createLinkService,
+  defaultLinkListQuery,
   ForbiddenError,
   isValidationError,
+  linkBlockedConflict,
   linkState,
   NotFoundError,
 } from '../../src/index.ts';
@@ -35,6 +38,7 @@ function setup(randomIndex?: RandomIndex) {
   const cacheErrors: unknown[] = [];
   const service = createLinkService({
     links,
+    listedDomains: links,
     cache,
     onCacheError: (error) => {
       cacheErrors.push(error);
@@ -264,6 +268,47 @@ describe('authorization', () => {
   });
 });
 
+describe('domains on the blocklist', () => {
+  it('refuses new targets on a listed domain or below it', async () => {
+    const { links, service } = setup();
+    links.blockedDomains.add('listed.example');
+    for (const targetUrl of ['listed.example', 'https://shop.listed.example./page']) {
+      expect(await fieldErrorsOf(service.create(finn, { targetUrl }))).toEqual({
+        targetUrl: ['targetUrl.blocked'],
+      });
+    }
+    const link = await service.create(finn, { targetUrl: 'https://notlisted.example/' });
+    expect(
+      await fieldErrorsOf(service.update(finn, link.id, { targetUrl: 'listed.example/x' })),
+    ).toEqual({ targetUrl: ['targetUrl.blocked'] });
+    expect(links.rows).toHaveLength(1);
+  });
+
+  it('blocks existing links while the domain is listed, and only lets their owner delete them', async () => {
+    const { links, service, now } = setup();
+    const link = await service.create(finn, { targetUrl: 'https://www.listed.example/' });
+    links.blockedDomains.add('listed.example');
+
+    const blocked = await service.get(finn, link.id);
+    expect(blocked).toMatchObject({ targetBlocked: true, blockedAt: null, blockReason: null });
+    expect(linkState(blocked, now())).toBe('blocked');
+    expect((await service.list(finn, { ...defaultLinkListQuery, state: 'blocked' })).total).toBe(1);
+    await expect(service.update(finn, link.id, { title: 'Changed' })).rejects.toEqual(
+      new ConflictError(linkBlockedConflict),
+    );
+
+    links.blockedDomains.delete('listed.example');
+    expect(await service.update(finn, link.id, { title: 'Changed' })).toMatchObject({
+      title: 'Changed',
+      targetBlocked: false,
+    });
+
+    links.blockedDomains.add('listed.example');
+    await service.delete(finn, link.id);
+    expect(links.rows).toEqual([]);
+  });
+});
+
 describe('redirect cache', () => {
   it('drops the cached copy of every created, changed and deleted code', async () => {
     const { service, cache } = setup();
@@ -299,14 +344,19 @@ describe('link state', () => {
   it('derives what a visitor gets from block, status and expiry', () => {
     const now = new Date(Date.UTC(2026, 0, 1));
     const later = new Date(now.getTime() + 1);
-    const open = { blockedAt: null };
+    const open = { blockedAt: null, targetBlocked: false };
     expect(linkState({ ...open, status: 'active', expiresAt: null }, now)).toBe('active');
     expect(linkState({ ...open, status: 'active', expiresAt: later }, now)).toBe('active');
     expect(linkState({ ...open, status: 'active', expiresAt: now }, now)).toBe('expired');
     expect(linkState({ ...open, status: 'disabled', expiresAt: null }, now)).toBe('disabled');
     expect(linkState({ ...open, status: 'disabled', expiresAt: now }, now)).toBe('disabled');
-    const blocked = { blockedAt: now };
+    const blocked = { blockedAt: now, targetBlocked: false };
     expect(linkState({ ...blocked, status: 'active', expiresAt: null }, now)).toBe('blocked');
     expect(linkState({ ...blocked, status: 'disabled', expiresAt: now }, now)).toBe('blocked');
+    const targetBlocked = { blockedAt: null, targetBlocked: true };
+    expect(linkState({ ...targetBlocked, status: 'active', expiresAt: null }, now)).toBe('blocked');
+    expect(linkState({ ...targetBlocked, status: 'disabled', expiresAt: now }, now)).toBe(
+      'blocked',
+    );
   });
 });

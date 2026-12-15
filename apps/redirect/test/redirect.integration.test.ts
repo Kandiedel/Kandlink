@@ -1,12 +1,17 @@
 import { randomUUID } from 'node:crypto';
 
 import {
+  createBlockedDomainList,
+  createBlockedDomainService,
   createLinkModerationService,
   createLinkService,
   createRedirectResolver,
 } from '@kandlink/core';
 import { RecordingMailQueue } from '@kandlink/core/testing';
 import {
+  createBlockedDomainLookup,
+  createBlockedDomainRepository,
+  createBlockedDomainSource,
   createClickWriter,
   createDatabase,
   createLinkModerationRepository,
@@ -27,7 +32,13 @@ import { createRedirectHandler } from '../src/handler.ts';
 import { assets, FakeRateLimiter, site } from './support.ts';
 
 import type { ClickBuffer } from '../src/click-buffer.ts';
-import type { AccountUser, LinkModerationService, LinkService } from '@kandlink/core';
+import type {
+  AccountUser,
+  BlockedDomainList,
+  BlockedDomainService,
+  LinkModerationService,
+  LinkService,
+} from '@kandlink/core';
 import type { DatabaseConnection } from '@kandlink/db';
 import type { TestDatabase } from '@kandlink/db/testing';
 import type { ValkeyClient } from '@kandlink/rate-limit';
@@ -43,6 +54,9 @@ let clicks: ClickBuffer;
 let send: (code: string, headers?: Headers) => ReturnType<ReturnType<typeof createRedirectHandler>>;
 const cacheErrors: unknown[] = [];
 let moderation: LinkModerationService;
+let domains: BlockedDomainService;
+let blockedDomains: BlockedDomainList;
+const domainErrors: unknown[] = [];
 
 beforeAll(async () => {
   [database, valkey] = await Promise.all([startTestDatabase(), startTestValkey()]);
@@ -53,6 +67,7 @@ beforeAll(async () => {
   const cache = createValkeyLinkCache(client);
   links = createLinkService({
     links: createLinkRepository(app.db),
+    listedDomains: createBlockedDomainLookup(app.db),
     policy: { ownHostnames: site.ownHostnames, blockedDomains: [] },
     cache,
     onCacheError: (error) => {
@@ -65,6 +80,18 @@ beforeAll(async () => {
     cache,
     onCacheError: (error) => {
       cacheErrors.push(error);
+    },
+  });
+  domains = createBlockedDomainService({
+    domains: createBlockedDomainRepository(app.db),
+    ownHostnames: site.ownHostnames,
+  });
+  // Read with the redirect service's own role, as in production.
+  blockedDomains = createBlockedDomainList({
+    source: createBlockedDomainSource(redirect.db),
+    configured: [],
+    onError: (error) => {
+      domainErrors.push(error);
     },
   });
   clicks = createClickBuffer({
@@ -85,6 +112,7 @@ beforeAll(async () => {
     resolve: createRedirectResolver({
       // The redirect service's own database role, as in production.
       source: createRedirectTargetSource(redirect.db),
+      blockedDomains,
       cache,
       onCacheError: (error) => {
         cacheErrors.push(error);
@@ -97,6 +125,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  blockedDomains.close();
   await clicks.close();
   client.destroy();
   await Promise.all([app.close(), redirect.close()]);
@@ -160,6 +189,27 @@ describe('redirect service with PostgreSQL and Valkey', () => {
     await moderation.unblock(admin, link.id, { note: '' });
     expect((await send(link.code)).headers['Location']).toBe('https://example.org/phish');
     expect(cacheErrors).toEqual([]);
+  });
+
+  it('stops links to a domain once an admin lists it, and lets them go once it is removed', async () => {
+    const user = await createUser();
+    const admin: AccountUser = { ...(await createUser()), role: 'admin' };
+    const domain = `${randomUUID().slice(0, 8)}.listed.example`;
+    const link = await links.create(user, { targetUrl: `https://www.${domain}/offer` });
+    expect((await send(link.code)).status).toBe(302);
+
+    await domains.add(admin, { domain, reason: 'malware', note: '' });
+    // The service reads the list every minute; the test does not wait for that.
+    await blockedDomains.refresh();
+    const blocked = await send(link.code);
+    expect(blocked.status).toBe(410);
+    expect(blocked.headers['Location']).toBeUndefined();
+
+    const [entry] = (await domains.list(admin, { search: domain, page: 1 })).domains;
+    await domains.remove(admin, entry?.id ?? '');
+    await blockedDomains.refresh();
+    expect((await send(link.code)).headers['Location']).toBe(`https://www.${domain}/offer`);
+    expect(domainErrors).toEqual([]);
   });
 
   it('forgets a cached "unknown" when a link with that alias is created', async () => {

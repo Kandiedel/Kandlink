@@ -26,6 +26,12 @@ export interface Link {
   readonly blockedAt: Date | null;
   /** Set exactly when `blockedAt` is. */
   readonly blockReason: LinkBlockReason | null;
+  /**
+   * Whether the target's domain is on the blocklist (configured or listed by an admin). Such
+   * a link leads nowhere and its owner can only delete it, like a blocked one, until the
+   * domain is taken off the list. Worked out on every read, never stored.
+   */
+  readonly targetBlocked: boolean;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }

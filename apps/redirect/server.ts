@@ -3,8 +3,13 @@
 import { createServer } from 'node:http';
 import { parseArgs } from 'node:util';
 
-import { createRedirectResolver } from '@kandlink/core';
-import { createClickWriter, createDatabase, createRedirectTargetSource } from '@kandlink/db';
+import { createBlockedDomainList, createRedirectResolver } from '@kandlink/core';
+import {
+  createBlockedDomainSource,
+  createClickWriter,
+  createDatabase,
+  createRedirectTargetSource,
+} from '@kandlink/db';
 import { createLogger } from '@kandlink/logger';
 import { createRateLimiter, valkeyScriptRunner } from '@kandlink/rate-limit';
 import { connectValkey, createValkeyLinkCache, throttled } from '@kandlink/server';
@@ -50,10 +55,22 @@ const clicks = createClickBuffer({
   logger,
   ...(countries === null ? {} : { country: countries.lookup }),
 });
+// Read again every minute; a failed read keeps the list read last.
+const warnBlockedDomains = throttled(60_000);
+const blockedDomains = createBlockedDomainList({
+  source: createBlockedDomainSource(database.db),
+  configured: config.site.links.blockedDomains,
+  onError: (error) => {
+    warnBlockedDomains(() => {
+      logger.warn({ err: error }, 'Blocked domains cannot be read; using the list read last');
+    });
+  },
+});
 const handler = createRedirectHandler({
   site: config.site,
   resolve: createRedirectResolver({
     source: createRedirectTargetSource(database.db),
+    blockedDomains,
     cache: createValkeyLinkCache(valkey),
     onCacheError: (error) => {
       warn(() => {
@@ -113,6 +130,7 @@ async function shutDown(signal: string): Promise<void> {
   });
   server.closeIdleConnections();
   await closed;
+  blockedDomains.close();
   await clicks.close();
   await database.close();
   valkey.destroy();

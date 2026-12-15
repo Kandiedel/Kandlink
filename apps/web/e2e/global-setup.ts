@@ -11,7 +11,12 @@ import { fileURLToPath } from 'node:url';
 import { startTestDatabase } from '@kandlink/db/testing';
 import { startTestValkey } from '@kandlink/rate-limit/testing';
 
-import { appEnvironment, e2ePort, mailDirectory } from './support/environment.ts';
+import {
+  appEnvironment,
+  e2eDatabaseUrlVariable,
+  e2ePort,
+  mailDirectory,
+} from './support/environment.ts';
 
 import type { ChildProcess } from 'node:child_process';
 
@@ -25,6 +30,8 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   // Mails of earlier runs must not satisfy the assertions of this one.
   await rm(mailDirectory, { recursive: true, force: true });
   const [database, valkey] = await Promise.all([startTestDatabase(), startTestValkey()]);
+  // The test workers start after this and inherit it: `grantAdmin` (fixtures.ts) needs it.
+  process.env[e2eDatabaseUrlVariable] = database.appUrl;
   const server = spawn(process.execPath, ['server.ts'], {
     cwd: appRoot,
     // Only what the server needs: nothing from the developer's shell or .env leaks in.

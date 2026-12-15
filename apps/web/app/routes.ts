@@ -31,6 +31,8 @@ export default [
   route('confirm-email-change', 'routes/confirm-email-change.tsx'),
   route('admin', 'routes/admin.tsx'),
   route('admin/reports', 'routes/admin-reports.tsx'),
+  route('admin/domains', 'routes/admin-domains.tsx'),
+  route('admin/domains/:id/remove', 'routes/admin-domain-remove.tsx'),
   route('report', 'routes/report.tsx'),
   route('preferences', 'routes/preferences.tsx'),
   route('manifest.webmanifest', 'routes/manifest.ts'),

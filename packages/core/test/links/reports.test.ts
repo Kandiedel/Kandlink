@@ -43,6 +43,7 @@ async function setup({ notifyOperators = true } = {}) {
   const mail = new RecordingMailQueue();
   const linkService = createLinkService({
     links,
+    listedDomains: links,
     policy: { ownHostnames: ['short.example'], blockedDomains: [] },
     now,
   });

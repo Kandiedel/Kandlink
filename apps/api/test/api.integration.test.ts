@@ -11,6 +11,7 @@ import { RecordingMailQueue } from '@kandlink/core/testing';
 import {
   createApiKeyAuthRepository,
   createApiKeyRepository,
+  createBlockedDomainLookup,
   createClickStatisticsRepository,
   createDatabase,
   createLinkRepository,
@@ -65,7 +66,11 @@ beforeAll(async () => {
   await client.connect();
   // What the dashboard does, with the web app's role.
   web = createDatabase({ url: database.appUrl, applicationName: 'test-web' });
-  webLinks = createLinkService({ links: createLinkRepository(web.db), policy });
+  webLinks = createLinkService({
+    links: createLinkRepository(web.db),
+    listedDomains: createBlockedDomainLookup(web.db),
+    policy,
+  });
   keys = createApiKeyService({
     keys: createApiKeyRepository(web.db),
     mail: new RecordingMailQueue(),
@@ -75,6 +80,7 @@ beforeAll(async () => {
   api = createDatabase({ url: database.apiUrl, applicationName: 'test-api' });
   const links = createLinkService({
     links: createLinkRepository(api.db),
+    listedDomains: createBlockedDomainLookup(api.db),
     policy,
     cache: createValkeyLinkCache(client),
   });

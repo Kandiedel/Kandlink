@@ -108,3 +108,33 @@ export const linkModerationEvents = pgTable(
     index('link_moderation_events_link_id_created_at_idx').on(table.linkId, table.createdAt.desc()),
   ],
 );
+
+export const blockedDomainNoteMaxLength = 1000;
+
+/**
+ * Domains nobody may link to, listed by admins on top of `LINK_BLOCKED_DOMAINS`. An entry
+ * covers the domain and its subdomains: new links there are refused and existing ones lead
+ * nowhere. Stored as the `URL` parser writes hosts: lower case, punycode, no trailing dot.
+ */
+export const blockedDomains = pgTable(
+  'blocked_domains',
+  {
+    id: primaryId(),
+    domain: text().notNull().unique(),
+    reason: linkBlockReason().notNull(),
+    /** Internal; only admins see it. */
+    note: text(),
+    createdBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    check(
+      'blocked_domains_domain_format',
+      sql`char_length(${table.domain}) <= 253 AND ${table.domain} ~ '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?[.])+([a-z]{2,63}|xn--[a-z0-9-]{1,59})$'`,
+    ),
+    check(
+      'blocked_domains_note_length',
+      sql`char_length(${table.note}) <= ${sql.raw(String(blockedDomainNoteMaxLength))}`,
+    ),
+  ],
+);

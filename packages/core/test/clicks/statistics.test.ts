@@ -36,6 +36,7 @@ async function setup({ createdAt = new Date(now.getTime() - 3 * dayMs) } = {}) {
   const links = new InMemoryLinks(() => new Date(clock));
   const linkService = createLinkService({
     links,
+    listedDomains: links,
     policy: { ownHostnames: ['short.example'], blockedDomains: [] },
   });
   const link = await linkService.create(finn, { targetUrl: 'https://example.com/' });
@@ -188,6 +189,7 @@ describe('account statistics', () => {
     const links = new InMemoryLinks(() => now);
     const linkService = createLinkService({
       links,
+      listedDomains: links,
       policy: { ownHostnames: ['short.example'], blockedDomains: [] },
     });
     const statistics = new InMemoryClickStatistics(links);

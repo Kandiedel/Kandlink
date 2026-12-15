@@ -225,7 +225,9 @@ export interface AccountExportSource {
     readonly expiresAt: Date;
   } | null;
   /** Oldest first, each with its days of clicks, oldest first. */
-  readonly links: readonly (Link & { readonly days: readonly ExportedLinkDay[] })[];
+  readonly links: readonly (Omit<Link, 'targetBlocked'> & {
+    readonly days: readonly ExportedLinkDay[];
+  })[];
   /** Every key, revoked ones included, oldest first; never the digest. */
   readonly apiKeys: readonly ApiKey[];
 }

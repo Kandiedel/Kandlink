@@ -7,14 +7,16 @@ import {
   toTrend,
   trendDays,
 } from './listing.ts';
+import { hostnameOf } from './blocked-domains.ts';
 import { checkTargetUrl } from './target-url.ts';
 
 import type { AccountUser } from '../accounts/ports.ts';
+import type { BlockedDomainLookup } from './blocked-domains.ts';
 import type { AliasError, RandomIndex } from './codes.ts';
 import type { LinkListQuery, LinkPage, LinkSlice, LinkSliceQuery } from './listing.ts';
 import type { Link, LinkChanges, LinkRepository, LinkStatus } from './ports.ts';
 import type { LinkCacheInvalidation } from './redirects.ts';
-import type { TargetUrlError, TargetUrlPolicy } from './target-url.ts';
+import type { TargetUrlError, TargetUrlPolicy, TargetUrlResult } from './target-url.ts';
 
 export const linkTitleMaxLength = 200;
 /** Generated codes tried before giving up; see `createLinkService`. */
@@ -47,18 +49,18 @@ export interface UpdateLinkInput {
 
 /**
  * What a visitor of the short link gets: derived from block, status and expiry, in this
- * order. A block overrides everything the owner set.
+ * order. A block, of the link or of its target's domain, overrides everything the owner set.
  */
 export type LinkState = 'active' | 'disabled' | 'expired' | 'blocked';
 
-/** Refused change of a blocked link (`ConflictError` reason). */
+/** Refused change of a blocked link, or of one whose target is blocked (`ConflictError` reason). */
 export const linkBlockedConflict = 'link_blocked';
 
 export function linkState(
-  link: Pick<Link, 'status' | 'expiresAt' | 'blockedAt'>,
+  link: Pick<Link, 'status' | 'expiresAt' | 'blockedAt' | 'targetBlocked'>,
   now: Date,
 ): LinkState {
-  if (link.blockedAt !== null) {
+  if (link.blockedAt !== null || link.targetBlocked) {
     return 'blocked';
   }
   if (link.status === 'disabled') {
@@ -88,7 +90,8 @@ export interface LinkService {
   get(user: AccountUser, id: string): Promise<Link>;
   /**
    * Like `get`; validates changed fields like `create`. The code never changes. A blocked
-   * link cannot be changed at all (`ConflictError` with `linkBlockedConflict`).
+   * link, or one whose target is blocked, cannot be changed at all (`ConflictError` with
+   * `linkBlockedConflict`).
    */
   update(user: AccountUser, id: string, input: UpdateLinkInput): Promise<Link>;
   /** Like `get`, also for a blocked link. The code is retired and never given out again. */
@@ -98,6 +101,8 @@ export interface LinkService {
 export interface LinkServiceOptions {
   readonly links: LinkRepository;
   readonly policy: TargetUrlPolicy;
+  /** The domains admins listed, in addition to `policy.blockedDomains`. */
+  readonly listedDomains: BlockedDomainLookup;
   /** Additional reserved aliases, e.g. the brand names from the site config. */
   readonly extraReservedAliases?: ReadonlySet<string>;
   readonly randomIndex?: RandomIndex;
@@ -116,6 +121,7 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 export function createLinkService({
   links,
   policy,
+  listedDomains,
   extraReservedAliases = new Set(),
   randomIndex,
   now = () => new Date(),
@@ -134,6 +140,18 @@ export function createLinkService({
   async function created(link: Link): Promise<Link> {
     await invalidate(link.code);
     return link;
+  }
+
+  /** `checkTargetUrl` plus the domains admins listed. */
+  async function checkTarget(input: string): Promise<TargetUrlResult> {
+    const target = checkTargetUrl(input, policy);
+    if (!target.ok) {
+      return target;
+    }
+    const hostname = hostnameOf(target.url);
+    return hostname !== null && (await listedDomains.isListed(hostname))
+      ? { ok: false, error: 'targetUrl.blocked' }
+      : target;
   }
 
   async function owned(user: AccountUser, id: string): Promise<Link> {
@@ -172,7 +190,7 @@ export function createLinkService({
         throw new ForbiddenError();
       }
       const errors: LinkFieldErrors = {};
-      const target = checkTargetUrl(input.targetUrl, policy);
+      const target = await checkTarget(input.targetUrl);
       if (!target.ok) {
         errors.targetUrl = [target.error];
       }
@@ -242,13 +260,13 @@ export function createLinkService({
 
     async update(user, id, input) {
       const current = await owned(user, id);
-      if (current.blockedAt !== null) {
+      if (current.blockedAt !== null || current.targetBlocked) {
         throw new ConflictError(linkBlockedConflict);
       }
       const errors: LinkFieldErrors = {};
       const changes: { -readonly [Key in keyof LinkChanges]: LinkChanges[Key] } = {};
       if (input.targetUrl !== undefined) {
-        const target = checkTargetUrl(input.targetUrl, policy);
+        const target = await checkTarget(input.targetUrl);
         if (target.ok) {
           changes.targetUrl = target.url;
         } else {

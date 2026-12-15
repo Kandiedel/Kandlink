@@ -4,9 +4,17 @@
  */
 import { randomUUID } from 'node:crypto';
 
+import { hostnameOf, hostSuffixes, isBlockedHostname } from './blocked-domains.ts';
 import { linkState } from './links.ts';
 import { utcDay } from '../clicks/visitors.ts';
 
+import type {
+  BlockedDomain,
+  BlockedDomainPage,
+  BlockedDomainRepository,
+  NewBlockedDomain,
+  BlockedDomainLookup,
+} from './blocked-domains.ts';
 import type { ListedStoredLink, OwnedLinkPageQuery, StoredLinkPage } from './listing.ts';
 import type {
   LinkModerationChange,
@@ -37,9 +45,14 @@ import type {
   RedirectTargetSource,
 } from './redirects.ts';
 
-/** Link storage in memory, with the same code and ownership rules as PostgreSQL. */
-export class InMemoryLinks implements LinkRepository, RedirectTargetSource {
+/**
+ * Link storage in memory, with the same code and ownership rules as PostgreSQL. It is also
+ * the blocklist of domains: `blockedDomains` stands for the configured and the listed ones,
+ * and `targetBlocked` is worked out from it on every read, like PostgreSQL does.
+ */
+export class InMemoryLinks implements LinkRepository, RedirectTargetSource, BlockedDomainLookup {
   rows: Link[] = [];
+  readonly blockedDomains = new Set<string>();
   readonly retiredCodes = new Set<string>();
   /** Clicks per link and UTC day, as stored by the redirect service. */
   readonly clicks = new Map<string, Map<string, number>>();
@@ -60,12 +73,32 @@ export class InMemoryLinks implements LinkRepository, RedirectTargetSource {
       status: 'active',
       blockedAt: null,
       blockReason: null,
+      targetBlocked: false,
       createdAt: at,
       updatedAt: at,
       ...link,
     };
     this.rows.push(row);
-    return Promise.resolve({ created: true, link: row });
+    return Promise.resolve({ created: true, link: this.read(row) });
+  }
+
+  /** The row as storage answers it: with `targetBlocked` as of now. */
+  read(row: Link): Link {
+    const hostname = hostnameOf(row.targetUrl);
+    return {
+      ...row,
+      targetBlocked: hostname !== null && isBlockedHostname(hostname, this.blockedDomains),
+    };
+  }
+
+  isListed(hostname: string): Promise<boolean> {
+    return Promise.resolve(isBlockedHostname(hostname, this.blockedDomains));
+  }
+
+  /** The list as the redirect service holds it in memory. */
+  blocks(targetUrl: string): boolean {
+    const hostname = hostnameOf(targetUrl);
+    return hostname !== null && isBlockedHostname(hostname, this.blockedDomains);
   }
 
   findByCode(code: string): Promise<RedirectTarget | null> {
@@ -84,7 +117,8 @@ export class InMemoryLinks implements LinkRepository, RedirectTargetSource {
   }
 
   findOwned(userId: string, id: string) {
-    return Promise.resolve(this.rows.find((row) => row.id === id && row.userId === userId) ?? null);
+    const row = this.rows.find((candidate) => candidate.id === id && candidate.userId === userId);
+    return Promise.resolve(row === undefined ? null : this.read(row));
   }
 
   /** Adds clicks of a link on a day (`YYYY-MM-DD` or a date in that day). */
@@ -100,6 +134,7 @@ export class InMemoryLinks implements LinkRepository, RedirectTargetSource {
     const since = utcDay(query.trendSince);
     const matching: ListedStoredLink[] = this.rows
       .filter((row) => row.userId === userId)
+      .map((row) => this.read(row))
       .filter(
         (row) =>
           search === null ||
@@ -150,7 +185,7 @@ export class InMemoryLinks implements LinkRepository, RedirectTargetSource {
     }
     const updated: Link = { ...row, ...changes, updatedAt: this.now() };
     this.rows[index] = updated;
-    return Promise.resolve(updated);
+    return Promise.resolve(this.read(updated));
   }
 
   deleteOwned(userId: string, id: string) {
@@ -188,7 +223,10 @@ export class InMemoryLinkModeration implements LinkModerationRepository {
     return Promise.resolve(
       row === undefined
         ? null
-        : { ...row, owner: { id: row.userId, username: this.usernameOf(row.userId) ?? '' } },
+        : {
+            ...this.links.read(row),
+            owner: { id: row.userId, username: this.usernameOf(row.userId) ?? '' },
+          },
     );
   }
 
@@ -241,7 +279,7 @@ export class InMemoryLinkModeration implements LinkModerationRepository {
     if (block) {
       this.reports?.resolveOpenFor(linkId, adminId, at);
     }
-    return Promise.resolve(updated);
+    return Promise.resolve(this.links.read(updated));
   }
 }
 
@@ -354,6 +392,86 @@ export class InMemoryAbuseReports implements AbuseReportRepository {
       resolvedByUsername: resolvedBy === null ? null : this.usernameOf(resolvedBy),
       linkBlocked: link === undefined ? null : link.blockedAt !== null,
     };
+  }
+}
+
+/**
+ * The admins' list of blocked domains in memory, with the same rules as PostgreSQL. It
+ * writes to `links.blockedDomains`, so links and redirects see its entries at once.
+ */
+export class InMemoryBlockedDomains implements BlockedDomainRepository {
+  readonly rows: (Omit<BlockedDomain, 'createdByUsername'> & { readonly createdBy: string })[] = [];
+
+  private readonly links: InMemoryLinks;
+  private readonly usernameOf: (userId: string) => string | null;
+
+  constructor(links: InMemoryLinks, usernameOf: (userId: string) => string | null) {
+    this.links = links;
+    this.usernameOf = usernameOf;
+  }
+
+  list({
+    search,
+    limit,
+    offset,
+  }: {
+    readonly search: string | null;
+    readonly limit: number;
+    readonly offset: number;
+  }): Promise<BlockedDomainPage> {
+    const matching = this.rows
+      .filter(
+        (row) =>
+          search === null ||
+          row.domain.includes(search) ||
+          hostSuffixes(search).includes(row.domain),
+      )
+      .sort((a, b) => compare(a.domain, b.domain));
+    return Promise.resolve({
+      domains: matching.slice(offset, offset + limit).map((row) => this.#view(row)),
+      total: matching.length,
+    });
+  }
+
+  add(entry: NewBlockedDomain, maxEntries: number): Promise<'added' | 'exists' | 'full'> {
+    if (this.rows.some((row) => row.domain === entry.domain)) {
+      return Promise.resolve('exists');
+    }
+    if (this.rows.length >= maxEntries) {
+      return Promise.resolve('full');
+    }
+    this.rows.push({
+      id: randomUUID(),
+      domain: entry.domain,
+      reason: entry.reason,
+      note: entry.note,
+      createdAt: entry.at,
+      createdBy: entry.createdBy,
+    });
+    this.links.blockedDomains.add(entry.domain);
+    return Promise.resolve('added');
+  }
+
+  find(id: string): Promise<BlockedDomain | null> {
+    const row = this.rows.find((candidate) => candidate.id === id);
+    return Promise.resolve(row === undefined ? null : this.#view(row));
+  }
+
+  remove(id: string): Promise<BlockedDomain | null> {
+    const index = this.rows.findIndex((row) => row.id === id);
+    const [row] = index === -1 ? [] : this.rows.splice(index, 1);
+    if (row === undefined) {
+      return Promise.resolve(null);
+    }
+    this.links.blockedDomains.delete(row.domain);
+    return Promise.resolve(this.#view(row));
+  }
+
+  #view({
+    createdBy,
+    ...row
+  }: Omit<BlockedDomain, 'createdByUsername'> & { readonly createdBy: string }): BlockedDomain {
+    return { ...row, createdByUsername: this.usernameOf(createdBy) };
   }
 }
 

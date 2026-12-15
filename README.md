@@ -208,8 +208,8 @@ an offset, e.g. `2027-01-31T23:00:00Z`. Link creation shares the dashboard's lim
 hour and account.
 
 Errors are Problem Details (RFC 9457, `application/problem+json`) with a stable `code`.
-A link that an admin blocked has the `state` `blocked`: it can still be read and deleted,
-but `PATCH` answers 409 `link_blocked`.
+A link that an admin blocked, or whose target domain is blocked, has the `state` `blocked`:
+it can still be read and deleted, but `PATCH` answers 409 `link_blocked`.
 The OpenAPI document is generated from the same zod schemas that check the bodies and type
 the answers (`apps/api/src/openapi.ts`); a test fails when it and the routes of the app
 differ, when it is not valid OpenAPI or when an answer has a field it does not describe.
@@ -255,6 +255,13 @@ reports under `/admin/reports`, open ones first, and mark them as done; blocking
 marks its open reports as done. Set `ABUSE_REPORT_EMAIL` to get a short mail for every new
 report (link and category only, at most 20 per hour); without it the reports are only in
 the admin area.
+
+Admins keep a list of blocked domains under `/admin/domains`, on top of
+`LINK_BLOCKED_DOMAINS`. An entry covers the domain and all its subdomains: new links there
+are refused at once, and existing links stop working within a minute (the redirect service
+reads the list every 60 seconds) and work again once the entry is removed. Such links count
+as blocked for their owners, who can only delete them; they are not blocked one by one and
+get no mail.
 
 ## Configuration
 

@@ -2,7 +2,10 @@ import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm';
 
 import { abuseReports, linkModerationEvents, links, users } from '../schema/index.ts';
 
+import { linkColumnsWith } from './links.ts';
+
 import type { Database } from '../client.ts';
+import type { LinkRepositoryOptions } from './links.ts';
 import type {
   Link,
   LinkBlockReason,
@@ -11,23 +14,13 @@ import type {
   ModerationResult,
 } from '@kandlink/core';
 
-const linkColumns = {
-  id: links.id,
-  userId: links.userId,
-  code: links.code,
-  isAlias: links.isAlias,
-  targetUrl: links.targetUrl,
-  title: links.title,
-  status: links.status,
-  expiresAt: links.expiresAt,
-  blockedAt: links.blockedAt,
-  blockReason: links.blockReason,
-  createdAt: links.createdAt,
-  updatedAt: links.updatedAt,
-};
-
 /** PostgreSQL implementation of link moderation (see `LinkModerationRepository`). */
-export function createLinkModerationRepository(db: Database): LinkModerationRepository {
+export function createLinkModerationRepository(
+  db: Database,
+  { configuredBlockedDomains = [] }: LinkRepositoryOptions = {},
+): LinkModerationRepository {
+  const linkColumns = linkColumnsWith(configuredBlockedDomains);
+
   /**
    * Sets or lifts the block and records the event in one transaction; a block also resolves
    * the open reports of the link. The condition on `blocked_at` makes a second, concurrent

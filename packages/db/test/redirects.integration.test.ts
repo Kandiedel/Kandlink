@@ -7,10 +7,11 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 
 import { createDatabase } from '../src/client.ts';
 import { provisionRedirectRole } from '../src/provision.ts';
+import { createBlockedDomainSource } from '../src/repositories/blocked-domains.ts';
 import { createClickWriter } from '../src/repositories/clicks.ts';
 import { createLinkRepository } from '../src/repositories/links.ts';
 import { createRedirectTargetSource } from '../src/repositories/redirects.ts';
-import { clicks, links as linkTable, users } from '../src/schema/index.ts';
+import { blockedDomains, clicks, links as linkTable, users } from '../src/schema/index.ts';
 
 import type { NewClick } from '@kandlink/core';
 
@@ -159,6 +160,12 @@ describe('redirect role', () => {
     expect(result.rowCount).toBe(1);
   });
 
+  it('reads the listed domains, and nothing else about them', async () => {
+    const domain = `${randomUUID().slice(0, 8)}.listed.example`;
+    await app.db.insert(blockedDomains).values({ domain, reason: 'spam', note: 'Internal' });
+    expect(await createBlockedDomainSource(redirect.db).domains()).toContain(domain);
+  });
+
   it('inserts clicks with the redirect columns, the country included', async () => {
     const result = await client.query(
       "INSERT INTO clicks (link_id, referrer_host, country, device_type, browser, os, visitor_hash) SELECT id, NULL, 'DE', 'other', NULL, NULL, $1 FROM links LIMIT 1",
@@ -173,6 +180,9 @@ describe('redirect role', () => {
     ['read why a link was blocked', 'SELECT block_reason FROM links'],
     ['read the moderation history', 'SELECT 1 FROM link_moderation_events'],
     ['read abuse reports', 'SELECT 1 FROM abuse_reports'],
+    ['read why a domain is listed', 'SELECT reason, note, created_by FROM blocked_domains'],
+    ['list domains', "INSERT INTO blocked_domains (domain, reason) VALUES ('x.example', 'spam')"],
+    ['take domains off the list', 'DELETE FROM blocked_domains'],
     ['read every column of links', 'SELECT * FROM links'],
     ['read users', 'SELECT id FROM users'],
     ['read sessions', 'SELECT 1 FROM sessions'],

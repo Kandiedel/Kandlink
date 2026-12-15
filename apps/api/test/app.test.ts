@@ -551,6 +551,33 @@ describe('changing links', () => {
     expect((await request(`/v1/links/${own.id}`, token, { method: 'DELETE' })).status).toBe(204);
   });
 
+  it('treats a link to a blocked domain like a blocked link, and refuses new ones there', async () => {
+    const { request, keyOf, linkService, user, links } = await setup();
+    const own = await linkService.create(user('finn'), {
+      targetUrl: 'https://shop.listed.example/',
+    });
+    links.blockedDomains.add('listed.example');
+    const { token } = await keyOf('finn');
+
+    const read = await request(`/v1/links/${own.id}`, token);
+    expect(linkSchema.strict().parse(await read.json())).toMatchObject({ state: 'blocked' });
+    const change = await request(`/v1/links/${own.id}`, token, json({ title: 'New' }, 'PATCH'));
+    expect(change.status).toBe(409);
+    expect(await problem(change)).toMatchObject({ code: 'link_blocked' });
+
+    const created = await request(
+      '/v1/links',
+      token,
+      json({ targetUrl: 'https://www.listed.example/other' }),
+    );
+    expect(created.status).toBe(422);
+    expect(await problem(created)).toMatchObject({
+      invalidParams: [{ name: 'targetUrl', code: 'targetUrl.blocked' }],
+    });
+
+    expect((await request(`/v1/links/${own.id}`, token, { method: 'DELETE' })).status).toBe(204);
+  });
+
   it('deletes an own link once', async () => {
     const { request, keyOf, linkService, user, links } = await setup();
     const own = await linkService.create(user('finn'), { targetUrl: 'https://example.org/' });

@@ -370,7 +370,8 @@ export function createApiApp(options: ApiAppOptions): Hono<ApiEnv> {
       return problemResponse({
         status: 409,
         code: 'link_blocked',
-        detail: 'The link is blocked for breaking the rules. It can only be deleted.',
+        detail:
+          'The link, or the domain it points to, is blocked for breaking the rules. It can only be deleted.',
       });
     }
     if (isDomainError(error) && error.code === 'forbidden') {

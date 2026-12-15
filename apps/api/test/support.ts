@@ -65,6 +65,7 @@ export async function setup() {
   const links = new InMemoryLinks(now);
   const linkService = createLinkService({
     links,
+    listedDomains: links,
     policy: { ownHostnames: ['short.example'], blockedDomains: [] },
     now,
   });

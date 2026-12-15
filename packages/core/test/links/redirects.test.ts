@@ -19,6 +19,7 @@ function link(code: string, changes: Partial<Link> = {}): Link {
     expiresAt: null,
     blockedAt: null,
     blockReason: null,
+    targetBlocked: false,
     createdAt: now,
     updatedAt: now,
     ...changes,
@@ -39,13 +40,14 @@ function setup(...rows: Link[]) {
   const cacheErrors: unknown[] = [];
   const resolve = createRedirectResolver({
     source,
+    blockedDomains: links,
     cache,
     onCacheError: (error) => {
       cacheErrors.push(error);
     },
     now: () => now,
   });
-  return { resolve, cache, cacheErrors, lookups: () => lookups };
+  return { resolve, links, cache, cacheErrors, lookups: () => lookups };
 }
 
 /** Lets the cache write that the resolver does not wait for finish. */
@@ -108,6 +110,22 @@ describe('createRedirectResolver', () => {
     );
     expect(await resolve('blocked')).toEqual({ kind: 'blocked' });
     expect(await resolve('blocked-paused')).toEqual({ kind: 'blocked' });
+  });
+
+  it('reports links to a blocked domain, also cached ones, until the entry goes', async () => {
+    const { resolve, links } = setup(
+      link('shop', { targetUrl: 'https://shop.bad.example/offer' }),
+      link('elsewhere', { targetUrl: 'https://notbad.example/' }),
+    );
+    expect(await resolve('shop')).toMatchObject({ kind: 'redirect' });
+    await settle();
+
+    links.blockedDomains.add('bad.example');
+    expect(await resolve('shop')).toEqual({ kind: 'blocked' });
+    expect(await resolve('elsewhere')).toMatchObject({ kind: 'redirect' });
+
+    links.blockedDomains.delete('bad.example');
+    expect(await resolve('shop')).toMatchObject({ kind: 'redirect' });
   });
 
   it('checks the expiry of cached links on every request', async () => {

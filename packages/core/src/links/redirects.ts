@@ -1,6 +1,7 @@
 import { isShortCode } from './codes.ts';
 import { linkState } from './links.ts';
 
+import type { BlockedDomainList } from './blocked-domains.ts';
 import type { LinkStatus } from './ports.ts';
 
 /** What the redirect service needs of a link; nothing about its owner. */
@@ -40,6 +41,8 @@ export type RedirectOutcome =
 
 export interface RedirectResolverOptions {
   readonly source: RedirectTargetSource;
+  /** The domains nobody may link to; checked on every visit, after the cache. */
+  readonly blockedDomains: Pick<BlockedDomainList, 'blocks'>;
   readonly cache: RedirectCache;
   /** A failing cache never fails a redirect: the database answers instead. */
   readonly onCacheError: (error: unknown) => void;
@@ -50,10 +53,12 @@ export type RedirectResolver = (code: string) => Promise<RedirectOutcome>;
 
 /**
  * Looks up a short code: cache first, then the database, whose answer (also "unknown") is
- * cached for the next request. Codes that cannot exist are refused without any lookup.
+ * cached for the next request. The blocklist of domains is checked after the cache, so a
+ * new entry also stops links that are cached. Codes that cannot exist are refused without any lookup.
  */
 export function createRedirectResolver({
   source,
+  blockedDomains,
   cache,
   onCacheError,
   now = () => new Date(),
@@ -80,7 +85,8 @@ export function createRedirectResolver({
     if (target === null) {
       return { kind: 'notFound' };
     }
-    const state = linkState(target, now());
+    const targetBlocked = blockedDomains.blocks(target.targetUrl);
+    const state = linkState({ ...target, targetBlocked }, now());
     return state === 'active' ? { kind: 'redirect', target } : { kind: state };
   };
 }

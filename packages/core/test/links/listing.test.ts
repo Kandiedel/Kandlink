@@ -27,6 +27,7 @@ function setup() {
   const links = new InMemoryLinks(now);
   const service = createLinkService({
     links,
+    listedDomains: links,
     policy: { ownHostnames: ['short.example'], blockedDomains: [] },
     now,
   });

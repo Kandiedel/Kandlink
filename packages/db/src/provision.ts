@@ -65,6 +65,8 @@ const API_GRANTS: readonly { readonly table: string; readonly privileges: readon
   { table: 'clicks', privileges: ['SELECT'] },
   { table: 'link_daily_stats', privileges: ['SELECT'] },
   { table: 'link_daily_breakdowns', privileges: ['SELECT'] },
+  // Whether a target is blocked: the listed domains, not who listed them or why.
+  { table: 'blocked_domains', privileges: ['SELECT (domain)'] },
 ];
 
 /**
@@ -89,16 +91,18 @@ export async function provisionAppRole(ownerUrl: string, appUrl: string): Promis
 
 /**
  * Creates or updates the role of the redirect service, which may only read the redirect
- * columns of `links` and insert clicks (no reading, changing or deleting them). Every other privilege is revoked first, so the role has exactly these
+ * columns of `links` and the listed domains, and insert clicks (no reading, changing or
+ * deleting them). Every other privilege is revoked first, so the role has exactly these
  * rights after each run. Run it after the migrations: it grants on existing tables only.
  */
 export async function provisionRedirectRole(ownerUrl: string, redirectUrl: string): Promise<void> {
   await provisionRole(ownerUrl, redirectUrl, async (client, role) => {
     const tables = await client.query<{ ready: boolean }>(
-      "SELECT to_regclass('public.links') IS NOT NULL AND to_regclass('public.clicks') IS NOT NULL AS ready",
+      `SELECT to_regclass('public.links') IS NOT NULL AND to_regclass('public.clicks') IS NOT NULL
+          AND to_regclass('public.blocked_domains') IS NOT NULL AS ready`,
     );
     if (tables.rows[0]?.ready !== true) {
-      throw new Error('The links and clicks tables do not exist yet: run the migrations first');
+      throw new Error('The redirect tables do not exist yet: run the migrations first');
     }
     await client.query(`REVOKE ALL ON ALL TABLES IN SCHEMA public FROM ${role}`);
     await client.query(`REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM ${role}`);
@@ -106,6 +110,8 @@ export async function provisionRedirectRole(ownerUrl: string, redirectUrl: strin
     await client.query(`GRANT SELECT (${columns.join(', ')}) ON links TO ${role}`);
     const clickColumns = REDIRECT_CLICK_COLUMNS.map((column) => client.escapeIdentifier(column));
     await client.query(`GRANT INSERT (${clickColumns.join(', ')}) ON clicks TO ${role}`);
+    // The listed domains, kept in memory; not who listed them or why.
+    await client.query(`GRANT SELECT (domain) ON blocked_domains TO ${role}`);
   });
 }
 

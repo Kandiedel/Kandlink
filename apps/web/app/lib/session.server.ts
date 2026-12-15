@@ -8,6 +8,7 @@ import { requestError } from './request-error.server.ts';
 
 import type {
   AbuseReportService,
+  BlockedDomainService,
   AccountDataService,
   AccountService,
   ApiKeyService,
@@ -35,6 +36,7 @@ export interface AuthServices {
   readonly statistics: LinkStatisticsService;
   readonly moderation: LinkModerationService;
   readonly reports: AbuseReportService;
+  readonly domains: BlockedDomainService;
 }
 
 /** `null` when the app runs without its server, e.g. in tests without a database. */

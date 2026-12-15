@@ -165,7 +165,7 @@ export const apiOperations: readonly ApiOperation[] = [
     operationId: 'updateLink',
     summary: 'Change a link',
     description:
-      'Changes only the fields in the body. The code of a link never changes, and a blocked link cannot be changed.',
+      'Changes only the fields in the body. The code of a link never changes, and a blocked link (or one to a blocked domain) cannot be changed.',
     scope: 'write',
     parameters: [ref('parameters', 'LinkId')],
     requestBody: 'UpdateLink',
@@ -357,7 +357,9 @@ export function createOpenApiDocument({ title, serverUrl }: OpenApiDocumentOptio
           wwwAuthenticate,
         ),
         NotFound: problem('`not_found`: there is no such link in your account.'),
-        Conflict: problem('`link_blocked`: the link is blocked and can only be deleted.'),
+        Conflict: problem(
+          '`link_blocked`: the link, or the domain it points to, is blocked; it can only be deleted.',
+        ),
         ContentTooLarge: problem(
           `\`body_too_large\`: the body has more than ${String(maxBodyBytes)} bytes.`,
         ),

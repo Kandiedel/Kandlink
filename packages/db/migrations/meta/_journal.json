@@ -78,6 +78,13 @@
       "when": 1797343159559,
       "tag": "0010_abuse_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797347523044,
+      "tag": "0011_blocked_domains",
+      "breakpoints": true
     }
   ]
 }

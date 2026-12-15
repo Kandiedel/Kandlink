@@ -11,18 +11,28 @@ import {
   isNotNull,
   isNull,
   lte,
+  not,
   or,
   sql,
 } from 'drizzle-orm';
 
 import { clicks, linkDailyStats, links, retiredCodes } from '../schema/index.ts';
+import { targetBlockedSql } from './blocked-domains.ts';
 import { lockCode } from './code-locks.ts';
 
 import type { Database } from '../client.ts';
 import type { LinkRepository, OwnedLinkPageQuery } from '@kandlink/core';
 import type { SQL } from 'drizzle-orm';
 
-const linkColumns = {
+/** The columns of a link, and whether its target is blocked (see `targetBlockedSql`). */
+export function linkColumnsWith(configuredBlockedDomains: readonly string[]) {
+  return {
+    ...storedLinkColumns,
+    targetBlocked: targetBlockedSql(configuredBlockedDomains),
+  };
+}
+
+const storedLinkColumns = {
   id: links.id,
   userId: links.userId,
   code: links.code,
@@ -37,8 +47,18 @@ const linkColumns = {
   updatedAt: links.updatedAt,
 };
 
+export interface LinkRepositoryOptions {
+  /** `LINK_BLOCKED_DOMAINS`, for `targetBlocked`; the listed domains come from the table. */
+  readonly configuredBlockedDomains?: readonly string[];
+}
+
 /** PostgreSQL implementation of the link services' storage (see `LinkRepository`). */
-export function createLinkRepository(db: Database): LinkRepository {
+export function createLinkRepository(
+  db: Database,
+  { configuredBlockedDomains = [] }: LinkRepositoryOptions = {},
+): LinkRepository {
+  const linkColumns = linkColumnsWith(configuredBlockedDomains);
+  const targetBlocked = linkColumns.targetBlocked;
   return {
     async create(link) {
       return db.transaction(async (tx) => {
@@ -71,7 +91,7 @@ export function createLinkRepository(db: Database): LinkRepository {
     },
 
     async pageOwned(userId, query) {
-      const where = and(eq(links.userId, userId), ...listConditions(query));
+      const where = and(eq(links.userId, userId), ...listConditions(query, targetBlocked));
       // Raw clicks plus the daily aggregates of days whose raw clicks were removed.
       // Written out with table names: inside a subquery, drizzle leaves columns unqualified,
       // and a bare "id" would mean the clicks' own ID.
@@ -147,7 +167,10 @@ export function createLinkRepository(db: Database): LinkRepository {
 }
 
 /** Search and state filter of the dashboard list; the same rules as `linkState`. */
-function listConditions({ search, state, now }: OwnedLinkPageQuery): SQL[] {
+function listConditions(
+  { search, state, now }: OwnedLinkPageQuery,
+  targetBlocked: SQL<boolean>,
+): SQL[] {
   const conditions: SQL[] = [];
   if (search !== null) {
     const pattern = `%${escapeLikePattern(search)}%`;
@@ -161,13 +184,13 @@ function listConditions({ search, state, now }: OwnedLinkPageQuery): SQL[] {
     }
   }
   const notExpired = or(isNull(links.expiresAt), gt(links.expiresAt, now));
-  const notBlocked = isNull(links.blockedAt);
+  const notBlocked = and(isNull(links.blockedAt), not(targetBlocked));
   const filters: Record<OwnedLinkPageQuery['state'], SQL | undefined> = {
     all: undefined,
     active: and(notBlocked, eq(links.status, 'active'), notExpired),
     expired: and(notBlocked, eq(links.status, 'active'), lte(links.expiresAt, now)),
     disabled: and(notBlocked, eq(links.status, 'disabled')),
-    blocked: isNotNull(links.blockedAt),
+    blocked: or(isNotNull(links.blockedAt), targetBlocked),
   };
   const filter = filters[state];
   if (filter !== undefined) {

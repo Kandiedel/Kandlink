@@ -502,6 +502,8 @@ export const de = {
       blockedTitle: 'Dieser Link ist gesperrt',
       blockedBody:
         'Wir haben ihn aus diesem Grund gesperrt: {reason}. Er führt nirgendwo mehr hin, wer ihn öffnet, sieht stattdessen einen Hinweis. Du kannst ihn weder ändern noch wieder aktivieren, aber löschen.',
+      targetBlockedBody:
+        'Wir haben die Domain, auf die er zeigt, wegen eines Regelverstoßes gesperrt. Der Link führt nirgendwo mehr hin, wer ihn öffnet, sieht stattdessen einen Hinweis. Du kannst ihn nicht ändern, aber löschen.',
     },
     edit: {
       title: '{code} bearbeiten',
@@ -775,6 +777,10 @@ export const de = {
       createdAt: 'Erstellt',
       blockedAt: 'Gesperrt seit',
       reason: 'Grund',
+      targetBlocked: 'Ziel-Domain',
+      targetBlockedBody:
+        'Die Domain der langen URL steht auf der Sperrliste, deshalb führt der Link nirgendwo hin.',
+      targetBlockedLink: 'Eintrag anzeigen',
     },
     block: {
       title: 'Diesen Link sperren',
@@ -835,6 +841,59 @@ export const de = {
       previous: 'Neuere Meldungen',
       next: 'Ältere Meldungen',
       page: 'Seite {page} von {pages}',
+    },
+    domains: {
+      title: 'Gesperrte Domains',
+      overviewLink: 'Gesperrte Domains',
+      overviewBody: 'Domains, auf die niemand verlinken darf, samt allen Subdomains.',
+      intro:
+        'Links auf diese Domains und ihre Subdomains kann niemand kürzen. Bestehende Links dorthin funktionieren innerhalb einer Minute nicht mehr und wieder, sobald die Domain entfernt ist.',
+      configured:
+        'Weitere Domains sind in der Serverkonfiguration gesperrt (LINK_BLOCKED_DOMAINS). Sie gelten ebenfalls, stehen aber nicht in dieser Liste.',
+      added:
+        'Die Domain steht auf der Liste. Bestehende Links dorthin funktionieren innerhalb einer Minute nicht mehr.',
+      removed:
+        'Die Domain ist von der Liste entfernt. Bestehende Links dorthin funktionieren innerhalb einer Minute wieder.',
+      add: {
+        title: 'Domain hinzufügen',
+        domain: 'Domain',
+        domainHint: 'Zum Beispiel example.com oder eine ganze URL. Subdomains sind eingeschlossen.',
+        reason: 'Grund',
+        submit: 'Domain sperren',
+        busy: 'Wird gesperrt',
+      },
+      search: {
+        label: 'Liste durchsuchen',
+        hint: 'Ein Teil einer Domain, oder ein Hostname, um den Eintrag zu finden, der ihn abdeckt.',
+        submit: 'Suchen',
+      },
+      list: {
+        title: 'Auf der Liste: {count}',
+        empty: 'Es steht keine Domain auf der Liste.',
+        noResults: 'Kein Eintrag passt zu deiner Suche.',
+        reason: 'Grund',
+        added: 'Hinzugefügt von {admin}',
+        note: 'Interne Notiz',
+        previous: 'Vorherige Domains',
+        next: 'Weitere Domains',
+      },
+      remove: {
+        open: '{domain} entfernen',
+        title: '{domain} entfernen?',
+        body: 'Links auf diese Domain lassen sich wieder anlegen, und bestehende funktionieren innerhalb einer Minute wieder.',
+        submit: 'Domain entfernen',
+        busy: 'Wird entfernt',
+        cancel: 'Gesperrte Domains',
+      },
+      errors: {
+        domainRequired: 'Gib eine Domain ein.',
+        domainInvalid: 'Gib eine Domain wie example.com ein.',
+        ownDomain: 'Diese Domain gehört zu diesem Dienst.',
+        exists: 'Diese Domain steht schon auf der Liste.',
+        limit: 'Die Liste ist voll. Entferne zuerst einen Eintrag.',
+        reason: 'Wähle einen Grund.',
+        noteTooLong: 'Verwende höchstens 1.000 Zeichen.',
+      },
     },
   },
   report: {

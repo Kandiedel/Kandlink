@@ -10,6 +10,8 @@ export interface LinkView {
   readonly state: LinkState;
   /** Why an admin blocked the link; `null` unless it is blocked. */
   readonly blockReason: LinkBlockReason | null;
+  /** Whether the domain of the target is on the blocklist; the link is blocked then, too. */
+  readonly targetBlocked: boolean;
   readonly expiresAt: string | null;
   readonly createdAt: string;
   /** The complete short link, for `href`. */

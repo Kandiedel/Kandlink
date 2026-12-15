@@ -39,6 +39,7 @@ export function toLinkView(link: Link, now = new Date()): LinkView {
     title: link.title,
     state: linkState(link, now),
     blockReason: link.blockReason,
+    targetBlocked: link.targetBlocked,
     expiresAt: link.expiresAt?.toISOString() ?? null,
     createdAt: link.createdAt.toISOString(),
     shortUrl: `${siteConfig.origins.shortLink}/${link.code}`,

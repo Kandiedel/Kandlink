@@ -9,6 +9,7 @@ import {
 } from '@kandlink/core';
 import {
   createApiKeyAuthRepository,
+  createBlockedDomainLookup,
   createClickStatisticsRepository,
   createDatabase,
   createLinkRepository,
@@ -39,7 +40,10 @@ const database = createDatabase({ url: config.databaseUrl, applicationName: 'api
 const valkey = connectValkey(process.env, logger);
 
 const links = createLinkService({
-  links: createLinkRepository(database.db),
+  links: createLinkRepository(database.db, {
+    configuredBlockedDomains: site.links.blockedDomains,
+  }),
+  listedDomains: createBlockedDomainLookup(database.db),
   policy: { ownHostnames: site.ownHostnames, blockedDomains: site.links.blockedDomains },
   extraReservedAliases: brandNames(site.brand),
   // The redirect service drops its cached copy of every changed code at once.

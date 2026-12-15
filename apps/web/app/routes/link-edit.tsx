@@ -37,7 +37,7 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
   const services = requireAuthServices(request, context);
   try {
     const link = await services.links.get(user, params.id);
-    if (link.blockedAt !== null) {
+    if (link.blockedAt !== null || link.targetBlocked) {
       // Nothing to edit; the link's page says why.
       throw redirect(`/links/${link.id}`);
     }

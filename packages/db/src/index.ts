@@ -14,6 +14,11 @@ export { provisionApiRole, provisionAppRole, provisionRedirectRole } from './pro
 export { createAccountDataRepository } from './repositories/account-data.ts';
 export { createApiKeyAuthRepository, createApiKeyRepository } from './repositories/api-keys.ts';
 export { createAbuseReportRepository } from './repositories/abuse-reports.ts';
+export {
+  createBlockedDomainLookup,
+  createBlockedDomainRepository,
+  createBlockedDomainSource,
+} from './repositories/blocked-domains.ts';
 export { createLinkModerationRepository } from './repositories/link-moderation.ts';
 export { createLinkRepository } from './repositories/links.ts';
 export { createMailOutboxRepository } from './repositories/mail-outbox.ts';
@@ -30,3 +35,4 @@ export * as schema from './schema/index.ts';
 export type { Database, DatabaseConnection, DatabaseOptions } from './client.ts';
 export type { DatabaseRole } from './errors.ts';
 export type { ClickAggregationEnv, MigrationEnv } from './env.ts';
+export type { LinkRepositoryOptions } from './repositories/links.ts';

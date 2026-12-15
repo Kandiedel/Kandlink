@@ -16,6 +16,8 @@ import {
 import { siteConfig } from '../lib/config.server.ts';
 import { formValue } from '../lib/forms.server.ts';
 import { useTranslator } from '../lib/i18n.ts';
+import { domainsHref } from '../lib/domain-list.ts';
+import { hostnameOf } from '../lib/domains.server.ts';
 import {
   codeFromInput,
   isValidationError,
@@ -72,6 +74,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
         link: toLinkView(link),
         owner: link.owner.username,
         blockedAt: link.blockedAt?.toISOString() ?? null,
+        // The host of the target, to look up the entry that covers it.
+        targetHost: hostnameOf(link.targetUrl),
         history: history.map((event) => ({
           id: event.id,
           action: event.action,
@@ -165,9 +169,14 @@ export default function Admin({ loaderData, actionData }: Route.ComponentProps) 
           {t('account.back')}
         </Link>
         <h1 className={formStyles.title}>{t('admin.title')}</h1>
-        <Link to="/admin/reports" className={cx(styles.action, 'text-action')}>
-          {t('admin.reports.overviewLink')}
-        </Link>
+        <div className={styles.reportActions}>
+          <Link to="/admin/reports" className={cx(styles.action, 'text-action')}>
+            {t('admin.reports.overviewLink')}
+          </Link>
+          <Link to="/admin/domains" className={cx(styles.action, 'text-action')}>
+            {t('admin.domains.overviewLink')}
+          </Link>
+        </div>
         {loaderData.done === null ? null : (
           <p role="status" className={formStyles.status}>
             {t(loaderData.done === 'blocked' ? 'admin.block.done' : 'admin.unblock.done')}
@@ -234,6 +243,22 @@ export default function Admin({ loaderData, actionData }: Route.ComponentProps) 
                   <LocalDateTime value={details.link.createdAt} />
                 </dd>
               </div>
+              {details.link.targetBlocked ? (
+                <div className={cx(styles.fact, styles.wide)}>
+                  <dt>{t('admin.link.targetBlocked')}</dt>
+                  <dd>
+                    {t('admin.link.targetBlockedBody')}{' '}
+                    {details.targetHost === null ? null : (
+                      <Link
+                        to={domainsHref({ search: details.targetHost })}
+                        className="text-action"
+                      >
+                        {t('admin.link.targetBlockedLink')}
+                      </Link>
+                    )}
+                  </dd>
+                </div>
+              ) : null}
               {details.blockedAt === null || details.link.blockReason === null ? null : (
                 <>
                   <div className={styles.fact}>
@@ -249,7 +274,7 @@ export default function Admin({ loaderData, actionData }: Route.ComponentProps) 
                 </>
               )}
             </dl>
-            {details.link.state === 'blocked' ? (
+            {details.blockedAt !== null ? (
               <Form method="post" className={formStyles.form} noValidate>
                 <h3 className={styles.formTitle}>{t('admin.unblock.title')}</h3>
                 <p className={formStyles.body}>{t('admin.unblock.body')}</p>

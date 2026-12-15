@@ -12,9 +12,18 @@ import {
   createApiKeyAuthRepository,
   createApiKeyRepository,
 } from '../src/repositories/api-keys.ts';
+import { createBlockedDomainLookup } from '../src/repositories/blocked-domains.ts';
 import { createClickStatisticsRepository } from '../src/repositories/click-statistics.ts';
 import { createLinkRepository } from '../src/repositories/links.ts';
-import { apiKeys, clicks, links, mailOutbox, retiredCodes, users } from '../src/schema/index.ts';
+import {
+  apiKeys,
+  blockedDomains,
+  clicks,
+  links,
+  mailOutbox,
+  retiredCodes,
+  users,
+} from '../src/schema/index.ts';
 
 import type { NewApiKey } from '@kandlink/core';
 
@@ -244,6 +253,21 @@ describe('API role', () => {
     expect(stored.clicks).toBe(0);
   });
 
+  it('sees which domains are listed, also for the links it reads', async () => {
+    const user = await createUser();
+    const domain = `${randomUUID().slice(0, 8)}.listed.example`;
+    await db.insert(blockedDomains).values({ domain, reason: 'spam', note: 'Internal' });
+    const [link] = await db
+      .insert(links)
+      .values({ userId: user.id, code: generateCode(), targetUrl: `https://www.${domain}/` })
+      .returning({ id: links.id });
+    expect(await createBlockedDomainLookup(api.db).isListed(`shop.${domain}`)).toBe(true);
+    expect(await createBlockedDomainLookup(api.db).isListed('unlisted.example')).toBe(false);
+    expect(await createLinkRepository(api.db).findOwned(user.id, link?.id ?? '')).toMatchObject({
+      targetBlocked: true,
+    });
+  });
+
   it('creates, changes and deletes links and retires their codes', async () => {
     const user = await createUser();
     const repository = createLinkRepository(api.db);
@@ -306,6 +330,9 @@ describe('API role', () => {
     ['lift a block', 'UPDATE links SET blocked_at = NULL, block_reason = NULL'],
     ['read the moderation history', 'SELECT 1 FROM link_moderation_events'],
     ['read abuse reports', 'SELECT 1 FROM abuse_reports'],
+    ['read why a domain is listed', 'SELECT reason, note, created_by FROM blocked_domains'],
+    ['list domains', "INSERT INTO blocked_domains (domain, reason) VALUES ('x.example', 'spam')"],
+    ['take domains off the list', 'DELETE FROM blocked_domains'],
     ['give retired codes free', 'DELETE FROM retired_codes'],
     ['change retired codes', "UPDATE retired_codes SET code = 'x'"],
     ['delete clicks', 'DELETE FROM clicks'],

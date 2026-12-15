@@ -499,6 +499,8 @@ export const en = {
       blockedTitle: 'This link is blocked',
       blockedBody:
         'We blocked it for this reason: {reason}. It no longer leads anywhere, and visitors see a notice instead. You cannot change or reactivate it, but you can delete it.',
+      targetBlockedBody:
+        'We blocked the domain it points to for breaking the rules. The link no longer leads anywhere, and visitors see a notice instead. You cannot change it, but you can delete it.',
     },
     edit: {
       title: 'Edit {code}',
@@ -772,6 +774,10 @@ export const en = {
       createdAt: 'Created',
       blockedAt: 'Blocked since',
       reason: 'Reason',
+      targetBlocked: 'Target domain',
+      targetBlockedBody:
+        'The domain of the long URL is on the blocklist, so the link leads nowhere.',
+      targetBlockedLink: 'Show the entry',
     },
     block: {
       title: 'Block this link',
@@ -832,6 +838,57 @@ export const en = {
       previous: 'Newer reports',
       next: 'Older reports',
       page: 'Page {page} of {pages}',
+    },
+    domains: {
+      title: 'Blocked domains',
+      overviewLink: 'Blocked domains',
+      overviewBody: 'Domains nobody may link to, with all their subdomains.',
+      intro:
+        'Nobody can shorten links to these domains or their subdomains. Existing links to them stop working within a minute and work again once the domain is removed.',
+      configured:
+        'More domains are blocked in the server configuration (LINK_BLOCKED_DOMAINS). They apply too, but are not listed here.',
+      added: 'The domain is on the list. Existing links to it stop working within a minute.',
+      removed: 'The domain is off the list. Existing links to it work again within a minute.',
+      add: {
+        title: 'Add a domain',
+        domain: 'Domain',
+        domainHint: 'For example example.com, or a whole URL. Subdomains are included.',
+        reason: 'Reason',
+        submit: 'Block domain',
+        busy: 'Blocking',
+      },
+      search: {
+        label: 'Search the list',
+        hint: 'Part of a domain, or a host name to find the entry that covers it.',
+        submit: 'Search',
+      },
+      list: {
+        title: 'On the list: {count}',
+        empty: 'No domains are on the list.',
+        noResults: 'No entry matches your search.',
+        reason: 'Reason',
+        added: 'Added by {admin}',
+        note: 'Internal note',
+        previous: 'Previous domains',
+        next: 'More domains',
+      },
+      remove: {
+        open: 'Remove {domain}',
+        title: 'Remove {domain}?',
+        body: 'Links to this domain can be created again, and existing ones work again within a minute.',
+        submit: 'Remove domain',
+        busy: 'Removing',
+        cancel: 'Blocked domains',
+      },
+      errors: {
+        domainRequired: 'Enter a domain.',
+        domainInvalid: 'Enter a domain like example.com.',
+        ownDomain: 'This domain belongs to this service.',
+        exists: 'This domain is already on the list.',
+        limit: 'The list is full. Remove an entry first.',
+        reason: 'Choose a reason.',
+        noteTooLong: 'Use at most 1,000 characters.',
+      },
     },
   },
   report: {

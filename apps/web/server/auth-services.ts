@@ -3,6 +3,7 @@ import {
   createAccountDataService,
   createAccountService,
   createApiKeyService,
+  createBlockedDomainService,
   createEmailChangeService,
   createEmailVerificationService,
   createLinkModerationService,
@@ -17,6 +18,8 @@ import {
   createAbuseReportRepository,
   createAccountDataRepository,
   createApiKeyRepository,
+  createBlockedDomainLookup,
+  createBlockedDomainRepository,
   createDatabase,
   createClickStatisticsRepository,
   createLinkModerationRepository,
@@ -85,7 +88,9 @@ export function createAppAuthServices({
   const users = createUserRepository(connection.db);
   const tokens = createUserTokenRepository(connection.db);
   const emailChanges = createPendingEmailChangeRepository(connection.db);
-  const linkRepository = createLinkRepository(connection.db);
+  // Links whose target is on the configured list count as blocked, like the listed ones.
+  const blocklist = { configuredBlockedDomains: site.links.blockedDomains };
+  const linkRepository = createLinkRepository(connection.db, blocklist);
   const reportRepository = createAbuseReportRepository(connection.db);
   const mail = createAppMail({
     env,
@@ -126,13 +131,14 @@ export function createAppAuthServices({
   };
   const links = createLinkService({
     links: linkRepository,
+    listedDomains: createBlockedDomainLookup(connection.db),
     policy: { ownHostnames: site.ownHostnames, blockedDomains: site.links.blockedDomains },
     extraReservedAliases: brandNames(site.brand),
     cache: linkCache,
     onCacheError: onLinkCacheError,
   });
   const moderation = createLinkModerationService({
-    moderation: createLinkModerationRepository(connection.db),
+    moderation: createLinkModerationRepository(connection.db, blocklist),
     mail: mail.queue,
     cache: linkCache,
     onCacheError: onLinkCacheError,
@@ -141,6 +147,10 @@ export function createAppAuthServices({
     reports: reportRepository,
     mail: mail.queue,
     notifyOperators: site.mail.abuseReportAddress !== null,
+  });
+  const domains = createBlockedDomainService({
+    domains: createBlockedDomainRepository(connection.db),
+    ownHostnames: site.ownHostnames,
   });
   const statistics = createLinkStatisticsService({
     links,
@@ -184,6 +194,7 @@ export function createAppAuthServices({
       statistics,
       moderation,
       reports,
+      domains,
     },
     mailWorker: mail.worker,
     close: () => connection.close(),

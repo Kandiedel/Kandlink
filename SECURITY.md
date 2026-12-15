@@ -44,7 +44,8 @@ finalized in the last project step. It will document, mapped to OWASP ASVS:
   migration history). Provisioning refuses an app role with elevated attributes.
 - The redirect service has a third role (`kandlink_redirect`) that may only `SELECT` the
   columns `id`, `code`, `target_url`, `status`, `expires_at` and `blocked_at` of `links`
-  (not the reason of a block) and `INSERT`
+  (not the reason of a block), the column `domain` of `blocked_domains` (not who listed it
+  or why) and `INSERT`
   clicks: no owner, no title, no other table, no reading, changing or deleting clicks.
   Provisioning revokes every other privilege on each run, so the role always has exactly
   these rights. Covered by integration tests.
@@ -388,9 +389,9 @@ a root middleware, so no action can opt out:
   rejected. Input without a scheme gets `https://`.
 - **No redirect loops:** links to the own domains (site, `www`, app, API, short links)
   are rejected.
-- **Blocklist:** host names from `LINK_BLOCKED_DOMAINS` (validated at startup) are
-  rejected together with all of their subdomains. A database blocklist follows with
-  abuse prevention.
+- **Blocklist:** host names from `LINK_BLOCKED_DOMAINS` (validated at startup) and the
+  domains admins listed in `blocked_domains` are rejected together with all of their
+  subdomains. The same lists also stop existing links (see "Moderation").
 - **Short codes:** 7 characters from `crypto.randomInt` over a 57-character alphabet
   without look-alikes (`0 O 1 l I`). Uniqueness is enforced by a unique index; on a
   collision a new code is drawn, up to 5 times.
@@ -468,6 +469,18 @@ a root middleware, so no action can opt out:
   20 per hour; further ones are dropped, the reports stay in the admin area. The address is
   read from the configuration when the mail is sent, not stored with it. Reports are logged
   with code, category and outcome and the truncated client address, never the description.
+- **Blocked domains:** `/admin/domains` is checked like `/admin` (404 for everyone else),
+  removing an entry asks first. A domain is stored the way the `URL` parser writes hosts
+  (lower case, punycode, no trailing dot), checked again by the table; single names, IP
+  addresses and the own domains (and the domains above them) are refused, and the list
+  holds at most 10,000 entries. An entry blocks no link by itself: every read works out
+  whether a link's target host or a domain above it is listed (configured or stored), so
+  the dashboard, the API and the admin area show such links as blocked and refuse every
+  change but deletion, and removing the entry lifts that at once. The redirect service
+  keeps the whole list in memory and reads it every 60 seconds, after its link cache, so
+  cached links stop too; when the database cannot be read it keeps the last list (at start:
+  the configured one) and logs a warning. The note is internal and never logged; adding
+  and removing are logged with admin ID, domain and reason.
 
 ### Redirect service (in place)
 
@@ -522,8 +535,9 @@ same-origin` and, over https, HSTS. Errors never contain internal details.
   `id`, `user_id`, `key_hash`, `scopes`, `last_used_at` and `revoked_at` of `api_keys`
   and change only `last_used_at`, create, change and delete links (never their code,
   owner or block, so a key cannot lift a block), read and add `retired_codes` (never remove them), and read `clicks`,
-  `link_daily_stats` and `link_daily_breakdowns`. Sessions, tokens, pending email changes and mails are out of
-  reach. Provisioning revokes every other privilege on each run; integration tests check
+  `link_daily_stats` and `link_daily_breakdowns`, and `domain` of `blocked_domains` (never
+  who listed it or why, and never changing the list). Sessions, tokens, pending email
+  changes and mails are out of reach. Provisioning revokes every other privilege on each run; integration tests check
   both what the role can and what it cannot do.
 - **Input:** query parameters are validated strictly (a parameter given twice or out of
   range is a 400 that names it) instead of falling back to defaults. Bodies are read only

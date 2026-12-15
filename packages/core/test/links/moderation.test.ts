@@ -45,6 +45,7 @@ async function setup() {
   );
   const linkService = createLinkService({
     links,
+    listedDomains: links,
     cache,
     policy: { ownHostnames: ['short.example'], blockedDomains: [] },
     now,

@@ -19,6 +19,9 @@ export const mailDirectory = fileURLToPath(new URL('../.mail/', import.meta.url)
 /** Gets a notice about every stored abuse report (`ABUSE_REPORT_EMAIL`). */
 export const abuseReportAddress = 'abuse@e2e.localhost';
 
+/** Where the global setup leaves the database of the run for the test workers. */
+export const e2eDatabaseUrlVariable = 'KANDLINK_E2E_DATABASE_URL';
+
 /** Configuration of the app server, apart from the generated secrets and service URLs. */
 export const appEnvironment = {
   NODE_ENV: 'test',

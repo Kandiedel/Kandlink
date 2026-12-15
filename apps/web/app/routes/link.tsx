@@ -65,18 +65,20 @@ export default function LinkPage({ loaderData }: Route.ComponentProps) {
             {t('links.page.saved')}
           </p>
         ) : null}
-        {link.blockReason === null ? null : (
+        {link.blockReason !== null || link.targetBlocked ? (
           <section className={styles.blocked} aria-labelledby="blocked-title">
             <h2 id="blocked-title" className={styles.sectionTitle}>
               {t('links.page.blockedTitle')}
             </h2>
             <p>
-              {t('links.page.blockedBody', {
-                reason: t(`links.blockReasons.${link.blockReason}`),
-              })}
+              {link.blockReason === null
+                ? t('links.page.targetBlockedBody')
+                : t('links.page.blockedBody', {
+                    reason: t(`links.blockReasons.${link.blockReason}`),
+                  })}
             </p>
           </section>
-        )}
+        ) : null}
         <LinkTicket link={link} />
         <div className={styles.actions}>
           <CopyButton link={link} />

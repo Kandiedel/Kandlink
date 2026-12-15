@@ -26,7 +26,7 @@ export type TargetUrlResult =
   | { readonly ok: false; readonly error: TargetUrlError };
 
 /** A name of at least two labels whose last label (the TLD) is not all digits. */
-const publicHostnamePattern =
+export const publicHostnamePattern =
   /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})$/;
 
 /** Addresses typed without a scheme ("example.com/page") are taken as https. */
@@ -78,6 +78,6 @@ export function checkTargetUrl(input: string, policy: TargetUrlPolicy): TargetUr
 }
 
 /** Whether `hostname` is one of `domains` or a subdomain of one. */
-function matchesAny(hostname: string, domains: readonly string[]): boolean {
+export function matchesAny(hostname: string, domains: readonly string[]): boolean {
   return domains.some((domain) => hostname === domain || hostname.endsWith(`.${domain}`));
 }

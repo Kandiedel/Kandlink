@@ -2,8 +2,10 @@
 // Content Security Policy violations and uncaught errors in the page.
 import { randomBytes } from 'node:crypto';
 
+import { createDatabase, setUserRole } from '@kandlink/db';
 import { test as base, expect } from '@playwright/test';
 
+import { e2eDatabaseUrlVariable } from './support/environment.ts';
 import { mailsTo } from './support/mail.ts';
 
 import type { Page } from '@playwright/test';
@@ -98,4 +100,21 @@ export async function signInConfirmed(page: Page, account: NewAccount): Promise<
   await page.goto('/login');
   await signIn(page, account.username, account.password);
   await expect(page.getByRole('heading', { level: 1, name: 'Links' })).toBeVisible();
+}
+
+/**
+ * Makes the account an admin, like `pnpm admin:grant` does: the role is only ever given on
+ * the server, never through the app.
+ */
+export async function grantAdmin(username: string): Promise<void> {
+  const url = process.env[e2eDatabaseUrlVariable];
+  if (url === undefined) {
+    throw new Error(`${e2eDatabaseUrlVariable} is not set; run the tests with \`pnpm test:e2e\``);
+  }
+  const connection = createDatabase({ url, applicationName: 'e2e', maxConnections: 1 });
+  try {
+    expect(await setUserRole(connection.db, username, 'admin')).not.toBe('notFound');
+  } finally {
+    await connection.close();
+  }
 }

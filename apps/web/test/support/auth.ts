@@ -3,6 +3,7 @@ import {
   createAccountDataService,
   createAccountService,
   createApiKeyService,
+  createBlockedDomainService,
   createEmailChangeService,
   createEmailVerificationService,
   createLinkModerationService,
@@ -17,6 +18,7 @@ import {
   InMemoryAbuseReports,
   InMemoryAccountData,
   InMemoryApiKeys,
+  InMemoryBlockedDomains,
   InMemoryClickStatistics,
   InMemoryLinkCache,
   InMemoryLinkModeration,
@@ -43,6 +45,7 @@ export interface TestAuth {
   readonly linkCache: InMemoryLinkCache;
   readonly apiKeys: InMemoryApiKeys;
   readonly reports: InMemoryAbuseReports;
+  readonly domains: InMemoryBlockedDomains;
 }
 
 /** The real account, session and link services on in-memory storage, with fast hashing. */
@@ -60,9 +63,11 @@ export function createTestAuth(
   const apiKeys = new InMemoryApiKeys();
   const usernameOf = (id: string) => users.rows.find((row) => row.id === id)?.username ?? null;
   const reports = new InMemoryAbuseReports(links, usernameOf);
+  const domains = new InMemoryBlockedDomains(links, usernameOf);
   const sessionService = createSessionService({ sessions });
   const linkService = createLinkService({
     links,
+    listedDomains: links,
     policy: {
       ownHostnames: ['brand.localhost', 'app.brand.localhost', 'short.localhost'],
       blockedDomains: ['blocked.example'],
@@ -80,6 +85,7 @@ export function createTestAuth(
     linkCache,
     apiKeys,
     reports,
+    domains,
     services: {
       apiKeys: createApiKeyService({ keys: apiKeys, mail, prefix: 'tb' }),
       accounts: createAccountService({
@@ -130,6 +136,10 @@ export function createTestAuth(
         cache: linkCache,
       }),
       reports: createAbuseReportService({ reports, mail, notifyOperators: true }),
+      domains: createBlockedDomainService({
+        domains,
+        ownHostnames: ['brand.localhost', 'app.brand.localhost', 'short.localhost'],
+      }),
     },
   };
 }
