@@ -87,7 +87,8 @@ finalized in the last project step. It will document, mapped to OWASP ASVS:
   database. Sessions end after 7 days without use and after 30 days in any case; activity
   is recorded at most every 5 minutes. Signing in ends the session the visitor had before
   (no fixation). All sessions of a user can be ended at once, which password changes use.
-  Expired sessions are deleted when they are presented.
+  Expired sessions are deleted when they are presented, the rest by the daily cleanup
+  (see "Cleanup").
 - **Session cookie (web app):** `__Host-session` over https (Secure, host-only, `Path=/`,
   HttpOnly, SameSite=Lax), with the absolute expiry of the session. Unknown or expired
   session cookies are removed. Signing out deletes the session on the server and the
@@ -205,6 +206,13 @@ finalized in the last project step. It will document, mapped to OWASP ASVS:
   sessions, username changes, the steps of email changes, created and revoked API keys,
   data exports and account deletions are logged with the user ID; failed sign-ins and reset requests with the truncated client address only. Email addresses, usernames entered at
   sign-in and passwords are never logged.
+- **Cleanup:** `pnpm jobs:cleanup` runs once a day as the app role and deletes email
+  changes that were not confirmed in time together with their links, sessions that
+  expired or were idle longer than the idle timeout (7 days), email links that expired or
+  were used, and abuse reports resolved more than 90 days ago. It deletes in batches of
+  1,000 rows and skips rows locked by a request or by another run (`FOR UPDATE SKIP
+LOCKED`), checking the condition again when it deletes, so overlapping runs are safe and
+  never block sign-ins. It logs only the number of deleted rows per kind.
 
 ### Logging (in place)
 
@@ -463,7 +471,8 @@ a root middleware, so no action can opt out:
 - **Reports for admins:** `/admin/reports` is checked like `/admin` (404 for everyone
   else). The description is shown as text, never as markup. Reports outlive a deleted link
   or admin account (the reference is set to `NULL`, the code is kept). Neither the redirect
-  nor the API role can read them.
+  nor the API role can read them. Resolved reports are deleted 90 days after they were
+  resolved (see "Cleanup"); open ones stay until an admin resolves them.
 - **Mail about reports:** with `ABUSE_REPORT_EMAIL` set, every stored report sends a short
   mail to that address with the short link and the category, never the description. At most
   20 per hour; further ones are dropped, the reports stay in the admin area. The address is

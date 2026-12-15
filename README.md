@@ -59,6 +59,11 @@ after a schema change in `packages/db/src/schema`.
 into daily aggregates and removes them. Production runs it once a day; it is safe to run
 more often or on several hosts at once.
 
+`pnpm jobs:cleanup` deletes what has run out: email changes that were not confirmed in time
+(with their links), sessions that expired or were idle longer than the idle timeout, email
+links that expired or were used, and abuse reports resolved more than 90 days ago.
+Production runs it once a day; it is safe to run more often or on several hosts at once.
+
 ### Troubleshooting
 
 **`password authentication failed for user "kandlink_owner"`**: the postgres image applies

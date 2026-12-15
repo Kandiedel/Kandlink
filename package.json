@@ -18,6 +18,7 @@
     "db:provision": "node --env-file=.env packages/db/scripts/provision-app-role.ts",
     "db:seed": "node --env-file=.env packages/db/scripts/seed.ts",
     "jobs:aggregate-clicks": "node --env-file=.env packages/db/scripts/aggregate-clicks.ts",
+    "jobs:cleanup": "node --env-file=.env packages/db/scripts/cleanup.ts",
     "dev": "pnpm --parallel --filter @kandlink/web --filter @kandlink/redirect --filter @kandlink/api dev",
     "dev:api": "pnpm --filter @kandlink/api dev",
     "dev:web": "pnpm --filter @kandlink/web dev",

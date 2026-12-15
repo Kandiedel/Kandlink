@@ -23,6 +23,7 @@ export { createLinkModerationRepository } from './repositories/link-moderation.t
 export { createLinkRepository } from './repositories/links.ts';
 export { createMailOutboxRepository } from './repositories/mail-outbox.ts';
 export { createPendingEmailChangeRepository } from './repositories/pending-email-changes.ts';
+export { createCleanup } from './repositories/cleanup.ts';
 export { createClickAggregator } from './repositories/click-aggregation.ts';
 export { createClickStatisticsRepository } from './repositories/click-statistics.ts';
 export { createClickWriter } from './repositories/clicks.ts';

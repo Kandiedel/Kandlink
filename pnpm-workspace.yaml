@@ -45,3 +45,5 @@ overrides:
   # with a vulnerable minimatch. Both newer versions keep the APIs these packages use.
   '@esbuild-kit/core-utils>esbuild': 0.25.12
   'archiver-utils>glob': 14.0.9
+patchedDependencies:
+  '@react-router/dev': patches/@react-router__dev.patch

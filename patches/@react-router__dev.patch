@@ -1,0 +1,13 @@
+diff --git a/dist/typegen-BimEM3VY.js b/dist/typegen-BimEM3VY.js
+index 4dd509a32a18eac7f7192df6398f2ad4f58e2028..8a6103b868cd17d4fb611a2ff9f147bd6abb470c 100644
+--- a/dist/typegen-BimEM3VY.js
++++ b/dist/typegen-BimEM3VY.js	
+@@ -845,7 +845,7 @@ function createLock(lockPath, { timeoutMs = 3e4 } = {}) {
+ 			try {
+ 				fd = await fs$1.open(lockPath, "wx");
+ 			} catch (error) {
+-				if (error.code !== "EEXIST") throw error;
++				if (error.code !== "EEXIST" && error.code !== "EPERM") throw error;
+ 				let remaining = deadline - performance.now();
+ 				if (remaining <= 0) throw new Error(`Timed out waiting for the typegen lock at ${lockPath}. Stop other react-router dev/typegen processes. If no typegen process is running, remove the lock file and try again.`);
+ 				await new Promise((resolve) => setTimeout(resolve, Math.min(50, remaining)));
