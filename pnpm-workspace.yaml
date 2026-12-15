@@ -24,15 +24,15 @@ allowBuilds:
 
 # Versions shared by several workspace packages are defined once.
 catalog:
-  '@types/node': 26.6.11
-  '@types/react': 19.3.3
+  '@types/node': 26.6.12
+  '@types/react': 19.3.4
   '@types/react-dom': 19.3.0
   pino: 10.4.0
   react: 19.3.1
   react-dom: 19.3.1
-  eslint: 10.16.0
+  eslint: 10.17.0
   typescript: 6.0.3
-  vite: 8.4.2
+  vite: 8.4.3
   vitest: 5.1.2
   zod: 4.6.7
 
