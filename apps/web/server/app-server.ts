@@ -1,31 +1,27 @@
 import { resolveClientAddress } from '@kandlink/server';
-import { createRequestListener } from '@remix-run/node-fetch-server';
-import { createRequestHandler, RouterContextProvider } from 'react-router';
-
-import {
-  applyBaseSecurityHeaders,
-  resourceContentSecurityPolicy,
-} from '../app/lib/security-headers.server.ts';
+import { createBodyLimit } from '@kandlink/server/http';
+import { createReactRouterListener } from '@kandlink/server/react-router';
+import { RouterContextProvider } from 'react-router';
 
 import { appContextsOf } from './build.ts';
-import { plainResponse, rejectOversizedBody } from './request-limits.ts';
 
-import type { StaticFileHandler } from './static-files.ts';
 import type { AuthServices } from '../app/lib/session.server.ts';
 import type { RateLimiter } from '@kandlink/rate-limit';
-import type { ClientAddress } from '@remix-run/node-fetch-server';
+import type { StaticFileHandler } from '@kandlink/server/http';
 import type { RequestListener } from 'node:http';
 import type { ServerBuild } from 'react-router';
+
+/**
+ * Largest request body the app accepts. Its forms send a few hundred bytes; long target
+ * URLs stay far below this.
+ */
+export const maxRequestBodyBytes = 64 * 1024;
 
 export interface AppServerOptions {
   /** Loads the server build: once in production, per request in development (hot reload). */
   readonly loadBuild: () => Promise<ServerBuild>;
   readonly mode: 'development' | 'production';
-  /**
-   * The app's public origin (`APP_ORIGIN`). Every request URL is built from it, whatever
-   * the `Host` header says, so links, redirects and React Router's own origin check always
-   * see the public https address even behind a reverse proxy.
-   */
+  /** The app's public origin (`APP_ORIGIN`), see `ReactRouterListenerOptions.origin`. */
   readonly origin: string;
   /** `TRUST_PROXY_HOPS`, see `resolveClientAddress`. */
   readonly trustedHops: number;
@@ -41,31 +37,18 @@ export interface AppServerOptions {
 
 /**
  * The app's HTTP entry point: body size limit, static files, client address and rate
- * limiter, then React Router. Every response, including the plain ones produced below
- * React Router, leaves with the security headers.
+ * limiter, then React Router, with the security headers on every response.
  */
 export function createAppRequestListener(options: AppServerOptions): RequestListener {
-  const { host, protocol } = new URL(options.origin);
-  const https = protocol === 'https:';
-  const handleRequest = createRequestHandler(options.loadBuild, options.mode);
-
-  return createRequestListener(
-    async (request: Request, client: ClientAddress) => {
-      const response =
-        rejectOversizedBody(request) ??
-        options.staticFiles?.(request) ??
-        (await handleRequest(request, await createLoadContext(options, request, client.address)));
-      return withSecurityHeaders(response, https);
-    },
-    {
-      host,
-      protocol,
-      onError(error) {
-        options.onError(error);
-        return withSecurityHeaders(plainResponse(500, 'Internal Server Error'), https);
-      },
-    },
-  );
+  return createReactRouterListener({
+    loadBuild: options.loadBuild,
+    mode: options.mode,
+    origin: options.origin,
+    bodyLimit: createBodyLimit(maxRequestBodyBytes),
+    staticFiles: options.staticFiles,
+    createContext: (request, socketAddress) => createLoadContext(options, request, socketAddress),
+    onError: options.onError,
+  });
 }
 
 export async function createLoadContext(
@@ -84,18 +67,4 @@ export async function createLoadContext(
   context.set(contexts.rateLimiter, options.rateLimiter);
   context.set(contexts.authServices, options.authServices);
   return context;
-}
-
-/** Responses of the app already carry its page policy; everything else gets the strict one. */
-function withSecurityHeaders(response: Response, https: boolean): Response {
-  const headers = new Headers(response.headers);
-  if (!headers.has('content-security-policy')) {
-    headers.set('Content-Security-Policy', resourceContentSecurityPolicy);
-  }
-  applyBaseSecurityHeaders(headers, { https });
-  return new Response(response.body, {
-    status: response.status,
-    statusText: response.statusText,
-    headers,
-  });
 }

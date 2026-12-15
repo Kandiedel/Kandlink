@@ -1,0 +1,99 @@
+import '@kandlink/ui/styles.css';
+
+import { resolvePreferences } from '@kandlink/i18n';
+import { brandAssetPaths } from '@kandlink/site-config/brand-assets';
+import { colors } from '@kandlink/ui';
+import { Links, Meta, Outlet, Scripts, ScrollRestoration, useRouteLoaderData } from 'react-router';
+
+import { ErrorPage } from './components/ErrorPage.tsx';
+import { errorBrandName, errorView } from './lib/errors.ts';
+
+import { usePreferences } from './lib/i18n.ts';
+import { originCheckMiddleware } from './lib/origin-check.server.ts';
+import { securityHeadersMiddleware } from './lib/security.server.ts';
+import { siteData } from './lib/site.server.ts';
+
+import type { Route } from './+types/root';
+import type { Theme } from '@kandlink/i18n';
+import type { ReactNode } from 'react';
+
+/**
+ * Runs for every request, in this order: security headers and the CSP nonce (outermost, so
+ * even refused requests get them), then the origin check for state-changing requests.
+ */
+export const middleware: Route.MiddlewareFunction[] = [
+  securityHeadersMiddleware,
+  originCheckMiddleware,
+];
+
+export function loader({ request }: Route.LoaderArgs) {
+  return {
+    preferences: resolvePreferences(request.headers),
+    brandName: siteData.brandName,
+    site: siteData,
+  };
+}
+
+export const links: Route.LinksFunction = () => [
+  { rel: 'icon', href: brandAssetPaths.faviconIco, sizes: '32x32' },
+  { rel: 'icon', href: brandAssetPaths.faviconSvg, type: 'image/svg+xml' },
+  { rel: 'apple-touch-icon', href: brandAssetPaths.appleTouchIcon },
+];
+
+/**
+ * The document shell. `lang` and `data-theme` come from the request's cookies, so the very
+ * first paint already has the right language and colours: no script, no flash. The theme
+ * `system` is resolved by the stylesheet through `prefers-color-scheme`.
+ */
+export function Layout({ children }: { readonly children: ReactNode }) {
+  const { locale, theme } = usePreferences();
+  return (
+    <html lang={locale} data-theme={theme}>
+      <head>
+        <meta charSet="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <ColorSchemeMeta theme={theme} />
+        <Meta />
+        <Links />
+      </head>
+      <body>
+        {children}
+        <ScrollRestoration />
+        <Scripts />
+      </body>
+    </html>
+  );
+}
+
+/** Tells the browser which colours to use for its own UI (scrollbars, address bar). */
+function ColorSchemeMeta({ theme }: { readonly theme: Theme }) {
+  if (theme === 'system') {
+    return (
+      <>
+        <meta name="color-scheme" content="dark light" />
+        <meta name="theme-color" content={colors.dark.bg} media="(prefers-color-scheme: dark)" />
+        <meta name="theme-color" content={colors.light.bg} media="(prefers-color-scheme: light)" />
+      </>
+    );
+  }
+  return (
+    <>
+      <meta name="color-scheme" content={theme} />
+      <meta name="theme-color" content={colors[theme].bg} />
+    </>
+  );
+}
+
+export default function App() {
+  return <Outlet />;
+}
+
+/**
+ * Error page for every route: unknown URLs (the catch-all route throws a 404), refused
+ * requests and failed loaders or actions. It never shows error details; unexpected errors
+ * are logged by `handleError` in entry.server.tsx.
+ */
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  const brandName = useRouteLoaderData<typeof loader>('root')?.brandName ?? errorBrandName(error);
+  return <ErrorPage {...errorView(error)} brandName={brandName} />;
+}

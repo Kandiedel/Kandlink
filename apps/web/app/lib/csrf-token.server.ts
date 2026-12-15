@@ -48,26 +48,6 @@ export function verifyCsrfToken(
   return timingSafeEqual(Buffer.from(expected), Buffer.from(token));
 }
 
-export type OriginCheckResult = 'ok' | 'cross-origin-fetch' | 'foreign-origin';
-
-/**
- * First layer: the browser's own statement about where a request comes from.
- * `Sec-Fetch-Site` must be `same-origin` and `Origin` must be the app's origin. Browsers
- * send at least one of them on every POST; when both are missing (non-browser clients),
- * the token check alone decides.
- */
-export function checkRequestOrigin(headers: Headers, appOrigin: string): OriginCheckResult {
-  const fetchSite = headers.get('sec-fetch-site');
-  if (fetchSite !== null && fetchSite !== 'same-origin') {
-    return 'cross-origin-fetch';
-  }
-  const origin = headers.get('origin');
-  if (origin !== null && origin !== appOrigin) {
-    return 'foreign-origin';
-  }
-  return 'ok';
-}
-
 /**
  * The `__Host-` prefix makes the browser reject the cookie unless it is Secure, host-only
  * and set for `/`, so no subdomain can overwrite it. Browsers only accept the prefix over

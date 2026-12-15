@@ -128,6 +128,10 @@ test.describe('email address and username', () => {
     const verify = await linkFrom(account.email, `Confirm your email address for ${brandName}`);
     await page.goto(verify);
     await page.getByRole('button', { name: 'Confirm email address' }).click();
+    // Wait for the confirmation: leaving the page earlier can cancel the request.
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Email address confirmed' }),
+    ).toBeVisible();
     await page.goto('/login');
     await signIn(page, account.username, account.password);
     await expect(page.getByRole('heading', { level: 1, name: 'Links' })).toBeVisible();
@@ -244,6 +248,10 @@ test.describe('API keys', () => {
     const verify = await linkFrom(account.email, `Confirm your email address for ${brandName}`);
     await page.goto(verify);
     await page.getByRole('button', { name: 'Confirm email address' }).click();
+    // Wait for the confirmation: leaving the page earlier can cancel the request.
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Email address confirmed' }),
+    ).toBeVisible();
     await page.goto('/login');
     await signIn(page, account.username, account.password);
     await expect(page.getByRole('heading', { level: 1, name: 'Links' })).toBeVisible();

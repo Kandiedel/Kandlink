@@ -4,7 +4,7 @@ import {
   applySecurityHeaders,
   contentSecurityPolicy,
   createNonce,
-} from '../app/lib/security-headers.server.ts';
+} from '../../src/http/security-headers.ts';
 
 const production = { nonce: 'abc123', https: true, development: false };
 
@@ -44,6 +44,27 @@ describe('contentSecurityPolicy (production)', () => {
     expect(policy.has('upgrade-insecure-requests')).toBe(true);
     const http = directives(contentSecurityPolicy({ ...production, https: false }));
     expect(http.has('upgrade-insecure-requests')).toBe(false);
+  });
+});
+
+describe('contentSecurityPolicy (form targets)', () => {
+  it('adds the listed origins to form-action and nothing else', () => {
+    const policy = directives(
+      contentSecurityPolicy({ ...production, formActions: ['https://app.example.test'] }),
+    );
+    expect(policy.get('form-action')).toBe("'self' https://app.example.test");
+    expect(policy.get('default-src')).toBe("'self'");
+  });
+
+  it('refuses anything that is not a bare http(s) origin', () => {
+    for (const formAction of [
+      'https://app.example.test/login',
+      'https://app.example.test; script-src *',
+      'javascript:alert(1)',
+      'https://*.example.test',
+    ]) {
+      expect(() => contentSecurityPolicy({ ...production, formActions: [formAction] })).toThrow();
+    }
   });
 });
 

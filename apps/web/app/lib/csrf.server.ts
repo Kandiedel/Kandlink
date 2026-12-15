@@ -1,4 +1,5 @@
 import { readCookie } from '@kandlink/i18n';
+import { checkRequestOrigin } from '@kandlink/server/http';
 import { InvalidEnvironmentError, parseEnv, requiredString } from '@kandlink/site-config';
 import { createContext } from 'react-router';
 import { z } from 'zod';
@@ -7,7 +8,6 @@ import { clientAddressContext } from './client-address.ts';
 import { siteConfig } from './config.server.ts';
 import { csrfFieldName } from './csrf.ts';
 import {
-  checkRequestOrigin,
   createCsrfSeed,
   createCsrfToken,
   csrfCookieName,

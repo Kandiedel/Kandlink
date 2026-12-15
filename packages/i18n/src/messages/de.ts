@@ -939,4 +939,34 @@ export const de = {
       },
     },
   },
+  site: {
+    description:
+      '{brand} kürzt lange Webadressen zu kurzen Links und zählt ihre Aufrufe, ohne Menschen zu verfolgen.',
+    header: {
+      home: 'Startseite von {brand}',
+      signIn: 'Anmelden',
+    },
+    footer: {
+      label: 'Website',
+      docs: 'Docs',
+      privacy: 'Datenschutz',
+      imprint: 'Impressum',
+      api: 'API',
+      // English in every language: the parent brand's tagline (docs/design.md, Logo).
+      parent: 'a {parent} product',
+    },
+    home: {
+      title: 'Kurze Links, gezählt ohne Tracking',
+      lead: 'Füge eine lange Adresse ein und erhalte einen kurzen Link zum Teilen. Sieh, wie oft er geöffnet wird, ohne Cookies und ohne Profile der Menschen, die klicken.',
+      signUp: 'Konto anlegen',
+      signIn: 'Anmelden',
+    },
+    legal: {
+      templateTitle: 'Vorlage',
+      templateNotice:
+        'Diese Seite ist eine Vorlage. Wer diese Website betreibt, muss sie vor dem Start vervollständigen, prüfen und an die eigene Situation anpassen. Sie ist keine Rechtsberatung.',
+      placeholder: 'zu ergänzen',
+      lastUpdated: 'Stand',
+    },
+  },
 } as const satisfies CatalogShape<typeof en>;

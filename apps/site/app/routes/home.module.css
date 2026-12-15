@@ -1,0 +1,25 @@
+.intro {
+  display: grid;
+  gap: var(--space-6);
+  justify-items: start;
+  max-width: 52rem;
+}
+
+.title {
+  font-size: var(--text-display-size);
+  line-height: var(--text-display-line-height);
+  letter-spacing: var(--text-display-tracking);
+}
+
+.lead {
+  max-width: 40rem;
+  color: var(--color-text-2);
+  font-size: var(--text-body-lg-size);
+  line-height: var(--text-body-lg-line-height);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}

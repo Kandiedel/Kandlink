@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import { vi } from 'vitest';
 
-import { isServerBuild } from '../../server/build.ts';
+import { isServerBuild } from '@kandlink/server/react-router';
 
 import type { ServerBuild } from 'react-router';
 

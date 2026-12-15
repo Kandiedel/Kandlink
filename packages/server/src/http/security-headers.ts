@@ -10,6 +10,11 @@ export interface SecurityHeaderOptions {
    * talks to the browser over a WebSocket for hot reloading; production never needs either.
    */
   readonly development: boolean;
+  /**
+   * Origins outside the app that its forms may submit to, e.g. the web app's origin for a
+   * form on the product website. Empty by default: forms post to the app itself only.
+   */
+  readonly formActions?: readonly string[] | undefined;
 }
 
 export function createNonce(): string {
@@ -18,12 +23,14 @@ export function createNonce(): string {
 
 /**
  * A strict policy: only same-origin resources, scripts only with the request's nonce, no
- * inline styles, no plugins, no framing and no foreign form targets.
+ * inline styles, no plugins, no framing and no form targets but the app itself and the
+ * origins listed in `formActions`.
  */
 export function contentSecurityPolicy({
   nonce,
   https,
   development,
+  formActions = [],
 }: SecurityHeaderOptions): string {
   const directives: Record<string, readonly string[]> = {
     'default-src': ["'self'"],
@@ -33,7 +40,7 @@ export function contentSecurityPolicy({
     'font-src': ["'self'"],
     'connect-src': development ? ["'self'", 'ws:'] : ["'self'"],
     'manifest-src': ["'self'"],
-    'form-action': ["'self'"],
+    'form-action': ["'self'", ...formActions.map(formActionSource)],
     'frame-ancestors': ["'none'"],
     'base-uri': ["'none'"],
     'object-src': ["'none'"],
@@ -42,6 +49,20 @@ export function contentSecurityPolicy({
   return Object.entries(directives)
     .map(([name, sources]) => [name, ...sources].join(' '))
     .join('; ');
+}
+
+/**
+ * A form target must be a bare origin: a path or a wildcard would widen the policy beyond
+ * what the caller meant, and a stray `;` or space could add directives.
+ */
+function formActionSource(origin: string): string {
+  const url = new URL(origin);
+  // WHATWG URLs accept `*` in host names, but in a CSP source it is a wildcard.
+  const plainHost = /^[a-z0-9.:[\]-]+$/.test(url.host);
+  if (!/^https?:$/.test(url.protocol) || url.origin !== origin || !plainHost) {
+    throw new TypeError('formActions must contain http(s) origins without a path');
+  }
+  return url.origin;
 }
 
 /** Browser features the app never uses; denying them limits what injected code could do. */

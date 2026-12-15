@@ -4,9 +4,9 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { createStaticFileHandler } from '../../server/static-files.ts';
+import { createStaticFileHandler } from '../../src/http/static-files.ts';
 
-import type { StaticFileHandler } from '../../server/static-files.ts';
+import type { StaticFileHandler } from '../../src/http/static-files.ts';
 
 let root: string;
 let serve: StaticFileHandler;
@@ -14,7 +14,7 @@ let serve: StaticFileHandler;
 const outside = 'outside the client build';
 
 beforeAll(() => {
-  root = mkdtempSync(join(tmpdir(), 'web-static-'));
+  root = mkdtempSync(join(tmpdir(), 'server-static-'));
   const client = join(root, 'client');
   mkdirSync(join(client, 'assets'), { recursive: true });
   mkdirSync(join(client, '.vite'));

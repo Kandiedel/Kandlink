@@ -24,7 +24,6 @@
     "@kandlink/site-config": "workspace:*",
     "@kandlink/ui": "workspace:*",
     "@react-router/node": "8.5.4",
-    "@remix-run/node-fetch-server": "0.14.2",
     "isbot": "5.2.5",
     "qr": "0.7.2",
     "react": "catalog:",

@@ -6,20 +6,20 @@ A production-grade, privacy-friendly URL shortener.
 
 ## Repository layout
 
-| Path                     | Purpose                                         |
-| ------------------------ | ----------------------------------------------- |
-| `apps/`                  | Deployable applications (added in later steps)  |
-| `packages/site-config`   | Domains, origins, brand and provider settings   |
-| `packages/core`          | Domain logic shared by all apps                 |
-| `packages/db`            | Database schema, migrations and client          |
-| `packages/logger`        | Structured logging with redaction               |
-| `packages/server`        | Shared HTTP server parts: listen, Valkey, cache |
-| `packages/mail`          | Mail templates (EN/DE), Resend and file sender  |
-| `packages/ui`            | Design tokens and shared UI components          |
-| `packages/i18n`          | Typed translations (EN/DE), preference cookies  |
-| `packages/tsconfig`      | Shared TypeScript configurations                |
-| `packages/eslint-config` | Shared ESLint flat configurations               |
-| `assets/brand`           | Original brand assets (logo)                    |
+| Path                     | Purpose                                           |
+| ------------------------ | ------------------------------------------------- |
+| `apps/`                  | Deployable applications: site, web, redirect, API |
+| `packages/site-config`   | Domains, origins, brand and provider settings     |
+| `packages/core`          | Domain logic shared by all apps                   |
+| `packages/db`            | Database schema, migrations and client            |
+| `packages/logger`        | Structured logging with redaction                 |
+| `packages/server`        | Shared server parts: listen, Valkey, cache, HTTP  |
+| `packages/mail`          | Mail templates (EN/DE), Resend and file sender    |
+| `packages/ui`            | Design tokens and shared UI components            |
+| `packages/i18n`          | Typed translations (EN/DE), preference cookies    |
+| `packages/tsconfig`      | Shared TypeScript configurations                  |
+| `packages/eslint-config` | Shared ESLint flat configurations                 |
+| `assets/brand`           | Original brand assets (logo)                      |
 
 ## Requirements
 
@@ -152,6 +152,23 @@ Generate each one separately per environment and never reuse the placeholders:
 ```sh
 openssl rand -base64 32
 ```
+
+## Product website
+
+The product website (`apps/site`) runs on `SITE_ORIGIN`: the start page, the imprint
+(`/imprint`) and the privacy policy (`/privacy`), in English and German. It has no database,
+no Valkey and no secrets. Its pages link into the web app (`APP_ORIGIN`) for signing in,
+signing up and reporting abuse.
+
+```sh
+pnpm dev:site                 # http://kandlink.localhost:5174
+pnpm --filter @kandlink/site start   # after pnpm build; listens on HOST:PORT
+```
+
+The imprint and the privacy policy are templates. Before going live, the operator must
+fill in every field marked "to be completed" in `apps/site/app/content/` and have both texts
+checked. The privacy policy describes the processing this code does; anything added to the
+deployment (other services, longer log retention) must be added there too.
 
 ## Redirect service
 
@@ -291,10 +308,11 @@ fails if a configured domain is written anywhere outside `.env.example`,
 | `pnpm build`            | Build all packages that have a build step                                      |
 | `pnpm verify`           | Run all of the above checks in CI order                                        |
 | `pnpm test:integration` | Integration tests against real PostgreSQL and Valkey (needs Docker)            |
-| `pnpm test:e2e`         | Builds the web app and runs the Playwright tests (see "End-to-end tests")      |
-| `pnpm dev`              | Web app, redirect service and API together (needs `.env`)                      |
+| `pnpm test:e2e`         | Builds web app and website, runs their Playwright tests ("End-to-end tests")   |
+| `pnpm dev`              | Website, web app, redirect service and API together (needs `.env`)             |
 | `pnpm dev:web`          | Web app dev server on `APP_ORIGIN` (needs `.env`, see "Web app")               |
 | `pnpm dev:redirect`     | Redirect service on `SHORT_LINK_ORIGIN` (needs `.env`, see "Redirect service") |
+| `pnpm dev:site`         | Product website on `SITE_ORIGIN` (needs `.env`, see "Product website")         |
 | `pnpm dev:api`          | API on `API_ORIGIN` (needs `.env`, see "API")                                  |
 | `pnpm ui:preview`       | Component preview of `packages/ui` on localhost:5180 (needs `.env`)            |
 | `pnpm ui:tokens`        | Regenerate `packages/ui/src/styles/tokens.css` from the tokens                 |
@@ -322,6 +340,12 @@ pnpm --filter @kandlink/web exec playwright show-report               # after a 
 ```
 
 Failed tests keep a trace and a screenshot in `apps/web/test-results/`.
+
+The website has its own Playwright tests (`apps/site/e2e/`), which `pnpm test:e2e` runs after
+the web app's: start page, legal pages, the language and theme switchers (also without
+JavaScript) and the 404 page, on the same three devices. They need no Docker and start the
+website's production build on `http://e2e.localhost:5195`. Their report and failure traces
+are in `apps/site/playwright-report/` and `apps/site/test-results/`.
 
 ## Continuous integration
 

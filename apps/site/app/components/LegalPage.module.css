@@ -1,0 +1,84 @@
+.page {
+  display: grid;
+  gap: var(--space-8);
+  max-width: 46rem;
+}
+
+.header {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.title {
+  font-size: var(--text-h1-size);
+  line-height: var(--text-h1-line-height);
+  letter-spacing: var(--text-h1-tracking);
+}
+
+.updated {
+  color: var(--color-muted);
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-line-height);
+}
+
+/* A surface with the diagonal cut: the one element that must not be overlooked. */
+.notice {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-6);
+  border-radius: var(--radius-ticket);
+  background: var(--color-surface-2);
+  clip-path: var(--clip-cut-sm);
+  color: var(--color-text-2);
+}
+
+.noticeTitle {
+  color: var(--color-text);
+  font-weight: var(--font-weight-semibold);
+}
+
+.text {
+  display: grid;
+  gap: var(--space-4);
+  color: var(--color-text-2);
+  overflow-wrap: anywhere;
+}
+
+.text h2 {
+  margin-block-start: var(--space-6);
+  color: var(--color-text);
+  font-size: var(--text-h3-size);
+  line-height: var(--text-h3-line-height);
+  letter-spacing: var(--text-h3-tracking);
+}
+
+.text h3 {
+  margin-block-start: var(--space-2);
+  color: var(--color-text);
+  font-size: var(--text-body-lg-size);
+  line-height: var(--text-body-lg-line-height);
+  font-weight: var(--font-weight-semibold);
+}
+
+.text ul {
+  display: grid;
+  gap: var(--space-2);
+  padding-inline-start: var(--space-5);
+}
+
+.text address {
+  font-style: normal;
+}
+
+.text a {
+  overflow-wrap: anywhere;
+}
+
+.placeholder {
+  padding-inline: var(--space-1);
+  border: var(--border-hairline) dashed var(--color-control-border);
+  border-radius: var(--radius-key);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}

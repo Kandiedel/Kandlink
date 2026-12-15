@@ -934,4 +934,33 @@ export const en = {
       },
     },
   },
+  site: {
+    description:
+      '{brand} shortens long web addresses to short links and counts their clicks without tracking people.',
+    header: {
+      home: '{brand} start page',
+      signIn: 'Sign in',
+    },
+    footer: {
+      label: 'Website',
+      docs: 'Docs',
+      privacy: 'Privacy',
+      imprint: 'Imprint',
+      api: 'API',
+      parent: 'a {parent} product',
+    },
+    home: {
+      title: 'Short links, counted without tracking',
+      lead: 'Paste a long address and get a short link you can share. See how often it is opened, without cookies or profiles of the people who click.',
+      signUp: 'Create an account',
+      signIn: 'Sign in',
+    },
+    legal: {
+      templateTitle: 'Template',
+      templateNotice:
+        'This page is a template. The operator of this website must complete it, check it and adapt it to their situation before going live. It is not legal advice.',
+      placeholder: 'to be completed',
+      lastUpdated: 'Last updated',
+    },
+  },
 } as const;

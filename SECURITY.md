@@ -491,6 +491,24 @@ a root middleware, so no action can opt out:
   the configured one) and logs a warning. The note is internal and never logged; adding
   and removing are logged with admin ID, domain and reason.
 
+### Product website (in place)
+
+- Same server foundation as the web app (`@kandlink/server/http` and `/react-router`):
+  request URLs built from `SITE_ORIGIN`, the strict nonce-based Content Security Policy and
+  security headers on every response, a body limit (4 KiB), static files from memory only.
+- No database, no Valkey, no sessions, no secrets. The only cookies are the language and
+  theme preferences, set only when a visitor changes them.
+- **Cross-site request forgery:** the only state-changing requests are the language and
+  theme switchers, which set a preference cookie and nothing else. A root middleware
+  refuses every request that is not GET, HEAD or OPTIONS unless `Sec-Fetch-Site` is
+  `same-origin` and `Origin` equals `SITE_ORIGIN`; unlike the web app, a request with
+  neither header is refused too (403), because no token backs the check up. React Router
+  itself refuses a foreign `Origin` (400). Refusals are logged as warnings with method, path
+  and reason.
+- Return paths of the switchers are limited to the website's own paths (no open redirect).
+- Canonical and social links are built from `SITE_ORIGIN`, never from the request.
+- The legal pages credit DB-IP, as the licence of the country database requires.
+
 ### Redirect service (in place)
 
 - A plain `node:http` server with a fixed set of routes: `GET`/`HEAD /<code>`, `/` (to the

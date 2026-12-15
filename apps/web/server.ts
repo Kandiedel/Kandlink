@@ -5,18 +5,17 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { connectValkey, createValkeyLinkCache } from '@kandlink/server';
+import { createStaticFileHandler } from '@kandlink/server/http';
+import { toServerBuild } from '@kandlink/server/react-router';
 
 import { siteConfig } from './app/lib/config.server.ts';
 import { logger } from './app/lib/logger.server.ts';
 import { createAppRequestListener } from './server/app-server.ts';
 import { createAppAuthServices } from './server/auth-services.ts';
-import { isServerBuild } from './server/build.ts';
 import { loadServerConfig } from './server/config.ts';
 import { createAppRateLimiter } from './server/rate-limiter.ts';
-import { createStaticFileHandler } from './server/static-files.ts';
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { ServerBuild } from 'react-router';
 
 const { values } = parseArgs({ options: { dev: { type: 'boolean', default: false } } });
 const development = values.dev;
@@ -81,10 +80,3 @@ httpServer.listen(config.port, config.host, () => {
     'Web server listening',
   );
 });
-
-function toServerBuild(module: unknown): ServerBuild {
-  if (typeof module !== 'object' || module === null || !isServerBuild(module)) {
-    throw new TypeError('The React Router server build is missing or invalid');
-  }
-  return module;
-}

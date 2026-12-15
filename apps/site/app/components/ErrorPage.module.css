@@ -1,0 +1,66 @@
+.page {
+  display: grid;
+  gap: var(--space-10);
+  align-content: start;
+  width: min(100%, 40rem);
+  margin-inline: auto;
+  padding-block: max(var(--space-10), env(safe-area-inset-top)) var(--space-10);
+  padding-inline: max(var(--space-gutter), env(safe-area-inset-left))
+    max(var(--space-gutter), env(safe-area-inset-right));
+}
+
+.brand {
+  display: inline-flex;
+  justify-self: start;
+  min-height: var(--touch-target);
+  align-items: center;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.panel {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: start;
+  padding-block-start: var(--space-6);
+  border-block-start: var(--border-hairline) solid var(--color-line);
+}
+
+/* The status code is set like a short code: monospace, large, in the accent colour. */
+.status {
+  color: var(--color-accent);
+  font-family: var(--font-mono);
+  font-size: var(--text-display-size);
+  line-height: var(--text-display-line-height);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.title {
+  font-size: var(--text-h1-size);
+  line-height: var(--text-h1-line-height);
+  letter-spacing: var(--text-h1-tracking);
+}
+
+.body {
+  max-width: 34rem;
+  color: var(--color-text-2);
+}
+
+.home {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
+  margin-top: var(--space-2);
+  padding: 0 var(--space-5);
+  border: var(--border-control) solid var(--color-control-border);
+  border-radius: var(--radius-ctrl);
+  color: var(--color-text);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  transition: background-color var(--motion-duration) var(--motion-easing);
+}
+
+.home:hover {
+  background: var(--color-surface-2);
+}

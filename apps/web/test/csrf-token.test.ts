@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  checkRequestOrigin,
   createCsrfSeed,
   createCsrfToken,
   csrfCookieName,
@@ -12,7 +11,6 @@ import {
 } from '../app/lib/csrf-token.server.ts';
 
 const secret = 'unit-test-secret-with-at-least-32-characters';
-const appOrigin = 'https://app.example.test';
 
 describe('CSRF seeds and tokens', () => {
   it('creates distinct 256-bit seeds', () => {
@@ -58,37 +56,6 @@ describe('CSRF seeds and tokens', () => {
     expect(verifyCsrfToken(secret, seed, 'session-a', signedOut)).toBe(false);
     expect(verifyCsrfToken(secret, seed, 'session-b', sessionA)).toBe(false);
     expect(verifyCsrfToken(secret, seed, '', sessionA)).toBe(false);
-  });
-});
-
-describe('checkRequestOrigin', () => {
-  const check = (headers: Record<string, string>) =>
-    checkRequestOrigin(new Headers(headers), appOrigin);
-
-  it('accepts same-origin requests and clients that send neither header', () => {
-    expect(check({ origin: appOrigin, 'sec-fetch-site': 'same-origin' })).toBe('ok');
-    expect(check({ origin: appOrigin })).toBe('ok');
-    expect(check({ 'sec-fetch-site': 'same-origin' })).toBe('ok');
-    expect(check({})).toBe('ok');
-  });
-
-  it('rejects requests the browser marks as coming from elsewhere', () => {
-    for (const site of ['cross-site', 'same-site', 'none']) {
-      expect(check({ origin: appOrigin, 'sec-fetch-site': site })).toBe('cross-origin-fetch');
-    }
-  });
-
-  it('rejects foreign, opaque and look-alike origins', () => {
-    for (const origin of [
-      'https://evil.example',
-      'null',
-      'http://app.example.test',
-      'https://app.example.test:8443',
-      'https://app.example.test.evil.example',
-      'https://example.test',
-    ]) {
-      expect(check({ origin })).toBe('foreign-origin');
-    }
   });
 });
 

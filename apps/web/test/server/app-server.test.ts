@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createAppRequestListener, createLoadContext } from '../../server/app-server.ts';
 import { appContextsOf } from '../../server/build.ts';
-import { createStaticFileHandler } from '../../server/static-files.ts';
+import { createStaticFileHandler } from '@kandlink/server/http';
 import { createTestAuth } from '../support/auth.ts';
 import { startTestApp, testAppOrigin } from '../support/test-app.ts';
 
