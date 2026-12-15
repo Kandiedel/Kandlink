@@ -66,6 +66,7 @@ export const de = {
       noAccount: 'Noch kein Konto?',
       signUpLink: 'Konto erstellen',
       forgotPasswordLink: 'Passwort vergessen?',
+      forgotPasswordShort: 'Vergessen?',
       passwordChanged:
         'Dein Passwort wurde geändert, und alle Geräte wurden abgemeldet. Melde dich mit dem neuen Passwort an.',
       accountDeleted:
@@ -77,6 +78,10 @@ export const de = {
       busy: 'Konto wird erstellt',
       haveAccount: 'Schon ein Konto?',
       signInLink: 'Anmelden',
+      note: 'Nach dem Absenden kommt eine Bestätigungsmail. Links anlegen geht erst nach der Bestätigung.',
+      passwordLength: '{length} / {min}',
+      passwordLengthName: 'Passwortlänge',
+      passwordLengthLabel: '{length} von mindestens {min} Zeichen',
     },
     signUpDone: {
       title: 'Schau in dein Postfach',

@@ -1,5 +1,6 @@
 import { resolvePreferences } from '@kandlink/i18n';
 import { Button, TextField } from '@kandlink/ui';
+import { useState } from 'react';
 import { data, Form, Link, redirect, useNavigation } from 'react-router';
 
 import { AuthPage } from '../components/AuthPage.tsx';
@@ -7,6 +8,7 @@ import { CsrfField } from '../components/CsrfField.tsx';
 import { isValidationError, passwordMinLength } from '../lib/accounts.server.ts';
 import { isSignUpErrorCode, signUpErrorMessages } from '../lib/auth-messages.ts';
 import { formValue } from '../lib/forms.server.ts';
+import { useHydrated } from '../lib/hydrated.ts';
 import { useTranslator } from '../lib/i18n.ts';
 import { logger } from '../lib/logger.server.ts';
 import { clientSubject, enforceRateLimit, rateLimitRules } from '../lib/rate-limit.server.ts';
@@ -86,6 +88,8 @@ function firstErrors(fieldErrors: FieldErrors): SignUpErrors {
 export default function SignUp({ loaderData, actionData }: Route.ComponentProps) {
   const { t } = useTranslator();
   const busy = useNavigation().state === 'submitting';
+  const hydrated = useHydrated();
+  const [passwordLength, setPasswordLength] = useState(0);
   const errors: SignUpErrors = actionData?.errors ?? {};
   const message = (field: SignUpField) => {
     const code = errors[field];
@@ -96,7 +100,10 @@ export default function SignUp({ loaderData, actionData }: Route.ComponentProps)
       title={t('auth.signUp.title')}
       footer={
         <>
-          {t('auth.signUp.haveAccount')} <Link to="/login">{t('auth.signUp.signInLink')}</Link>
+          <p data-note>{t('auth.signUp.note')}</p>
+          <p>
+            {t('auth.signUp.haveAccount')} <Link to="/login">{t('auth.signUp.signInLink')}</Link>
+          </p>
         </>
       }
     >
@@ -131,16 +138,51 @@ export default function SignUp({ loaderData, actionData }: Route.ComponentProps)
           type="password"
           name="password"
           label={t('auth.fields.password')}
-          hint={t('auth.fields.newPasswordHint')}
+          // Once the length counter below runs, it shows the minimum instead of the hint.
+          hint={hydrated ? undefined : t('auth.fields.newPasswordHint')}
           autoComplete="new-password"
           minLength={loaderData.passwordMinLength}
           required
           error={message('password')}
+          onChange={(event) => {
+            setPasswordLength(event.currentTarget.value.length);
+          }}
         />
+        {/* Counts while typing, so it needs JavaScript; without it the hint stays. React sets
+            the width through the CSSOM, which the strict style-src allows. */}
+        {hydrated ? (
+          <PasswordLength length={passwordLength} min={loaderData.passwordMinLength} />
+        ) : null}
         <Button type="submit" busy={busy} busyLabel={t('auth.signUp.busy')}>
           {t('auth.signUp.submit')}
         </Button>
       </Form>
     </AuthPage>
+  );
+}
+
+/** The bar and "10 / 12" under the new password; full once the minimum is reached. */
+function PasswordLength({ length, min }: { readonly length: number; readonly min: number }) {
+  const { t } = useTranslator();
+  const shown = Math.min(length, min);
+  return (
+    <div className={styles.length}>
+      <div
+        className={styles.lengthBar}
+        role="meter"
+        aria-valuemin={0}
+        aria-valuemax={min}
+        aria-valuenow={shown}
+        aria-valuetext={t('auth.signUp.passwordLengthLabel', { length, min })}
+        aria-label={t('auth.signUp.passwordLengthName')}
+      >
+        <div
+          className={styles.lengthFill}
+          style={{ width: `${String((shown / min) * 100)}%` }}
+          data-enough={length >= min || undefined}
+        />
+      </div>
+      <span aria-hidden="true">{t('auth.signUp.passwordLength', { length, min })}</span>
+    </div>
   );
 }

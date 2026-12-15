@@ -1,52 +1,93 @@
-.page {
-  display: grid;
-  gap: var(--space-10);
-  align-content: start;
-  width: min(100%, 30rem);
+/*
+ * The form card with the diagonal cut of the tickets at the top right. `clip-path` cuts the
+ * corner but would also cut the border there, so the border is drawn as a 1 px frame in the
+ * line colour: the outer box is cut and filled with it, the inner box sits 1 px inside with
+ * the same cut moved in by 1 px (measured across the diagonal: 1px * sqrt(2) = 1.414 px
+ * further along the axes) and carries the surface colour. The outline then runs unbroken
+ * around the round corners and along the diagonal, at the same width everywhere.
+ * Centred in the wide frame, one narrow column everywhere.
+ */
+.card {
+  --card-radius: 18px;
+  --card-padding: clamp(var(--space-5), 4vw, var(--space-8));
+
+  width: min(100%, 30.5rem);
   margin-inline: auto;
-  padding-block: max(var(--space-10), env(safe-area-inset-top))
-    max(var(--space-10), env(safe-area-inset-bottom));
-  padding-inline: max(var(--space-gutter), env(safe-area-inset-left))
-    max(var(--space-gutter), env(safe-area-inset-right));
+  padding: var(--border-hairline);
+  border-radius: var(--radius-ticket);
+  background: var(--color-line-strong);
+  clip-path: var(--clip-cut-lg);
 }
 
-.brand {
-  display: inline-flex;
-  justify-self: start;
-  min-height: var(--touch-target);
-  align-items: center;
-  color: var(--color-text);
-  text-decoration: none;
-}
-
-.panel {
+.inner {
   display: grid;
   gap: var(--space-6);
-  padding-block-start: var(--space-6);
-  border-block-start: var(--border-hairline) solid var(--color-line);
+  padding: var(--space-8) var(--card-padding);
+  border-radius: calc(var(--card-radius) - var(--border-hairline)) 0
+    calc(var(--card-radius) - var(--border-hairline))
+    calc(var(--card-radius) - var(--border-hairline));
+  background: var(--color-surface);
+  clip-path: polygon(0 0, calc(100% - 19.414px) 0, 100% 19.414px, 100% 100%, 0 100%);
 }
 
 .title {
-  font-size: var(--text-h1-size);
-  line-height: var(--text-h1-line-height);
-  letter-spacing: var(--text-h1-tracking);
+  font-size: clamp(1.875rem, 1.6rem + 1vw, 2.375rem);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+/* The dashed tear under the heading reaches closer to the edges than the content. */
+.tear {
+  margin-block: 0;
+  margin-inline: calc(-1 * var(--card-padding) + var(--space-5));
+  border: 0;
+  border-block-start: var(--border-tear) dashed var(--color-line);
+}
+
+.body {
+  display: grid;
+  gap: var(--space-5);
 }
 
 .footer {
   color: var(--color-text-2);
 }
 
+.footer > p + p {
+  margin-block-start: var(--space-3);
+}
+
+/* A remark under the form, e.g. what happens after signing up: quieter than the links. */
+.footer > p[data-note] {
+  color: var(--color-muted);
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-line-height);
+}
+
 .footer a {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   min-height: var(--touch-target);
+  min-width: var(--touch-target);
   color: var(--color-accent);
-  font-weight: var(--font-weight-semibold);
+  text-underline-offset: 0.2em;
 }
 
-.preferences {
-  display: grid;
-  gap: var(--space-6);
-  padding-block-start: var(--space-6);
-  border-block-start: var(--border-hairline) solid var(--color-line);
+.footer a:hover {
+  color: var(--color-accent-hover);
+}
+
+/* clip-path would hide the border's corner in forced colours: a plain box there. */
+@media (forced-colors: active) {
+  .card {
+    padding: 0;
+    border: var(--border-hairline) solid CanvasText;
+    clip-path: none;
+  }
+
+  .inner {
+    clip-path: none;
+  }
 }

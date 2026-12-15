@@ -1,0 +1,124 @@
+.preferences {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.form {
+  display: contents;
+}
+
+.languages,
+.themes {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.language {
+  display: inline-flex;
+  align-items: center;
+}
+
+.slash {
+  padding-inline: var(--space-1);
+  color: var(--color-muted);
+}
+
+/* Small to look at, but every button still has a 44 px tall target. */
+.code,
+.theme {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-target);
+  margin: 0;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-key);
+  background: transparent;
+  color: var(--color-muted);
+  font: inherit;
+  cursor: pointer;
+  transition: color var(--motion-duration) var(--motion-easing);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.code {
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
+}
+
+.code[aria-pressed='true'],
+.theme[aria-pressed='true'],
+.code:hover,
+.theme:hover {
+  color: var(--color-text);
+}
+
+/* 28 px wide targets side by side (WCAG 2.5.8 asks for 24 px), 44 px tall. */
+.theme {
+  position: relative;
+  min-width: 28px;
+}
+
+/*
+ * The name of each theme, shown above its icon on hover and keyboard focus in the page's
+ * own style instead of the browser's tooltip. It is part of the button, so the pointer can
+ * move onto it without it disappearing.
+ */
+.tooltip {
+  position: absolute;
+  inset-block-end: calc(100% - var(--space-1));
+  inset-inline-start: 50%;
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-hairline) solid var(--color-line-strong);
+  border-radius: var(--radius-badge);
+  background: var(--color-surface);
+  box-shadow: var(--color-shadow-overlay);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-line-height);
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  translate: -50% var(--space-1);
+  transition:
+    opacity var(--motion-duration) var(--motion-easing),
+    translate var(--motion-duration) var(--motion-easing),
+    visibility 0s linear var(--motion-duration);
+}
+
+.theme:hover .tooltip,
+.theme:focus-visible .tooltip {
+  opacity: 1;
+  visibility: visible;
+  translate: -50% 0;
+  transition-delay: 0s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tooltip {
+    translate: -50% 0;
+  }
+}
+
+.dot {
+  color: var(--color-muted);
+}
+
+/* The active theme sits on a small disc, so the choice reads at a glance. */
+.theme svg {
+  box-sizing: content-box;
+  padding: 5px;
+  border-radius: var(--radius-round);
+  transition: background-color var(--motion-duration) var(--motion-easing);
+}
+
+.theme[aria-pressed='true'] svg {
+  background: var(--color-surface-2);
+}

@@ -1,8 +1,7 @@
-import { Wordmark } from '@kandlink/ui';
 import { useRouteLoaderData } from 'react-router';
 
-import { PreferencesForm } from './PreferencesForm.tsx';
 import styles from './AuthPage.module.css';
+import { SiteFrame } from './SiteFrame.tsx';
 
 import type { loader as rootLoader } from '../root.tsx';
 import type { ReactNode } from 'react';
@@ -11,33 +10,33 @@ export interface AuthPageProps {
   /** Page heading, also used for the document title. */
   readonly title: string;
   readonly children: ReactNode;
-  /** A line below the form, e.g. the link to the other form. */
+  /** Lines below the form, e.g. the link to the other form. */
   readonly footer?: ReactNode;
 }
 
 /**
- * Shell of the pages for signed-out visitors: wordmark, one form, and the language and
- * theme switchers, which must be reachable before signing in. Mobile first: one column
- * that simply stays narrow on large screens.
+ * Shell of the pages for signed-out visitors: the website's header and footer around one
+ * card with the form. The card has the diagonal cut of the tickets, the heading on top and a
+ * dashed tear below it. It stays one narrow column on every screen and sits in the middle
+ * of the wide frame; language and theme are in the footer, reachable before signing in.
  */
 export function AuthPage({ title, children, footer }: AuthPageProps) {
   const brandName = useRouteLoaderData<typeof rootLoader>('root')?.brandName;
   return (
-    <main className={styles.page}>
+    <SiteFrame>
       <title>{brandName === undefined ? title : `${title} · ${brandName}`}</title>
-      {brandName === undefined ? null : (
-        <a href="/" className={styles.brand}>
-          <Wordmark name={brandName} size="md" />
-        </a>
-      )}
-      <section className={styles.panel} aria-labelledby="auth-title">
-        <h1 id="auth-title" className={styles.title}>
-          {title}
-        </h1>
-        {children}
-        {footer === undefined ? null : <p className={styles.footer}>{footer}</p>}
+      <section className={styles.card} aria-labelledby="auth-title">
+        <div className={styles.inner}>
+          <h1 id="auth-title" className={styles.title}>
+            {title}
+          </h1>
+          <hr className={styles.tear} />
+          <div className={styles.body}>
+            {children}
+            {footer === undefined ? null : <div className={styles.footer}>{footer}</div>}
+          </div>
+        </div>
       </section>
-      <PreferencesForm className={styles.preferences} />
-    </main>
+    </SiteFrame>
   );
 }

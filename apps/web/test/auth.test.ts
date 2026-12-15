@@ -483,7 +483,10 @@ describe('password reset', () => {
 
   it('is linked from the sign-in page', async () => {
     const html = await (await new Browser(handle).get('/login')).text();
-    expect(html).toMatch(/<a[^>]*href="\/forgot-password"[^>]*>Forgot your password\?<\/a>/);
+    // "Forgot?" in the label row of the password; the full wording is the link's name.
+    expect(html).toMatch(
+      /<a(?=[^>]*href="\/forgot-password")(?=[^>]*aria-label="Forgot your password\?")[^>]*>Forgot\?<\/a>/,
+    );
   });
 
   it('answers known and unknown addresses alike, and sends a link only to an account', async () => {

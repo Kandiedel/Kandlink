@@ -148,21 +148,27 @@ export default function Login({ loaderData, actionData }: Route.ComponentProps) 
           defaultValue={actionData?.identifier}
           error={message('identifier')}
         />
-        <TextField
-          type="password"
-          name="password"
-          label={t('auth.fields.password')}
-          autoComplete="current-password"
-          required
-          error={message('password')}
-        />
+        <div className={styles.labelled}>
+          <TextField
+            type="password"
+            name="password"
+            label={t('auth.fields.password')}
+            autoComplete="current-password"
+            required
+            error={message('password')}
+          />
+          <Link
+            to="/forgot-password"
+            className={styles.labelAction}
+            aria-label={t('auth.signIn.forgotPasswordLink')}
+          >
+            {t('auth.signIn.forgotPasswordShort')}
+          </Link>
+        </div>
         <Button type="submit" busy={busy} busyLabel={t('auth.signIn.busy')}>
           {t('auth.signIn.submit')}
         </Button>
       </Form>
-      <Link to="/forgot-password" className={styles.aside}>
-        {t('auth.signIn.forgotPasswordLink')}
-      </Link>
     </AuthPage>
   );
 }

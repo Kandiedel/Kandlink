@@ -3,24 +3,67 @@
   gap: var(--space-5);
 }
 
-.form > button {
-  justify-self: stretch;
+/*
+ * The fields of the auth card: values in the mono face, evenly rounded boxes, labels in the
+ * regular small size, like the design of the sign-in and sign-up cards.
+ */
+.form label {
+  font-weight: var(--font-weight-medium);
 }
 
-/* The form-level error, announced when the page with it loads or updates. */
+.form input:is([type='text'], [type='email'], [type='password']) {
+  min-height: 48px;
+  border-width: var(--border-hairline);
+  border-color: var(--color-line-strong);
+  border-radius: 10px;
+  font-family: var(--font-mono);
+}
+
+.form input:is([type='text'], [type='email'], [type='password']):hover:not(:focus) {
+  border-color: var(--color-control-border);
+}
+
+.form input:is([type='text'], [type='email'], [type='password']):focus {
+  border-color: var(--color-accent);
+}
+
+.form input:is([type='text'], [type='email'], [type='password'])[aria-invalid='true'],
+.form
+  input:is([type='text'], [type='email'], [type='password'])[aria-invalid='true']:hover:not(
+    :focus
+  ) {
+  border-color: var(--color-error);
+}
+
+.form > button {
+  justify-self: stretch;
+  min-height: 50px;
+  border-radius: 10px;
+}
+
+/* The form-level error: a quiet panel with a red mark, announced when the page loads. */
 .alert {
-  padding: var(--space-3) var(--space-4);
-  border: var(--border-control) solid var(--color-error);
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
   border-radius: var(--radius-ctrl);
+  background: var(--color-surface-2);
   color: var(--color-text);
+}
+
+.alert::before {
+  flex: none;
+  color: var(--color-error);
+  font-weight: var(--font-weight-bold);
+  content: '!' / '';
 }
 
 /* A form-level confirmation: something worked, nothing needs fixing. */
 .status {
-  padding: var(--space-3) var(--space-4);
-  border: var(--border-control) solid var(--color-line);
+  padding: var(--space-4) var(--space-5);
   border-inline-start: var(--space-1) solid var(--color-accent);
   border-radius: var(--radius-ctrl);
+  background: var(--color-surface-2);
   color: var(--color-text);
 }
 
@@ -31,4 +74,88 @@
   align-items: center;
   min-height: var(--touch-target);
   font-weight: var(--font-weight-semibold);
+}
+
+/*
+ * A link in the label row of a field, at its far end ("Forgot?"). It follows the field in
+ * the page, so the field's label stays plain text; the row only places it. The link is a
+ * full touch target tall: its bottom edge is the top of the input (label line plus the
+ * field's gap), so it grows upwards into the gap above the label and never over the input,
+ * and its text sits on the label's line.
+ */
+.labelled {
+  position: relative;
+}
+
+.labelAction {
+  --label-line: calc(var(--text-small-size) * var(--text-small-line-height));
+
+  position: absolute;
+  inset-block-start: calc(var(--label-line) + var(--space-2) - var(--touch-target));
+  inset-inline-end: 0;
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  min-width: var(--touch-target);
+  height: var(--touch-target);
+  padding-block-end: var(--space-2);
+  color: var(--color-accent);
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-line-height);
+  text-underline-offset: 0.2em;
+}
+
+.labelAction:hover {
+  color: var(--color-accent-hover);
+}
+
+/*
+ * Password length while typing: a bar and "10 / 12". The bar fills in the text colour and
+ * turns to the accent once the minimum is reached.
+ */
+.length {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-block-start: calc(-1 * var(--space-2));
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-small-size);
+}
+
+.lengthBar {
+  flex: 1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-round);
+  background: var(--color-surface-2);
+}
+
+.lengthFill {
+  height: 100%;
+  background: var(--color-text);
+  transition:
+    width var(--motion-duration) var(--motion-easing),
+    background-color var(--motion-duration) var(--motion-easing);
+}
+
+.lengthFill[data-enough] {
+  background: var(--color-accent);
+}
+
+@media (forced-colors: active) {
+  .lengthBar {
+    border: var(--border-hairline) solid CanvasText;
+  }
+
+  .lengthFill {
+    background: CanvasText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lengthFill {
+    transition: none;
+  }
 }

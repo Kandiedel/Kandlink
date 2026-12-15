@@ -37,6 +37,12 @@ export function loader({ request, context }: Route.LoaderArgs) {
     preferences: resolvePreferences(request.headers),
     brandName: siteConfig.brand.name,
     csrfToken: context.get(csrfTokenContext),
+    // For the website's header and footer on the pages for signed-out visitors.
+    site: {
+      origin: siteConfig.origins.site,
+      parentName: siteConfig.brand.parentName,
+      parentUrl: siteConfig.brand.parentUrl,
+    },
   };
 }
 

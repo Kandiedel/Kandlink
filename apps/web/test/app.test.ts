@@ -104,8 +104,8 @@ describe('server-rendered language and theme', () => {
     expect(html).toContain('<meta name="color-scheme" content="light"/>');
     expect(html).toContain('<title>Anmelden · Testbrand</title>');
     expect(html).toContain('aria-label="Einstellungen"');
-    expect(html).toMatch(/aria-pressed="true"[^>]*>Deutsch</);
-    expect(html).toMatch(/aria-pressed="true"[^>]*>Hell</);
+    expect(html).toMatch(/lang="de" aria-pressed="true"[^>]*>DE</);
+    expect(html).toMatch(/aria-label="Hell" aria-pressed="true"/);
   });
 
   it('negotiates the language from Accept-Language without a cookie', async () => {
