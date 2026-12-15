@@ -9,7 +9,7 @@ import type {
   EmailChangeOldMail,
   EmailChangeTakenMail,
   MailQueue,
-  QueuedMail,
+  QueuedAccountMail,
 } from '../mail/ports.ts';
 import type { EmailError } from './credentials.ts';
 import type { Argon2Parameters } from './password.ts';
@@ -269,7 +269,7 @@ export function createEmailChangeMails({
     recipients: {
       email_change_new: toNewAddress,
       email_change_taken: toNewAddress,
-      email_changed: (_user: AccountUser, mail: QueuedMail) => mail.recipient ?? null,
+      email_changed: (_user: AccountUser, mail: QueuedAccountMail) => mail.recipient ?? null,
     },
   };
 }

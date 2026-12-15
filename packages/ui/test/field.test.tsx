@@ -2,7 +2,13 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { AliasField, SearchField, SelectField, TextField } from '../src/components/field/Field.tsx';
+import {
+  AliasField,
+  SearchField,
+  SelectField,
+  TextAreaField,
+  TextField,
+} from '../src/components/field/Field.tsx';
 
 afterEach(cleanup);
 
@@ -110,6 +116,27 @@ describe('SelectField', () => {
       'Most clicks',
     ]);
     expect(describedText(select)).toBe('Applies to all pages');
+  });
+});
+
+describe('TextAreaField', () => {
+  it('renders a labelled text area with hint and error', () => {
+    render(
+      <TextAreaField
+        label="Details"
+        name="description"
+        maxLength={1000}
+        hint="Optional"
+        error="Too long."
+      />,
+    );
+    const area = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Details' });
+    expect(area.tagName).toBe('TEXTAREA');
+    expect(area.name).toBe('description');
+    expect(area.getAttribute('rows')).toBe('5');
+    expect(area.getAttribute('maxlength')).toBe('1000');
+    expect(area.getAttribute('aria-invalid')).toBe('true');
+    expect(describedText(area)).toBe('Too long. | Optional');
   });
 });
 

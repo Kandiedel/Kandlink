@@ -20,6 +20,7 @@ import type { FieldErrors, Link } from '@kandlink/core';
 
 export {
   aliasMaxLength,
+  isShortCode,
   isValidationError,
   linkSorts,
   linkStateFilters,
@@ -48,6 +49,21 @@ export function toLinkView(link: Link, now = new Date()): LinkView {
 /** The fixed part in front of an alias: the short link host and a slash. */
 export function shortLinkPrefix(): string {
   return `${siteConfig.hosts.shortLink}/`;
+}
+
+/**
+ * The code in what someone typed: the code itself, or the short link with or without its
+ * scheme (`https://short.example/abc`, `short.example/abc`). `null` when nothing is left.
+ */
+export function codeFromInput(input: string): string | null {
+  const trimmed = input.trim();
+  const host = siteConfig.hosts.shortLink.toLowerCase();
+  const withoutScheme = trimmed.replace(/^https?:\/\//i, '');
+  const withoutHost = withoutScheme.toLowerCase().startsWith(`${host}/`)
+    ? withoutScheme.slice(host.length + 1)
+    : withoutScheme;
+  const code = withoutHost.replace(/^\/+/, '').replace(/[?#].*$/, '');
+  return code === '' ? null : code;
 }
 
 /**

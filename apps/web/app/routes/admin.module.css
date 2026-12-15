@@ -74,9 +74,79 @@
   overflow-wrap: anywhere;
 }
 
+/* The list of reports: one card per report, separated by hairlines. */
+.reports {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.report {
+  padding-block: var(--space-5);
+  border-block-start: var(--border-hairline) solid var(--color-line);
+}
+
+.report > article {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.reportTitle {
+  font-family: var(--font-mono);
+  font-size: var(--text-body-size);
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+/* What the reporter wrote, with its line breaks. */
+.description {
+  white-space: pre-wrap;
+}
+
+.reportActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
+  align-items: center;
+}
+
+/* A text link with a full touch target. */
+.action {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
+  font-weight: var(--font-weight-semibold);
+}
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  align-items: center;
+  justify-content: space-between;
+  padding-block-start: var(--space-4);
+  border-block-start: var(--border-hairline) solid var(--color-line);
+}
+
+.pagination [rel='next'] {
+  margin-inline-start: auto;
+}
+
+.pageOf {
+  color: var(--color-text-2);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
 @media (width >= 48rem) {
   .facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: var(--space-6);
+  }
+
+  /* Free text gets the whole width. */
+  .wide {
+    grid-column: 1 / -1;
   }
 }

@@ -28,7 +28,10 @@ function label(content: MailContent): string {
   return 'username' in content ? content.username : content.kind;
 }
 
-async function setup(limit: RecipientLimit = () => Promise.resolve('allowed')) {
+async function setup(
+  limit: RecipientLimit = () => Promise.resolve('allowed'),
+  operatorAddress: string | null = 'Abuse@Example.com',
+) {
   let clock = Date.UTC(2026, 0, 1);
   const users = new InMemoryUsers();
   await users.create({ email: 'Finn@Example.com', username: 'finn', passwordHash: '!' });
@@ -116,7 +119,17 @@ async function setup(limit: RecipientLimit = () => Promise.resolve('allowed')) {
         shortLink: 'short.example/abc1234',
         linkUrl: `https://app.example.com/links/${mail.linkId ?? ''}`,
       }),
+      abuse_report: (mail) =>
+        mail.abuseReportId === 'gone'
+          ? null
+          : {
+              kind: 'abuse_report',
+              shortLink: 'short.example/abc1234',
+              category: 'phishing',
+              reportsUrl: `https://app.example.com/admin/reports#${mail.abuseReportId}`,
+            },
     },
+    operatorAddress,
     recipients: {
       email_changed: (_account, mail) => mail.recipient ?? null,
       email_change_taken: () => null,
@@ -265,6 +278,50 @@ describe('mail outbox', () => {
     expect(store.rows.size).toBe(0);
     expect(events).toMatchObject([{ type: 'sent', kind: 'account_deleted', userId: null }]);
     expect(JSON.stringify(events)).not.toContain('Example.com');
+  });
+
+  it('sends a mail to the operators to their configured address, under its limit', async () => {
+    const { store, mailer, events, outbox, recipientLimit } = await setup();
+    await outbox.enqueue({
+      kind: 'abuse_report',
+      userId: null,
+      locale: 'en',
+      abuseReportId: 'report-1',
+    });
+    await outbox.deliverDue();
+    expect(recipientLimit).toHaveBeenCalledWith('abuse_report', 'Abuse@Example.com');
+    expect(mailer.sent).toMatchObject([
+      { to: 'Abuse@Example.com', subject: 'abuse_report en', text: 'abuse_report' },
+    ]);
+    expect(store.rows.size).toBe(0);
+    expect(events).toMatchObject([{ type: 'sent', kind: 'abuse_report', userId: null }]);
+    expect(JSON.stringify(events)).not.toContain('Example.com');
+  });
+
+  it('drops a mail to the operators when no address is configured or its report is gone', async () => {
+    const withoutAddress = await setup(undefined, null);
+    await withoutAddress.outbox.enqueue({
+      kind: 'abuse_report',
+      userId: null,
+      locale: 'en',
+      abuseReportId: 'report-1',
+    });
+    await withoutAddress.outbox.deliverDue();
+    expect(withoutAddress.mailer.sent).toEqual([]);
+    expect(withoutAddress.recipientLimit).not.toHaveBeenCalled();
+    expect(withoutAddress.events).toMatchObject([{ type: 'skipped', reason: 'notNeeded' }]);
+
+    const { mailer, events, outbox, store } = await setup();
+    await outbox.enqueue({
+      kind: 'abuse_report',
+      userId: null,
+      locale: 'en',
+      abuseReportId: 'gone',
+    });
+    await outbox.deliverDue();
+    expect(mailer.sent).toEqual([]);
+    expect(store.rows.size).toBe(0);
+    expect(events).toMatchObject([{ type: 'skipped', reason: 'notNeeded' }]);
   });
 
   it('keeps a mail without an account for later when the provider fails', async () => {

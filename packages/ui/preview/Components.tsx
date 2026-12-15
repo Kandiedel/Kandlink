@@ -7,6 +7,7 @@ import {
   Button,
   buttonVariants,
   EmptyState,
+  TextAreaField,
   TextField,
   Ticket,
   TicketTear,
@@ -94,6 +95,12 @@ function Fields() {
         autoComplete="off"
         disabled
         defaultValue="https://example.org/a/long/path"
+      />
+      <TextAreaField
+        label="Details (optional)"
+        name="description"
+        maxLength={1000}
+        hint="At most 1,000 characters."
       />
       <AliasField
         label="Short code (optional)"

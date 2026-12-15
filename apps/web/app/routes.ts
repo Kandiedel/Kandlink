@@ -30,6 +30,8 @@ export default [
   route('account/delete', 'routes/account-delete.tsx'),
   route('confirm-email-change', 'routes/confirm-email-change.tsx'),
   route('admin', 'routes/admin.tsx'),
+  route('admin/reports', 'routes/admin-reports.tsx'),
+  route('report', 'routes/report.tsx'),
   route('preferences', 'routes/preferences.tsx'),
   route('manifest.webmanifest', 'routes/manifest.ts'),
   route('*', 'routes/not-found.tsx'),

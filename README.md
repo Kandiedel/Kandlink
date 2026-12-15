@@ -153,7 +153,8 @@ openssl rand -base64 32
 The redirect service (`apps/redirect`) answers the short links on `SHORT_LINK_ORIGIN`:
 `/<code>` redirects to the target (302), `/` leads to the product website, and unknown,
 paused, expired or blocked links get a small error page in English or German (blocked
-links answer 410 with a neutral notice). It is a plain
+links answer 410 with a neutral notice). Every error page links to the report form of the
+web app. It is a plain
 `node:http` server without a framework.
 
 ```sh
@@ -246,6 +247,14 @@ pnpm admin:revoke <username>
 ```
 
 Running sessions keep working; every request reads the current role, so a change applies at once.
+
+Anyone can report a link at `/report` in the web app, without an account and without
+JavaScript: short link, category and optional details (at most 1,000 characters). Every
+error page of the redirect service links there with the code filled in. Admins see the
+reports under `/admin/reports`, open ones first, and mark them as done; blocking a link
+marks its open reports as done. Set `ABUSE_REPORT_EMAIL` to get a short mail for every new
+report (link and category only, at most 20 per hour); without it the reports are only in
+the admin area.
 
 ## Configuration
 

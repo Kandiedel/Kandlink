@@ -1,5 +1,6 @@
 import { getTranslator } from '@kandlink/i18n';
 
+import { abuseReportLayout } from './templates/abuse-report.ts';
 import { accountDeletedLayout } from './templates/account-deleted.ts';
 import { accountExistsLayout } from './templates/account-exists.ts';
 import { apiKeyCreatedLayout } from './templates/api-key-created.ts';
@@ -51,6 +52,8 @@ function layoutOf(
       return linkBlockedLayout(content, translator, brand);
     case 'link_unblocked':
       return linkUnblockedLayout(content, translator, brand);
+    case 'abuse_report':
+      return abuseReportLayout(content, translator, brand);
   }
 }
 
@@ -58,6 +61,7 @@ const reasonMessages = {
   account: 'mail.footer.reason',
   newAddress: 'mail.footer.reasonNewAddress',
   previousAddress: 'mail.footer.reasonPreviousAddress',
+  operators: 'mail.footer.reasonOperators',
 } as const;
 
 /** Renders every kind of account mail in the requested language. */

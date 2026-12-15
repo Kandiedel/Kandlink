@@ -120,6 +120,36 @@ export const rateLimitRules = {
     windowSeconds: 60 * 60,
     whenUnavailable: 'deny',
   }),
+  /**
+   * Abuse reports per client address. Anyone may send them without an account, so this is
+   * the limit a visitor sees (429). Without Valkey the form is refused (503).
+   */
+  abuseReportAddress: defineRateLimitRule({
+    name: 'abuse-report-ip',
+    limit: 5,
+    windowSeconds: 60 * 60,
+    whenUnavailable: 'deny',
+  }),
+  /**
+   * Reports per client address and link: one a day is enough to be heard. Further ones are
+   * thanked for like the first, but not stored.
+   */
+  abuseReportAddressLink: defineRateLimitRule({
+    name: 'abuse-report-ip-link',
+    limit: 1,
+    windowSeconds: 24 * 60 * 60,
+    whenUnavailable: 'deny',
+  }),
+  /**
+   * Reports per link from everyone: enough to see that a link is a problem, without
+   * letting a wave of reports fill the list. Further ones are thanked for but not stored.
+   */
+  abuseReportLink: defineRateLimitRule({
+    name: 'abuse-report-link',
+    limit: 50,
+    windowSeconds: 24 * 60 * 60,
+    whenUnavailable: 'deny',
+  }),
   /** New accounts per client address, against mass registration. */
   signUpAddress: defineRateLimitRule({
     name: 'sign-up-ip',
@@ -188,6 +218,39 @@ export async function enforceRateLimit(
   );
   context.set(retryAfterContext, decision.retryAfterSeconds);
   throw requestError(request, decision.reason === 'limited' ? 429 : 503);
+}
+
+/**
+ * Counts one request for `subject` under `rule` and tells whether it may proceed, for limits
+ * that the visitor should not notice: the caller skips the work but answers as usual. A
+ * refusal is logged. Always `true` when the app runs without a rate limiter (tests).
+ */
+export async function isWithinLimit(
+  {
+    request,
+    context,
+  }: { readonly request: Request; readonly context: Readonly<RouterContextProvider> },
+  rule: RateLimitRule,
+  subject: string,
+): Promise<boolean> {
+  const limiter = context.get(rateLimiterContext);
+  if (limiter === null) {
+    return true;
+  }
+  const decision = await limiter.check(rule, subject);
+  if (!decision.allowed) {
+    logger.warn(
+      {
+        method: request.method,
+        path: new URL(request.url).pathname,
+        ip: context.get(clientAddressContext),
+        rule: rule.name,
+        reason: decision.reason,
+      },
+      'Rate limit skipped the work of a request',
+    );
+  }
+  return decision.allowed;
 }
 
 /**

@@ -6,7 +6,7 @@ import { afterAll, describe, expect, inject, it } from 'vitest';
 
 import { createDatabase } from '../src/client.ts';
 import { createMailOutboxRepository } from '../src/repositories/mail-outbox.ts';
-import { links, mailOutbox, users } from '../src/schema/index.ts';
+import { abuseReports, links, mailOutbox, users } from '../src/schema/index.ts';
 
 // Runs as the least-privilege app role, like the web app's mail worker.
 const connection = createDatabase({ url: inject('databaseUrls').appUrl, applicationName: 'test' });
@@ -47,6 +47,18 @@ async function createLink(userId: string) {
   return link.id;
 }
 
+async function createReport(userId: string) {
+  const linkId = await createLink(userId);
+  const [report] = await db
+    .insert(abuseReports)
+    .values({ linkId, code: 'reported', category: 'spam' })
+    .returning({ id: abuseReports.id });
+  if (report === undefined) {
+    throw new Error('insert returned no row');
+  }
+  return report.id;
+}
+
 async function rowsOf(userId: string) {
   return db.select().from(mailOutbox).where(eq(mailOutbox.userId, userId));
 }
@@ -58,24 +70,30 @@ describe('mail outbox with PostgreSQL', () => {
     const userId = await createUser();
     const recipient = `gone-${randomUUID()}@example.com`;
     const linkId = await createLink(userId);
+    const abuseReportId = await createReport(userId);
     for (const kind of mailKinds) {
       await outbox.add(
         kind === 'account_deleted'
           ? { kind, userId: null, locale: 'en', recipient }
-          : {
-              kind,
-              userId,
-              locale: 'en',
-              ...(kind === 'email_changed' ? { recipient } : {}),
-              ...(linkMailKinds.some((linkKind) => linkKind === kind) ? { linkId } : {}),
-            },
+          : kind === 'abuse_report'
+            ? { kind, userId: null, locale: 'en', abuseReportId }
+            : {
+                kind,
+                userId,
+                locale: 'en',
+                ...(kind === 'email_changed' ? { recipient } : {}),
+                ...(linkMailKinds.some((linkKind) => linkKind === kind) ? { linkId } : {}),
+              },
         at(0),
       );
     }
     const rows = [
       ...(await rowsOf(userId)),
       ...(await db.select().from(mailOutbox).where(isNull(mailOutbox.userId))),
-    ].filter((row) => row.userId === userId || row.recipient === recipient);
+    ].filter(
+      (row) =>
+        row.userId === userId || row.recipient === recipient || row.abuseReportId === abuseReportId,
+    );
     expect(rows.map((row) => row.kind).sort()).toEqual([...mailKinds].sort());
     for (const row of rows) {
       await outbox.remove(row.id);
@@ -153,6 +171,29 @@ describe('mail outbox with PostgreSQL', () => {
     expect(await rowsOf(userId)).toEqual([]);
   });
 
+  it('keeps a report only for mails to the operators, and drops them with the report', async () => {
+    const at = timeline(1988);
+    const userId = await createUser();
+    const abuseReportId = await createReport(userId);
+    await outbox.add({ kind: 'abuse_report', userId: null, locale: 'en', abuseReportId }, at(0));
+    const claimed = await outbox.claimDue({ now: at(0), leaseUntil: at(60_000), limit: 100 });
+    expect(claimed).toMatchObject([{ kind: 'abuse_report', userId: null, abuseReportId }]);
+    // Mails to the operators belong to no account and carry no address.
+    await expect(
+      db.insert(mailOutbox).values({ kind: 'abuse_report', userId: null, locale: 'en' }),
+    ).rejects.toThrow();
+    await expect(
+      db.insert(mailOutbox).values({ kind: 'abuse_report', userId, locale: 'en', abuseReportId }),
+    ).rejects.toThrow();
+    await expect(
+      db.insert(mailOutbox).values({ kind: 'account_exists', userId, locale: 'en', abuseReportId }),
+    ).rejects.toThrow();
+    await db.delete(abuseReports).where(eq(abuseReports.id, abuseReportId));
+    expect(
+      await db.select().from(mailOutbox).where(eq(mailOutbox.kind, 'abuse_report')),
+    ).not.toContainEqual(expect.objectContaining({ abuseReportId }));
+  });
+
   it('claims due mails once, counts the attempt and hides them until the lease ends', async () => {
     const at = timeline(1991);
     const userId = await createUser();
@@ -213,6 +254,7 @@ describe('mail outbox with PostgreSQL', () => {
     await outbox.add({ kind: 'account_exists', userId, locale: 'en' }, at(0));
     const [row] = await rowsOf(userId);
     expect(Object.keys(row ?? {}).sort()).toEqual([
+      'abuseReportId',
       'admitted',
       'attempts',
       'createdAt',

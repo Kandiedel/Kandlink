@@ -7,6 +7,7 @@ import { siteConfig } from './config.server.ts';
 import { requestError } from './request-error.server.ts';
 
 import type {
+  AbuseReportService,
   AccountDataService,
   AccountService,
   ApiKeyService,
@@ -33,6 +34,7 @@ export interface AuthServices {
   readonly links: LinkService;
   readonly statistics: LinkStatisticsService;
   readonly moderation: LinkModerationService;
+  readonly reports: AbuseReportService;
 }
 
 /** `null` when the app runs without its server, e.g. in tests without a database. */

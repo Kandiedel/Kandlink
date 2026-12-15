@@ -24,4 +24,5 @@ export {
   retiredCodes,
 } from './links.ts';
 export { mailKind, mailOutbox } from './mail.ts';
+export { abuseReportDescriptionMaxLength, abuseReports, abuseReportStatus } from './reports.ts';
 export { userRole, users } from './users.ts';

@@ -51,14 +51,18 @@ const mark = html`<svg
 
 /**
  * An error page of the redirect service: the brand, a ticket with the status and the short
- * link, what happened and a way to the product website. No scripts, no cookies; light or
- * dark follows the system setting.
+ * link, what happened, a way to the product website and one to report the link. No scripts,
+ * no cookies; light or dark follows the system setting.
  */
 export function renderPage({ kind, locale, site, assets, code }: PageOptions): string {
   const { t } = getTranslator(locale);
   const title = t(`redirect.${kind}.title`);
   const brandName = site.brand.name;
   const shortLink = code === null ? null : `${site.hosts.shortLink}/${code}`;
+  const reportUrl = new URL('/report', site.origins.app);
+  if (code !== null) {
+    reportUrl.searchParams.set('code', code);
+  }
   return html`<!doctype html>
     <html lang="${locale}">
       <head>
@@ -83,7 +87,10 @@ export function renderPage({ kind, locale, site, assets, code }: PageOptions): s
             <h1 id="title" class="title">${title}</h1>
             <p class="body">${t(`redirect.${kind}.body`)}</p>
           </section>
-          <a class="home" href="${site.origins.site}">${t('redirect.home', { brandName })}</a>
+          <div class="actions">
+            <a class="home" href="${site.origins.site}">${t('redirect.home', { brandName })}</a>
+            <a class="report text-action" href="${reportUrl.href}">${t('redirect.report')}</a>
+          </div>
         </main>
       </body>
     </html> `.value;

@@ -449,6 +449,25 @@ a root middleware, so no action can opt out:
   deleted link or a block that was lifted in the meantime sends nothing stale.
 - **Logs:** blocks and unblocks are logged with admin ID, link ID and reason; never the
   note, the target or the owner's address.
+- **Abuse reports:** the form at `/report` needs no account and has no email field. A
+  report stores the link, the category and the optional description (at most 1000
+  characters), nothing about who sent it: no account, no address, no IP. Only reports about
+  an existing link are stored, but every well-formed report gets the same thanks, so the
+  form does not tell which codes exist. Input errors are answered before any limit counts.
+  Then: 5 reports per hour and client address (429 when used up, 503 without Valkey), and
+  quietly 1 per day per address and link and 50 per day per link (further ones are thanked
+  for but not stored). A hidden field that only bots fill in drops the report the same
+  quiet way. The form carries the CSRF token like all others; the code from `?code=` goes
+  back into the page only when it can be a short code.
+- **Reports for admins:** `/admin/reports` is checked like `/admin` (404 for everyone
+  else). The description is shown as text, never as markup. Reports outlive a deleted link
+  or admin account (the reference is set to `NULL`, the code is kept). Neither the redirect
+  nor the API role can read them.
+- **Mail about reports:** with `ABUSE_REPORT_EMAIL` set, every stored report sends a short
+  mail to that address with the short link and the category, never the description. At most
+  20 per hour; further ones are dropped, the reports stay in the admin area. The address is
+  read from the configuration when the mail is sent, not stored with it. Reports are logged
+  with code, category and outcome and the truncated client address, never the description.
 
 ### Redirect service (in place)
 

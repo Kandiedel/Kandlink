@@ -16,6 +16,9 @@ export const brandName = 'Testbrand';
 /** Where the server writes its mails (`MAIL_PROVIDER=file`); emptied before every run. */
 export const mailDirectory = fileURLToPath(new URL('../.mail/', import.meta.url));
 
+/** Gets a notice about every stored abuse report (`ABUSE_REPORT_EMAIL`). */
+export const abuseReportAddress = 'abuse@e2e.localhost';
+
 /** Configuration of the app server, apart from the generated secrets and service URLs. */
 export const appEnvironment = {
   NODE_ENV: 'test',
@@ -32,6 +35,7 @@ export const appEnvironment = {
   MAIL_FILE_DIRECTORY: mailDirectory,
   MAIL_FROM_ADDRESS: 'no-reply@mail.e2e.localhost',
   MAIL_FROM_NAME: brandName,
+  ABUSE_REPORT_EMAIL: abuseReportAddress,
   HOST: '127.0.0.1',
   PORT: String(e2ePort),
   // The tests act like visitors behind the production reverse proxy: every test sends its

@@ -9,7 +9,7 @@ import type {
 import type { AppTranslator } from '@kandlink/i18n';
 
 /** Why the recipient gets a mail, when it is not "an account uses this address". */
-export type FooterReason = 'newAddress' | 'previousAddress';
+export type FooterReason = 'newAddress' | 'previousAddress' | 'operators';
 
 export type EmailChangeLayout = Omit<MailLayout, 'footer'> & { readonly reason?: FooterReason };
 

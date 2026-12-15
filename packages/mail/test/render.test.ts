@@ -262,4 +262,20 @@ describe('email change mails', () => {
     );
     expect(render(unblocked, 'de').text).toContain('Sperre deines Kurzlinks');
   });
+
+  it('tells the operators about a report with the link and the category only', () => {
+    const mail = render(
+      {
+        kind: 'abuse_report',
+        shortLink: 'short.example/free-prize',
+        category: 'phishing',
+        reportsUrl: 'https://app.example.com/admin/reports',
+      },
+      'en',
+    );
+    expect(mail.subject).toBe('New report about short.example/free-prize');
+    expect(mail.text).toContain('Category: Phishing.');
+    expect(mail.text).toContain('receives the abuse reports of Testbrand');
+    expect(mail.html).toContain('href="https://app.example.com/admin/reports"');
+  });
 });

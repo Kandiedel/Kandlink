@@ -3,7 +3,12 @@ import { useId } from 'react';
 import { cx } from '../../internal/cx.ts';
 import styles from './Field.module.css';
 
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
+import type {
+  InputHTMLAttributes,
+  ReactNode,
+  SelectHTMLAttributes,
+  TextareaHTMLAttributes,
+} from 'react';
 
 type NativeInputProps = Omit<
   InputHTMLAttributes<HTMLInputElement>,
@@ -199,6 +204,45 @@ export function SelectField({
             ))}
           </select>
         </div>
+      )}
+    </FieldShell>
+  );
+}
+
+type NativeTextAreaProps = Omit<
+  TextareaHTMLAttributes<HTMLTextAreaElement>,
+  'id' | 'aria-describedby' | 'aria-invalid' | 'children'
+>;
+
+export interface TextAreaFieldProps extends NativeTextAreaProps, FieldTextProps {
+  readonly name: string;
+  /** Class for the outer wrapper. */
+  readonly className?: string | undefined;
+}
+
+/**
+ * Labelled multi-line text in the look of the text fields, for free text such as a
+ * description. It grows only when the reader drags it, never by itself.
+ */
+export function TextAreaField({
+  label,
+  hint,
+  error,
+  className,
+  rows = 5,
+  ...textAreaProps
+}: TextAreaFieldProps) {
+  return (
+    <FieldShell label={label} hint={hint} error={error} className={className}>
+      {({ id, describedBy, invalid }) => (
+        <textarea
+          id={id}
+          className={cx(styles.input, styles.textarea)}
+          aria-describedby={describedBy}
+          aria-invalid={invalid || undefined}
+          rows={rows}
+          {...textAreaProps}
+        />
       )}
     </FieldShell>
   );

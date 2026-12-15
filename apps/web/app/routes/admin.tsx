@@ -5,7 +5,6 @@ import { AppShell } from '../components/AppShell.tsx';
 import { CsrfField } from '../components/CsrfField.tsx';
 import { LocalDateTime } from '../components/links/LocalDateTime.tsx';
 import {
-  codeFromInput,
   isDomainError,
   isLinkBlockReason,
   linkBlockReasons,
@@ -17,7 +16,12 @@ import {
 import { siteConfig } from '../lib/config.server.ts';
 import { formValue } from '../lib/forms.server.ts';
 import { useTranslator } from '../lib/i18n.ts';
-import { isValidationError, shortLinkPrefix, toLinkView } from '../lib/links.server.ts';
+import {
+  codeFromInput,
+  isValidationError,
+  shortLinkPrefix,
+  toLinkView,
+} from '../lib/links.server.ts';
 import { logger } from '../lib/logger.server.ts';
 import { requestError } from '../lib/request-error.server.ts';
 import { requireAuthServices } from '../lib/session.server.ts';
@@ -161,6 +165,9 @@ export default function Admin({ loaderData, actionData }: Route.ComponentProps) 
           {t('account.back')}
         </Link>
         <h1 className={formStyles.title}>{t('admin.title')}</h1>
+        <Link to="/admin/reports" className={cx(styles.action, 'text-action')}>
+          {t('admin.reports.overviewLink')}
+        </Link>
         {loaderData.done === null ? null : (
           <p role="status" className={formStyles.status}>
             {t(loaderData.done === 'blocked' ? 'admin.block.done' : 'admin.unblock.done')}

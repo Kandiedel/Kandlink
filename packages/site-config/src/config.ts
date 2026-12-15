@@ -46,6 +46,8 @@ export interface SiteConfig {
     readonly provider: SiteEnv['MAIL_PROVIDER'];
     readonly fromAddress: string;
     readonly fromName: string;
+    /** Where notices about new abuse reports go (`ABUSE_REPORT_EMAIL`); `null` for none. */
+    readonly abuseReportAddress: string | null;
   };
   readonly links: {
     /**
@@ -117,6 +119,7 @@ export function loadSiteConfig(source: EnvSource): SiteConfig {
       provider: env.MAIL_PROVIDER,
       fromAddress: env.MAIL_FROM_ADDRESS,
       fromName: env.MAIL_FROM_NAME,
+      abuseReportAddress: env.ABUSE_REPORT_EMAIL,
     },
     links: {
       blockedDomains: env.LINK_BLOCKED_DOMAINS,

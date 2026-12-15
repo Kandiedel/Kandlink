@@ -1,6 +1,6 @@
 import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm';
 
-import { linkModerationEvents, links, users } from '../schema/index.ts';
+import { abuseReports, linkModerationEvents, links, users } from '../schema/index.ts';
 
 import type { Database } from '../client.ts';
 import type {
@@ -29,8 +29,9 @@ const linkColumns = {
 /** PostgreSQL implementation of link moderation (see `LinkModerationRepository`). */
 export function createLinkModerationRepository(db: Database): LinkModerationRepository {
   /**
-   * Sets or lifts the block and records the event in one transaction. The condition on
-   * `blocked_at` makes a second, concurrent block (or unblock) change nothing.
+   * Sets or lifts the block and records the event in one transaction; a block also resolves
+   * the open reports of the link. The condition on `blocked_at` makes a second, concurrent
+   * block (or unblock) change nothing.
    */
   async function setBlock(
     { linkId, adminId, note, at }: LinkModerationChange,
@@ -58,6 +59,12 @@ export function createLinkModerationRepository(db: Database): LinkModerationRepo
         note,
         createdAt: at,
       });
+      if (block) {
+        await tx
+          .update(abuseReports)
+          .set({ status: 'resolved', resolvedAt: at, resolvedBy: adminId })
+          .where(and(eq(abuseReports.linkId, linkId), eq(abuseReports.status, 'open')));
+      }
       return updated satisfies Link;
     });
   }

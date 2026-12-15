@@ -74,6 +74,32 @@ export type {
   ModerationResult,
 } from './moderation.ts';
 export { linkBlockReasons } from './ports.ts';
+export {
+  abuseReportCategories,
+  abuseReportDescriptionMaxLength,
+  abuseReportPageSize,
+  abuseReportStatuses,
+  checkAbuseReport,
+  createAbuseReportMail,
+  createAbuseReportService,
+} from './reports.ts';
+export type {
+  AbuseReport,
+  AbuseReportCategory,
+  AbuseReportCategoryError,
+  AbuseReportDescriptionError,
+  AbuseReportInput,
+  AbuseReportLinkError,
+  AbuseReportListQuery,
+  AbuseReportMailOptions,
+  AbuseReportPage,
+  AbuseReportRepository,
+  AbuseReportService,
+  AbuseReportServiceOptions,
+  AbuseReportStatus,
+  CheckedAbuseReport,
+  NewAbuseReport,
+} from './reports.ts';
 export type {
   CreateLinkResult,
   Link,

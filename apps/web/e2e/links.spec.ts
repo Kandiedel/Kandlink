@@ -1,26 +1,9 @@
-import { expect, signIn, signUp, test } from './fixtures.ts';
-import { mailsTo } from './support/mail.ts';
+import { expect, signIn, signInConfirmed, signUp, test } from './fixtures.ts';
 
-import type { NewAccount } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 
 // A fixed zone, so the expiry the tests type has a known meaning in the browser.
 test.use({ timezoneId: 'Europe/Berlin' });
-
-/** Signs up, confirms the address with the link from the mail and signs in. */
-async function signInConfirmed(page: Page, account: NewAccount): Promise<void> {
-  await signUp(page, account);
-  await expect.poll(async () => (await mailsTo(account.email)).length).toBe(1);
-  const [mail] = await mailsTo(account.email);
-  await page.goto(/href="([^"]+)"/.exec(mail?.html ?? '')?.[1] ?? '');
-  await page.getByRole('button', { name: 'Confirm email address' }).click();
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Email address confirmed' }),
-  ).toBeVisible();
-  await page.goto('/login');
-  await signIn(page, account.username, account.password);
-  await expect(page.getByRole('heading', { level: 1, name: 'Links' })).toBeVisible();
-}
 
 /** The form to shorten a link, as reached from the dashboard. */
 async function openNewLink(page: Page): Promise<void> {

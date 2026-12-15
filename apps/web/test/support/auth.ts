@@ -1,4 +1,5 @@
 import {
+  createAbuseReportService,
   createAccountDataService,
   createAccountService,
   createApiKeyService,
@@ -13,6 +14,7 @@ import {
 } from '@kandlink/core';
 import {
   fastArgon2,
+  InMemoryAbuseReports,
   InMemoryAccountData,
   InMemoryApiKeys,
   InMemoryClickStatistics,
@@ -40,6 +42,7 @@ export interface TestAuth {
   readonly clicks: InMemoryClickStatistics;
   readonly linkCache: InMemoryLinkCache;
   readonly apiKeys: InMemoryApiKeys;
+  readonly reports: InMemoryAbuseReports;
 }
 
 /** The real account, session and link services on in-memory storage, with fast hashing. */
@@ -55,6 +58,8 @@ export function createTestAuth(
   const clicks = new InMemoryClickStatistics(links);
   const linkCache = new InMemoryLinkCache();
   const apiKeys = new InMemoryApiKeys();
+  const usernameOf = (id: string) => users.rows.find((row) => row.id === id)?.username ?? null;
+  const reports = new InMemoryAbuseReports(links, usernameOf);
   const sessionService = createSessionService({ sessions });
   const linkService = createLinkService({
     links,
@@ -74,6 +79,7 @@ export function createTestAuth(
     clicks,
     linkCache,
     apiKeys,
+    reports,
     services: {
       apiKeys: createApiKeyService({ keys: apiKeys, mail, prefix: 'tb' }),
       accounts: createAccountService({
@@ -119,13 +125,11 @@ export function createTestAuth(
       links: linkService,
       statistics: createLinkStatisticsService({ links: linkService, statistics: clicks }),
       moderation: createLinkModerationService({
-        moderation: new InMemoryLinkModeration(
-          links,
-          (id) => users.rows.find((row) => row.id === id)?.username ?? null,
-        ),
+        moderation: new InMemoryLinkModeration(links, usernameOf, reports),
         mail,
         cache: linkCache,
       }),
+      reports: createAbuseReportService({ reports, mail, notifyOperators: true }),
     },
   };
 }

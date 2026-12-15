@@ -12,6 +12,7 @@ export {
   availabilityStates,
   SearchField,
   SelectField,
+  TextAreaField,
   TextField,
 } from './components/field/Field.tsx';
 export { LinkLedger } from './components/ledger/LinkLedger.tsx';
@@ -40,6 +41,7 @@ export type {
   SearchFieldProps,
   SelectFieldOption,
   SelectFieldProps,
+  TextAreaFieldProps,
   TextFieldProps,
 } from './components/field/Field.tsx';
 export type { LedgerRow, LinkLedgerProps } from './components/ledger/LinkLedger.tsx';

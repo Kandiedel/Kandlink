@@ -172,6 +172,7 @@ describe('redirect role', () => {
     ['read the title of a link', 'SELECT title FROM links'],
     ['read why a link was blocked', 'SELECT block_reason FROM links'],
     ['read the moderation history', 'SELECT 1 FROM link_moderation_events'],
+    ['read abuse reports', 'SELECT 1 FROM abuse_reports'],
     ['read every column of links', 'SELECT * FROM links'],
     ['read users', 'SELECT id FROM users'],
     ['read sessions', 'SELECT 1 FROM sessions'],

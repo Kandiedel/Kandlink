@@ -60,7 +60,21 @@ describe('loadSiteConfig', () => {
       provider: 'resend',
       fromAddress: 'no-reply@mail.example.com',
       fromName: 'Brand',
+      abuseReportAddress: null,
     });
+  });
+
+  it('reads an optional address for abuse reports, empty meaning none', () => {
+    expect(
+      loadSiteConfig({ ...validEnv, ABUSE_REPORT_EMAIL: ' abuse@example.com ' }).mail
+        .abuseReportAddress,
+    ).toBe('abuse@example.com');
+    expect(loadSiteConfig({ ...validEnv, ABUSE_REPORT_EMAIL: '' }).mail.abuseReportAddress).toBe(
+      null,
+    );
+    expect(issuesFor({ ...validEnv, ABUSE_REPORT_EMAIL: 'abuse' })).toEqual([
+      'ABUSE_REPORT_EMAIL: must be an email address',
+    ]);
   });
 
   it('normalizes a trailing slash and upper-case hosts', () => {

@@ -16,6 +16,13 @@ import type {
   ModerationResult,
 } from './moderation.ts';
 import type {
+  AbuseReport,
+  AbuseReportPage,
+  AbuseReportRepository,
+  AbuseReportStatus,
+  NewAbuseReport,
+} from './reports.ts';
+import type {
   CreateLinkResult,
   Link,
   LinkBlockReason,
@@ -163,10 +170,17 @@ export class InMemoryLinkModeration implements LinkModerationRepository {
 
   private readonly links: InMemoryLinks;
   private readonly usernameOf: (userId: string) => string | null;
+  private readonly reports: InMemoryAbuseReports | undefined;
 
-  constructor(links: InMemoryLinks, usernameOf: (userId: string) => string | null) {
+  /** With `reports`, a block resolves the open reports of the link, like PostgreSQL. */
+  constructor(
+    links: InMemoryLinks,
+    usernameOf: (userId: string) => string | null,
+    reports?: InMemoryAbuseReports,
+  ) {
     this.links = links;
     this.usernameOf = usernameOf;
+    this.reports = reports;
   }
 
   findByCode(code: string): Promise<ModeratedLink | null> {
@@ -224,7 +238,122 @@ export class InMemoryLinkModeration implements LinkModerationRepository {
       adminUsername: this.usernameOf(adminId),
       createdAt: at,
     });
+    if (block) {
+      this.reports?.resolveOpenFor(linkId, adminId, at);
+    }
     return Promise.resolve(updated);
+  }
+}
+
+interface StoredAbuseReport {
+  readonly id: string;
+  readonly linkId: string | null;
+  readonly code: string;
+  readonly category: AbuseReport['category'];
+  readonly description: string | null;
+  status: AbuseReportStatus;
+  readonly createdAt: Date;
+  resolvedAt: Date | null;
+  resolvedBy: string | null;
+}
+
+/** Abuse reports in memory, with the same rules as PostgreSQL. */
+export class InMemoryAbuseReports implements AbuseReportRepository {
+  readonly rows: StoredAbuseReport[] = [];
+
+  private readonly links: InMemoryLinks;
+  private readonly usernameOf: (userId: string) => string | null;
+
+  constructor(links: InMemoryLinks, usernameOf: (userId: string) => string | null) {
+    this.links = links;
+    this.usernameOf = usernameOf;
+  }
+
+  add({ code, category, description, at }: NewAbuseReport): Promise<{ id: string } | null> {
+    const link = this.links.rows.find((row) => row.code === code);
+    if (link === undefined) {
+      return Promise.resolve(null);
+    }
+    const id = randomUUID();
+    this.rows.push({
+      id,
+      linkId: link.id,
+      code,
+      category,
+      description,
+      status: 'open',
+      createdAt: at,
+      resolvedAt: null,
+      resolvedBy: null,
+    });
+    return Promise.resolve({ id });
+  }
+
+  find(id: string): Promise<AbuseReport | null> {
+    const row = this.rows.find((candidate) => candidate.id === id);
+    return Promise.resolve(row === undefined ? null : this.#view(row));
+  }
+
+  list({
+    status,
+    limit,
+    offset,
+  }: {
+    readonly status: AbuseReportStatus;
+    readonly limit: number;
+    readonly offset: number;
+  }): Promise<AbuseReportPage> {
+    const matching = this.rows
+      .filter((row) => row.status === status)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || compare(b.id, a.id));
+    return Promise.resolve({
+      reports: matching.slice(offset, offset + limit).map((row) => this.#view(row)),
+      total: matching.length,
+    });
+  }
+
+  resolve({
+    id,
+    adminId,
+    at,
+  }: {
+    readonly id: string;
+    readonly adminId: string;
+    readonly at: Date;
+  }): Promise<'resolved' | 'unchanged' | 'notFound'> {
+    const row = this.rows.find((candidate) => candidate.id === id);
+    if (row === undefined) {
+      return Promise.resolve('notFound');
+    }
+    if (row.status === 'resolved') {
+      return Promise.resolve('unchanged');
+    }
+    row.status = 'resolved';
+    row.resolvedAt = at;
+    row.resolvedBy = adminId;
+    return Promise.resolve('resolved');
+  }
+
+  /** What a block does to the open reports of its link. */
+  resolveOpenFor(linkId: string, adminId: string, at: Date): void {
+    for (const row of this.rows) {
+      if (row.linkId === linkId && row.status === 'open') {
+        row.status = 'resolved';
+        row.resolvedAt = at;
+        row.resolvedBy = adminId;
+      }
+    }
+  }
+
+  #view(row: StoredAbuseReport): AbuseReport {
+    const link = this.links.rows.find((candidate) => candidate.id === row.linkId);
+    const { resolvedBy, ...report } = row;
+    return {
+      ...report,
+      linkId: link === undefined ? null : link.id,
+      resolvedByUsername: resolvedBy === null ? null : this.usernameOf(resolvedBy),
+      linkBlocked: link === undefined ? null : link.blockedAt !== null,
+    };
   }
 }
 

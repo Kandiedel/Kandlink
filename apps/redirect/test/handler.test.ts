@@ -152,6 +152,7 @@ describe('error pages', () => {
     const { t } = getTranslator('en');
     expect(page).toContain(`<h1 id="title" class="title">${t(`redirect.${kind}.title`)}</h1>`);
     expect(page).toContain('short.example/launch');
+    expect(page).toContain('href="https://app.example.com/report?code=launch"');
     expect(page).toContain('<meta name="robots" content="noindex" />');
     expect(page).not.toContain('<script');
   });
@@ -181,7 +182,10 @@ describe('error pages', () => {
     const service = setup();
     const response = await service.send({ target: '/%3Cscript%3E' });
     expect(response.status).toBe(404);
-    expect(text(response.body)).not.toContain('%3Cscript');
+    const page = text(response.body);
+    expect(page).not.toContain('%3Cscript');
+    // The way to report stays, without a code to fill in.
+    expect(page).toContain('href="https://app.example.com/report"');
     expect(service.resolved).toEqual([]);
     expect(service.rateLimiter.subjects).toEqual([]);
   });

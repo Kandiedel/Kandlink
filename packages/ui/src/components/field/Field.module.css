@@ -55,6 +55,13 @@
   cursor: not-allowed;
 }
 
+/* Text area: the text field's look over several lines; only the reader resizes it. */
+.textarea {
+  font-family: inherit;
+  line-height: var(--text-body-line-height);
+  resize: vertical;
+}
+
 /* Select: the native control in the look of the text fields, with a chevron drawn in the text
    colour, so it follows the theme. */
 .selectWrap {

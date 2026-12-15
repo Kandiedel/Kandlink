@@ -15,7 +15,12 @@ function site(
 ): Pick<SiteConfig, 'environment' | 'mail'> {
   return {
     environment,
-    mail: { provider, fromAddress: 'no-reply@example.com', fromName: 'Brand' },
+    mail: {
+      provider,
+      fromAddress: 'no-reply@example.com',
+      fromName: 'Brand',
+      abuseReportAddress: null,
+    },
   };
 }
 

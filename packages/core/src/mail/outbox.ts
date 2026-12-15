@@ -69,6 +69,11 @@ export interface MailOutboxOptions {
   readonly prepare: MailPreparers;
   /** Account kinds that do not go to the account's current address. */
   readonly recipients?: MailRecipients;
+  /**
+   * Where mails to the operators go (`ABUSE_REPORT_EMAIL`). Without it they are dropped
+   * as not needed.
+   */
+  readonly operatorAddress?: string | null;
   readonly recipientLimit: RecipientLimit;
   readonly onEvent: (event: MailEvent) => void;
   readonly policy?: MailDeliveryPolicy;
@@ -93,6 +98,7 @@ export function createMailOutbox({
   render,
   prepare,
   recipients = {},
+  operatorAddress = null,
   recipientLimit,
   onEvent,
   policy = defaultMailDeliveryPolicy,
@@ -145,6 +151,13 @@ export function createMailOutbox({
     | { readonly to: string; readonly prepare: () => Promise<MailContent | null> }
     | { readonly skipped: 'accountDeleted' | 'notNeeded' }
   > {
+    if (mail.kind === 'abuse_report') {
+      if (operatorAddress === null) {
+        return { skipped: 'notNeeded' };
+      }
+      const prepareForOperators = prepare[mail.kind];
+      return { to: operatorAddress, prepare: async () => prepareForOperators(mail) };
+    }
     if (mail.userId === null) {
       const prepareAccountless = prepare[mail.kind];
       return { to: mail.recipient, prepare: () => Promise.resolve(prepareAccountless()) };

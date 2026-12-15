@@ -85,6 +85,13 @@ export const siteEnvSchema = z.object({
   MAIL_PROVIDER: z.enum(mailProviders, { error: `must be one of: ${mailProviders.join(', ')}` }),
   MAIL_FROM_ADDRESS: requiredString.pipe(z.email({ error: 'must be an email address' })),
   MAIL_FROM_NAME: requiredString,
+  /** Optional: where a short notice about every new abuse report goes. Empty means none. */
+  ABUSE_REPORT_EMAIL: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value === undefined || value === '' ? null : value))
+    .pipe(z.email({ error: 'must be an email address' }).nullable()),
 
   LINK_BLOCKED_DOMAINS: hostnameList,
 });

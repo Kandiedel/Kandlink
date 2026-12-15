@@ -4,6 +4,8 @@ import { randomBytes } from 'node:crypto';
 
 import { test as base, expect } from '@playwright/test';
 
+import { mailsTo } from './support/mail.ts';
+
 import type { Page } from '@playwright/test';
 
 export { expect };
@@ -81,4 +83,19 @@ export async function signIn(page: Page, identifier: string, password: string): 
   await page.getByLabel('Email address or username').fill(identifier);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
+}
+
+/** Signs up, confirms the address with the link from the mail and signs in. */
+export async function signInConfirmed(page: Page, account: NewAccount): Promise<void> {
+  await signUp(page, account);
+  await expect.poll(async () => (await mailsTo(account.email)).length).toBe(1);
+  const [mail] = await mailsTo(account.email);
+  await page.goto(/href="([^"]+)"/.exec(mail?.html ?? '')?.[1] ?? '');
+  await page.getByRole('button', { name: 'Confirm email address' }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Email address confirmed' }),
+  ).toBeVisible();
+  await page.goto('/login');
+  await signIn(page, account.username, account.password);
+  await expect(page.getByRole('heading', { level: 1, name: 'Links' })).toBeVisible();
 }

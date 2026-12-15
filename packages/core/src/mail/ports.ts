@@ -113,6 +113,18 @@ export interface LinkUnblockedMail {
   readonly linkUrl: string;
 }
 
+/**
+ * Sent to the operators (`ABUSE_REPORT_EMAIL`) when someone reported a link. Names the link
+ * and the category only: the description stays in the admin area.
+ */
+export interface AbuseReportMail {
+  readonly kind: 'abuse_report';
+  readonly shortLink: string;
+  readonly category: LinkBlockReason;
+  /** The list of open reports in the admin area. */
+  readonly reportsUrl: string;
+}
+
 /** Everything a template needs, by kind. Links are absolute URLs. */
 export type MailContent =
   | AccountExistsMail
@@ -126,15 +138,19 @@ export type MailContent =
   | ApiKeyCreatedMail
   | AccountDeletedMail
   | LinkBlockedMail
-  | LinkUnblockedMail;
+  | LinkUnblockedMail
+  | AbuseReportMail;
 
 export type MailKind = MailContent['kind'];
 
 /** Kinds sent after the account is gone: they carry their recipient and belong to nobody. */
 export type AccountlessMailKind = 'account_deleted';
 
+/** Kinds for the operators of the service: they go to an address from the configuration. */
+export type OperatorMailKind = 'abuse_report';
+
 /** Kinds sent while the account exists; deleting the account drops them. */
-export type AccountMailKind = Exclude<MailKind, AccountlessMailKind>;
+export type AccountMailKind = Exclude<MailKind, AccountlessMailKind | OperatorMailKind>;
 
 export const mailKinds = [
   'account_exists',
@@ -149,6 +165,7 @@ export const mailKinds = [
   'account_deleted',
   'link_blocked',
   'link_unblocked',
+  'abuse_report',
 ] as const satisfies readonly MailKind[];
 
 /** Kinds about one link of the account: they carry its ID (`linkId`). */
@@ -220,7 +237,19 @@ export interface AccountlessMailRequest {
   readonly recipient: string;
 }
 
-export type MailRequest = AccountMailRequest | AccountlessMailRequest;
+/**
+ * A mail to the operators about something that happened (`abuse_report`). It belongs to no
+ * account; the address comes from the configuration when it is sent.
+ */
+export interface OperatorMailRequest {
+  readonly kind: OperatorMailKind;
+  readonly userId: null;
+  readonly locale: Locale;
+  /** The report the mail is about, read at delivery time. */
+  readonly abuseReportId: string;
+}
+
+export type MailRequest = AccountMailRequest | AccountlessMailRequest | OperatorMailRequest;
 
 /** Queues a mail; delivery happens in the background (see `createMailOutbox`). */
 export interface MailQueue {
@@ -242,6 +271,7 @@ interface QueuedMailState {
  */
 export type QueuedMail = MailRequest & QueuedMailState;
 export type QueuedAccountMail = AccountMailRequest & QueuedMailState;
+export type QueuedOperatorMail = OperatorMailRequest & QueuedMailState;
 
 export interface MailOutboxRepository {
   add(request: MailRequest, now: Date): Promise<void>;
@@ -276,6 +306,14 @@ export type MailPreparers = {
 } & {
   /** Mails without an account get only what they carry themselves. */
   readonly [Kind in AccountlessMailKind]: () => Extract<MailContent, { kind: Kind }>;
+} & {
+  /** Mails to the operators read what they are about; `null` when it is gone. */
+  readonly [Kind in OperatorMailKind]: (
+    mail: QueuedOperatorMail,
+  ) =>
+    | Promise<Extract<MailContent, { kind: Kind }> | null>
+    | Extract<MailContent, { kind: Kind }>
+    | null;
 };
 
 /**

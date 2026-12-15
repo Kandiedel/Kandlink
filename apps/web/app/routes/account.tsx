@@ -115,6 +115,12 @@ export default function Account({ loaderData }: Route.ComponentProps) {
             </Link>
             <p className={styles.body}>{t('admin.overviewBody')}</p>
           </div>
+          <div className={styles.setting}>
+            <Link to="/admin/reports" className={cx(styles.settingLink, 'text-action')}>
+              {t('admin.reports.overviewLink')}
+            </Link>
+            <p className={styles.body}>{t('admin.reports.overviewBody')}</p>
+          </div>
         </section>
       ) : null}
       <section className={styles.section} aria-labelledby="api-title">

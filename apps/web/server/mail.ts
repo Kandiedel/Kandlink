@@ -1,4 +1,5 @@
 import {
+  createAbuseReportMail,
   createEmailChangeMails,
   createEmailVerificationMail,
   createLinkModerationMails,
@@ -12,6 +13,7 @@ import { defineRateLimitRule } from '@kandlink/rate-limit';
 import { absoluteUrl } from '@kandlink/site-config';
 
 import type {
+  AbuseReportRepository,
   LinkRepository,
   MailEvent,
   MailKind,
@@ -113,6 +115,16 @@ export const recipientLimits = {
     windowSeconds: 60 * 60,
     whenUnavailable: 'deny',
   }),
+  /**
+   * One per stored report, to the operators. The form's limits bound it; this keeps a wave
+   * of reports from flooding their inbox. The reports stay in the admin area either way.
+   */
+  abuse_report: defineRateLimitRule({
+    name: 'mail-abuse-report',
+    limit: 20,
+    windowSeconds: 60 * 60,
+    whenUnavailable: 'deny',
+  }),
 } as const satisfies Record<MailKind, RateLimitRule>;
 
 export interface AppMail {
@@ -130,6 +142,8 @@ export interface AppMailOptions {
   readonly emailChanges: Pick<PendingEmailChangeRepository, 'find'>;
   /** Read by the mails about blocked links when they are sent. */
   readonly links: Pick<LinkRepository, 'findOwned'>;
+  /** Read by the mail about a new report when it is sent. */
+  readonly reports: Pick<AbuseReportRepository, 'find'>;
   readonly rateLimiter: RateLimiter;
   readonly logger: Pick<Logger, 'info' | 'warn' | 'error'>;
 }
@@ -146,6 +160,7 @@ export function createAppMail({
   tokens,
   emailChanges,
   links,
+  reports,
   rateLimiter,
   logger,
 }: AppMailOptions): AppMail {
@@ -195,8 +210,14 @@ export function createAppMail({
         shortLinkText: (code) => `${site.hosts.shortLink}/${code}`,
         linkUrl: (id) => absoluteUrl(site.origins.app, `/links/${id}`),
       }),
+      ...createAbuseReportMail({
+        reports,
+        shortLinkText: (code) => `${site.hosts.shortLink}/${code}`,
+        reportsUrl: absoluteUrl(site.origins.app, '/admin/reports'),
+      }),
     },
     recipients: emailChange.recipients,
+    operatorAddress: site.mail.abuseReportAddress,
     recipientLimit: async (kind, recipient) => {
       // Case does not make a different inbox. The limiter stores only an HMAC of it.
       const decision = await rateLimiter.check(recipientLimits[kind], recipient.toLowerCase());

@@ -1,4 +1,5 @@
 import {
+  createAbuseReportService,
   createAccountDataService,
   createAccountService,
   createApiKeyService,
@@ -13,6 +14,7 @@ import {
   noBreachedPasswordCheck,
 } from '@kandlink/core';
 import {
+  createAbuseReportRepository,
   createAccountDataRepository,
   createApiKeyRepository,
   createDatabase,
@@ -84,6 +86,7 @@ export function createAppAuthServices({
   const tokens = createUserTokenRepository(connection.db);
   const emailChanges = createPendingEmailChangeRepository(connection.db);
   const linkRepository = createLinkRepository(connection.db);
+  const reportRepository = createAbuseReportRepository(connection.db);
   const mail = createAppMail({
     env,
     site,
@@ -92,6 +95,7 @@ export function createAppAuthServices({
     tokens,
     emailChanges,
     links: linkRepository,
+    reports: reportRepository,
     rateLimiter,
     logger,
   });
@@ -132,6 +136,11 @@ export function createAppAuthServices({
     mail: mail.queue,
     cache: linkCache,
     onCacheError: onLinkCacheError,
+  });
+  const reports = createAbuseReportService({
+    reports: reportRepository,
+    mail: mail.queue,
+    notifyOperators: site.mail.abuseReportAddress !== null,
   });
   const statistics = createLinkStatisticsService({
     links,
@@ -174,6 +183,7 @@ export function createAppAuthServices({
       links,
       statistics,
       moderation,
+      reports,
     },
     mailWorker: mail.worker,
     close: () => connection.close(),

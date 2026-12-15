@@ -13,6 +13,7 @@ const claimedRow = z.object({
   locale: z.enum(['en', 'de']),
   recipient: z.string().nullable(),
   link_id: z.string().nullable(),
+  abuse_report_id: z.string().nullable(),
   attempts: z.number().int(),
   admitted: z.boolean(),
 });
@@ -37,7 +38,8 @@ export function createMailOutboxRepository(db: Database): MailOutboxRepository {
             LIMIT ${limit}
             FOR UPDATE SKIP LOCKED
          )
-        RETURNING id, kind, user_id, locale, recipient, link_id, attempts, admitted`);
+        RETURNING id, kind, user_id, locale, recipient, link_id, abuse_report_id, attempts,
+                  admitted`);
       return result.rows.map((row) => toQueuedMail(claimedRow.parse(row)));
     },
 
@@ -63,6 +65,12 @@ function toQueuedMail(row: z.infer<typeof claimedRow>): QueuedMail {
       throw new Error(`Outbox row ${row.id} of kind account_deleted is malformed`);
     }
     return { ...state, kind: row.kind, userId: null, recipient: row.recipient };
+  }
+  if (row.kind === 'abuse_report') {
+    if (row.user_id !== null || row.abuse_report_id === null) {
+      throw new Error(`Outbox row ${row.id} of kind abuse_report is malformed`);
+    }
+    return { ...state, kind: row.kind, userId: null, abuseReportId: row.abuse_report_id };
   }
   if (row.user_id === null) {
     throw new Error(`Outbox row ${row.id} has no account`);

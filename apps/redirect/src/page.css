@@ -81,6 +81,13 @@
   color: var(--color-ticket-text);
 }
 
+/* The way home, and below it the quieter way to report the link. */
+.actions {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}
+
 .home {
   display: inline-flex;
   justify-self: start;
@@ -97,6 +104,13 @@
 
 .home:hover {
   background: var(--color-surface-2);
+}
+
+.report {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
+  color: var(--color-text-2);
 }
 
 @media (prefers-reduced-motion: reduce) {

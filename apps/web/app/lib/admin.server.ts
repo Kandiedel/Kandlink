@@ -1,7 +1,6 @@
 // The moderation rules of @kandlink/core stay on the server, like the link rules.
 import { isDomainError, linkBlockReasons, toPublicError } from '@kandlink/core';
 
-import { siteConfig } from './config.server.ts';
 import { requestError } from './request-error.server.ts';
 import { requireUser } from './session.server.ts';
 
@@ -28,21 +27,6 @@ export function requireAdmin(
     throw requestError(request, 404);
   }
   return user;
-}
-
-/**
- * The code in what an admin typed: the code itself, or the short link with or without its
- * scheme (`https://short.example/abc`, `short.example/abc`). `null` when nothing is left.
- */
-export function codeFromInput(input: string): string | null {
-  const trimmed = input.trim();
-  const host = siteConfig.hosts.shortLink.toLowerCase();
-  const withoutScheme = trimmed.replace(/^https?:\/\//i, '');
-  const withoutHost = withoutScheme.toLowerCase().startsWith(`${host}/`)
-    ? withoutScheme.slice(host.length + 1)
-    : withoutScheme;
-  const code = withoutHost.replace(/^\/+/, '').replace(/[?#].*$/, '');
-  return code === '' ? null : code;
 }
 
 export function isLinkBlockReason(value: string | undefined): value is LinkBlockReason {
