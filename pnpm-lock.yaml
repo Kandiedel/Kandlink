@@ -741,8 +741,8 @@ importers:
         specifier: workspace:*
         version: link:../site-config
       '@remix-run/node-fetch-server':
-        specifier: 0.14.2
-        version: 0.14.2
+        specifier: 1.1.0
+        version: 1.1.0
       react-router:
         specifier: 8.5.4
         version: 8.5.4(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1725,6 +1725,9 @@ packages:
 
   '@remix-run/node-fetch-server@0.14.2':
     resolution: {integrity: sha512-1cpM/f5i1ka/9CUMBwZXZp7Bn92x8VQjzg+F4eEe88DlVdNHkAKrf/vvbZoYgdkfy2bWHtGC6LQGLmojEqOF4Q==}
+
+  '@remix-run/node-fetch-server@1.1.0':
+    resolution: {integrity: sha512-sNE3nIfTI3eUI30uxfNk6Ed9Tb+spmvBFO4vWCExVxgI62r+5uJR0dE1cx2AYu4rfsq5Smq7NtPRYu+XPB0aug==}
 
   '@remix-run/route-pattern@0.22.1':
     resolution: {integrity: sha512-czdGJWh09Lapvcqt7Vb09KlrU2PhRJ8xQaI+AItTuD9aDJ5MAgxnS38lnys6Ll+6RJEqPiaUqTwIQhVLwFvv+w==}
@@ -4672,6 +4675,8 @@ snapshots:
   '@redis/client@6.4.0': {}
 
   '@remix-run/node-fetch-server@0.14.2': {}
+
+  '@remix-run/node-fetch-server@1.1.0': {}
 
   '@remix-run/route-pattern@0.22.1': {}
 
