@@ -19,7 +19,7 @@
     "@kandlink/logger": "workspace:*",
     "@kandlink/rate-limit": "workspace:*",
     "@kandlink/site-config": "workspace:*",
-    "@remix-run/node-fetch-server": "0.14.2",
+    "@remix-run/node-fetch-server": "1.1.0",
     "react-router": "8.5.4",
     "zod": "catalog:"
   },
