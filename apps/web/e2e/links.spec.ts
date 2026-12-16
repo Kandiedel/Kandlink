@@ -50,7 +50,8 @@ test.describe('links', () => {
     await page.getByRole('link', { name: 'All links' }).click();
     const list = page.getByRole('region', { name: 'Your links' });
     await expect(list.getByText('1 link', { exact: true })).toBeVisible();
-    await expect(list).toContainText(longUrl);
+    // The ledger shows the address without its scheme.
+    await expect(list).toContainText(longUrl.replace(/^https:\/\//, ''));
     // The code in the ledger opens the page of the link on every screen.
     await list.getByRole('link', { name: code, exact: true }).click();
     await expect(page).toHaveURL(/\/links\/[^/]+$/);
@@ -216,7 +217,7 @@ test.describe('dashboard', () => {
 
     // The sort applies as soon as an option is chosen, without an extra button.
     await expect(page.getByRole('button', { name: 'Apply' })).toBeHidden();
-    await page.getByLabel('Sort by').selectOption('code');
+    await page.getByLabel('Sorted by').selectOption('code');
     await expect(page).toHaveURL(/\?sort=code$/);
     const codes = list.getByRole('cell').getByRole('link');
     await expect(codes.first()).toHaveText(`${prefix}-autumn`);
@@ -330,9 +331,8 @@ test.describe('dashboard actions', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
-    await page.keyboard.press('?');
-    await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
-    await page.keyboard.press('Escape');
+    // The shortcuts work without any hint about them on the page.
+    await expect(page.getByRole('button', { name: 'Keyboard shortcuts' })).toHaveCount(0);
     await page.keyboard.press('n');
     await expect(page.getByRole('dialog', { name: 'Shorten a link' })).toBeVisible();
     await page.keyboard.press('Escape');
@@ -354,7 +354,9 @@ test.describe('statistics overview', () => {
     await openNewLink(page);
     await shorten(page, 'https://example.com/overview');
     await page.goto('/');
-    const statistics = page.getByRole('link', { name: 'Statistics', exact: true });
+    const statistics = page
+      .getByRole('navigation', { name: 'App' })
+      .getByRole('link', { name: 'Statistics', exact: true });
     await statistics.filter({ visible: true }).click();
     await expect(page).toHaveURL(/\/stats$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Statistics' })).toBeVisible();
@@ -369,11 +371,12 @@ test.describe('statistics overview', () => {
     await openNewLink(page);
     await shorten(page, 'https://example.com/preview');
     await page.goto('/');
-    const target = page
-      .getByRole('table')
-      .getByRole('cell', { name: 'https://example.com/preview' });
+    const target = page.getByRole('table').getByRole('cell', { name: 'example.com/preview' });
+    // Nothing is selected on load.
+    const preview = page.getByRole('complementary', { name: 'Selected' });
+    await expect(page.getByRole('table')).toBeVisible();
+    await expect(preview).toHaveCount(0);
     await target.click();
-    const preview = page.getByRole('complementary', { name: /^Preview:/ });
     await expect(preview).toBeVisible();
     await expect(page).toHaveURL(/\/$/);
     await expect(preview.getByRole('link', { name: 'Statistics' })).toBeVisible();
@@ -383,6 +386,39 @@ test.describe('statistics overview', () => {
     await expect(preview).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(preview).toHaveCount(0);
+  });
+
+  test('opens the actions menu on a right click on a row', async ({ page, account, isMobile }) => {
+    test.skip(isMobile, 'A right click needs a mouse.');
+    await signInConfirmed(page, account);
+    await openNewLink(page);
+    await shorten(page, 'https://example.com/context');
+    await page.goto('/');
+    const cell = page.getByRole('table').getByRole('cell', { name: 'example.com/context' });
+    const cellBox = await cell.boundingBox();
+    expect(cellBox).not.toBeNull();
+    const x = (cellBox?.x ?? 0) + 200;
+    const y = (cellBox?.y ?? 0) + 10;
+    await page.mouse.click(x, y, { button: 'right' });
+    const menu = page.getByRole('group', { name: /^Actions for / });
+    await expect(menu).toBeVisible();
+    // The menu opens at the pointer: its top left corner is the cursor.
+    const menuBox = await menu.boundingBox();
+    expect(Math.abs((menuBox?.x ?? 0) - x)).toBeLessThan(2);
+    expect(Math.abs((menuBox?.y ?? 0) - y)).toBeLessThan(2);
+    // The pointer does not move the focus into the menu; the keyboard does.
+    await expect(menu.getByRole('button').or(menu.getByRole('link')).first()).not.toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    const trigger = page.getByRole('button', { name: /^Actions for / });
+    await trigger.click();
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole('button').or(menu.getByRole('link')).first()).not.toBeFocused();
+    await page.keyboard.press('Escape');
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    await expect(menu.getByRole('button').or(menu.getByRole('link')).first()).toBeFocused();
+    await expect(page).toHaveURL(/\/$/);
   });
 
   test('opens the page of a link from its row', async ({ page, account }) => {
@@ -510,16 +546,23 @@ test.describe('links layout', () => {
           continue;
         }
         // An input with a fixed prefix (alias) is one control with its frame: measure that.
-        const { height, width, name } = await target.evaluate((element) => {
+        const { height, width, name, inFooter } = await target.evaluate((element) => {
           const control =
             element.matches('input') && element.previousElementSibling?.matches('[aria-hidden]')
               ? (element.parentElement ?? element)
               : element;
           const rect = control.getBoundingClientRect();
-          return { height: rect.height, width: rect.width, name: element.outerHTML.slice(0, 80) };
+          return {
+            height: rect.height,
+            width: rect.width,
+            name: element.outerHTML.slice(0, 80),
+            inFooter: element.closest('footer') !== null,
+          };
         });
         expect(height, `${path}: ${name}`).toBeGreaterThanOrEqual(44);
-        expect(width, `${path}: ${name}`).toBeGreaterThanOrEqual(44);
+        // The footer is the website's: short words and switches, 44 px tall but only as wide
+        // as WCAG 2.5.8 asks (24 px), as on the website itself.
+        expect(width, `${path}: ${name}`).toBeGreaterThanOrEqual(inFooter ? 24 : 44);
       }
     }
   });

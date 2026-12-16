@@ -38,7 +38,7 @@ export function Sparkline({
       focusable="false"
       {...a11y}
     >
-      <polyline points={sparklinePoints(values, width, height)} />
+      <polyline pathLength="1" points={sparklinePoints(values, width, height)} />
     </svg>
   );
 }

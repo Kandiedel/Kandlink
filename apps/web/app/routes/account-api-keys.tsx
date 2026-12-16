@@ -157,7 +157,7 @@ export default function AccountApiKeys({ loaderData, actionData }: Route.Compone
     <AppShell
       brandName={loaderData.brandName}
       username={loaderData.username}
-      section="account"
+      section="apiKeys"
       pageTitle={t('account.apiKeys.title')}
     >
       <div className={formStyles.page}>

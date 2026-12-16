@@ -10,6 +10,8 @@ export interface SegmentedNavItem {
   readonly id: string;
   readonly href: string;
   readonly label: ReactNode;
+  /** Optional number after the label, for example how many links the filter shows. */
+  readonly count?: ReactNode;
   /** Marks the item for the current page state, announced as "current". */
   readonly current?: boolean;
 }
@@ -20,6 +22,8 @@ export interface SegmentedNavProps {
   readonly items: readonly SegmentedNavItem[];
   /** Router link to use instead of `<a>` (see `LinkComponent`). */
   readonly linkComponent?: LinkComponent;
+  /** `pills`: thin outlines and rounder corners, for filters above a list. */
+  readonly variant?: 'segments' | 'pills';
   readonly className?: string;
 }
 
@@ -33,10 +37,14 @@ export function SegmentedNav({
   label,
   items,
   linkComponent: Link = PlainLink,
+  variant = 'segments',
   className,
 }: SegmentedNavProps) {
   return (
-    <nav aria-label={label} className={cx(styles.segmented, className)}>
+    <nav
+      aria-label={label}
+      className={cx(styles.segmented, variant === 'pills' && styles.pills, className)}
+    >
       <ul className={styles.list}>
         {items.map((item) => (
           <li key={item.id}>
@@ -46,6 +54,7 @@ export function SegmentedNav({
               aria-current={item.current === true ? 'page' : undefined}
             >
               {item.label}
+              {item.count === undefined ? null : <span className={styles.count}>{item.count}</span>}
             </Link>
           </li>
         ))}

@@ -169,13 +169,9 @@
 }
 
 @media (width < 64rem) {
-  /* Space for the fixed bar at the end of the page, and toasts above it. */
+  /* Toasts appear above the bar, which stays at the bottom of the screen while scrolling. */
   :global(:root):has(.tabBar) {
     --app-bottom-bar: calc(var(--touch-target) + var(--space-1) + 1px);
-  }
-
-  :global(body):has(.tabBar) {
-    padding-bottom: calc(var(--app-bottom-bar) + env(safe-area-inset-bottom));
   }
 }
 

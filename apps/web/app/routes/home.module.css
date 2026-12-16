@@ -7,9 +7,10 @@
 }
 
 .title {
-  font-size: var(--text-h1-size);
-  line-height: var(--text-h1-line-height);
-  letter-spacing: var(--text-h1-tracking);
+  font-size: var(--text-h3-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--text-h3-line-height);
+  letter-spacing: var(--text-h3-tracking);
 }
 
 .list {
@@ -18,17 +19,13 @@
   min-width: 0;
 }
 
-/* Search, sort and filter: stacked on phones, in one row where there is room. */
+/* Filters on the left, sorting on the right; stacked on phones. */
 .toolbar {
-  display: grid;
-  gap: var(--space-4);
-  container-type: inline-size;
-}
-
-.searchForm {
-  display: grid;
-  gap: var(--space-3);
-  align-items: end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
+  align-items: center;
+  justify-content: space-between;
 }
 
 /* The scroll container would clip the focus ring of the first and last item, so it gets room
@@ -36,51 +33,92 @@
 .filters {
   --ring-room: calc(var(--focus-ring-width) + var(--focus-ring-offset));
 
-  justify-self: start;
   max-width: calc(100% + 2 * var(--ring-room));
   margin: calc(-1 * var(--ring-room));
   padding: var(--ring-room);
   overflow-x: auto;
 }
 
-@container (width >= 48rem) {
-  .searchForm {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-  }
-
-  /* The hint below the search field would push the row apart. */
-  .apply {
-    align-self: start;
-    margin-block-start: calc(var(--text-body-size) * 1.5 + var(--space-2));
-  }
-
-  .sort {
-    align-self: start;
-    min-width: 12rem;
-  }
-}
-
-.resultsBar {
+.toolbarEnd {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
   align-items: center;
-  justify-content: space-between;
 }
 
-/* Single-key shortcuts need a keyboard, so the button that lists them waits for wide screens. */
-.shortcutsButton {
-  display: none;
+.sortForm {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
 }
 
-@media (width >= 64rem) {
-  .shortcutsButton {
-    display: block;
-  }
+/*
+ * The sort reads as a line of muted text: "Sorted by Clicks (7 d) ↓", no box around it. The
+ * label is plain text; only the value is interactive. Label and value share one line height
+ * and are centred in the same 44 px row, so their text sits at the same height. The value
+ * gets the focus look of a text link: a tint and an underline.
+ */
+.sortForm .sort {
+  display: flex;
+  flex-direction: row;
+  /* The tint of the value's focus keeps its distance from the words. */
+  gap: var(--space-2);
+  align-items: center;
+  min-height: var(--touch-target);
+  color: var(--color-muted);
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-line-height);
 }
 
-.results {
-  color: var(--color-text-2);
+.sortForm .sort label {
+  color: inherit;
+  font-weight: var(--font-weight-regular);
+  line-height: inherit;
+  white-space: nowrap;
+  /* A click on the words does nothing. */
+  pointer-events: none;
+}
+
+.sortForm .sort select {
+  display: block;
+  width: auto;
+  min-height: 0;
+  height: auto;
+  padding: 0 calc(var(--space-6) + var(--space-2)) 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-badge);
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+  transition: background-color var(--motion-duration) var(--motion-easing);
+}
+
+.sortForm .sort select:hover {
+  color: var(--color-text);
+}
+
+.sortForm .sort select:focus-visible {
+  outline: var(--focus-ring-width) solid transparent;
+  outline-offset: 0;
+  background-color: color-mix(in srgb, currentColor 14%, transparent);
+  color: var(--color-text);
+  text-decoration-line: underline;
+  text-decoration-thickness: 2px;
+}
+
+/* While the list is open the focus is on an option, so the value steps back. */
+.sortForm .sort select:open {
+  outline: none;
+  background-color: transparent;
+  text-decoration: none;
+}
+
+/* The page range in the footer of the ledger card. */
+.range {
+  color: var(--color-muted);
   font-family: var(--font-mono);
   font-size: var(--text-small-size);
   font-variant-numeric: tabular-nums;
@@ -88,35 +126,38 @@
 
 .pagination {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-6);
+  gap: var(--space-2);
   align-items: center;
-  justify-content: space-between;
-  padding-block-start: var(--space-4);
-  border-block-start: var(--border-hairline) solid var(--color-line);
 }
 
+/* Two square arrows; the one without a page in that direction stays, dimmed. */
 .pageLink {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: var(--touch-target);
   min-height: var(--touch-target);
-  font-weight: var(--font-weight-semibold);
+  border: var(--border-hairline) solid var(--color-control-border);
+  border-radius: var(--radius-ctrl);
+  color: var(--color-text);
+  font-size: 1.125rem;
+  text-decoration: none;
+  transition: background-color var(--motion-duration) var(--motion-easing);
 }
 
-.pageLink[rel='next'] {
-  margin-inline-start: auto;
+a.pageLink:hover {
+  background: var(--color-surface-2);
 }
 
-.pageOf {
-  color: var(--color-text-2);
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
+span.pageLink {
+  border-color: var(--color-line);
+  color: var(--color-faint);
 }
 
-/* The ledger and, once a row is selected on a wide screen, the preview of its link. */
+/* The ledger and, on a wide screen, the ticket of the selected link next to it. */
 .workspace {
   display: grid;
-  gap: var(--space-6);
+  gap: var(--space-5);
   align-items: start;
   min-width: 0;
 }
@@ -125,7 +166,7 @@
   min-width: 0;
 }
 
-/* Rows can be selected by a click once JavaScript runs, and only where the preview fits. */
+/* Rows can be selected by a click once JavaScript runs, and only where the ticket fits. */
 @media (width >= 64rem) {
   .selectable tbody tr {
     cursor: pointer;
@@ -136,7 +177,7 @@
   }
 }
 
-/* Phones have no room for the preview; a tap on a row's link opens its page. */
+/* Phones have no room for the ticket; a tap on a row's link opens its page. */
 @media (width < 64rem) {
   .workspace > aside {
     display: none;

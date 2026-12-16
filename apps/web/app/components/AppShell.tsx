@@ -1,16 +1,17 @@
-import { TabBar, TicketNav, ToastProvider, Wordmark } from '@kandlink/ui';
+import { cx, TabBar, TicketNav, ToastProvider, Wordmark } from '@kandlink/ui';
 import { Link } from 'react-router';
 
 import { useTranslator } from '../lib/i18n.ts';
 import styles from './AppShell.module.css';
-import { PreferencesForm } from './PreferencesForm.tsx';
+import { NavSearch } from './NavSearch.tsx';
 import { RouterLink } from './RouterLink.tsx';
+import { SiteFooter } from './SiteFooter.tsx';
 
 import type { AppNavItem } from '@kandlink/ui';
 import type { ReactNode } from 'react';
 
-/** The sections of the app. API keys and settings join in their steps. */
-export type AppSection = 'links' | 'stats' | 'account';
+/** The sections of the app. Settings are the account pages, apart from the API keys. */
+export type AppSection = 'links' | 'stats' | 'apiKeys' | 'account';
 
 export interface AppShellProps {
   readonly brandName: string;
@@ -19,21 +20,44 @@ export interface AppShellProps {
   readonly pageTitle: string;
   /** The section the page belongs to, marked as current in the navigation. */
   readonly section: AppSection;
+  /** Number of the user's links, shown next to "Links" where the page knows it. */
+  readonly linkCount?: string | undefined;
   readonly children: ReactNode;
 }
 
 /**
- * Frame of the pages for signed-in users. From `lg` the ticket strip on top holds brand,
- * sections and account; below it a slim header holds the brand and the tab bar at the bottom
- * the sections, within thumb reach. Language and theme are at the end of every page. The
- * pages inside can show toasts (for example "Copied"), which appear above the tab bar.
+ * Frame of the pages for signed-in users, as wide as the website's start page (about 88 % of
+ * the window, at most 1920 px). From `lg` the ticket strip on top holds brand, sections,
+ * search and account. Below it a slim header holds the brand and the search, and the tab bar
+ * sits between the page and the footer: it stays at the bottom of the screen while the page
+ * scrolls, and rests above the footer at the end of it. The footer is the website's.
+ * The pages inside can show toasts (for example "Copied"), which appear above the tab bar.
  */
-export function AppShell({ brandName, username, pageTitle, section, children }: AppShellProps) {
+export function AppShell({
+  brandName,
+  username,
+  pageTitle,
+  section,
+  linkCount,
+  children,
+}: AppShellProps) {
   const { t } = useTranslator();
   const items: AppNavItem[] = [
-    { id: 'links', href: '/', label: t('nav.links'), current: section === 'links' },
+    {
+      id: 'links',
+      href: '/',
+      label: t('nav.links'),
+      current: section === 'links',
+      ...(linkCount === undefined ? {} : { count: linkCount }),
+    },
     { id: 'stats', href: '/stats', label: t('nav.stats'), current: section === 'stats' },
-    { id: 'account', href: '/account', label: t('nav.account'), current: section === 'account' },
+    {
+      id: 'apiKeys',
+      href: '/account/api-keys',
+      label: t('nav.apiKeys'),
+      current: section === 'apiKeys',
+    },
+    { id: 'account', href: '/account', label: t('nav.settings'), current: section === 'account' },
   ];
   const brand = (
     <Link to="/" className={styles.brand}>
@@ -48,24 +72,26 @@ export function AppShell({ brandName, username, pageTitle, section, children }: 
           label={t('nav.label')}
           items={items}
           brand={brand}
+          search={<NavSearch />}
           account={
-            <Link
-              to="/account"
-              className={styles.user}
-              aria-current={section === 'account' ? 'page' : undefined}
-              translate="no"
-            >
+            <Link to="/account" className={styles.user} translate="no">
               {username}
             </Link>
           }
           linkComponent={RouterLink}
         />
-        <header className={styles.mobileHeader}>{brand}</header>
+        <header className={styles.mobileHeader}>
+          {brand}
+          <NavSearch className={styles.mobileSearch} />
+        </header>
         <main className={styles.main}>{children}</main>
-        <footer className={styles.footer}>
-          <PreferencesForm className={styles.preferences} />
-        </footer>
-        <TabBar label={t('nav.label')} items={items} linkComponent={RouterLink} />
+        <TabBar
+          label={t('nav.label')}
+          items={items}
+          linkComponent={RouterLink}
+          className={cx(styles.bar)}
+        />
+        <SiteFooter />
       </div>
     </ToastProvider>
   );

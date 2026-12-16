@@ -12,6 +12,24 @@
   stroke-linecap: round;
 }
 
+/* The line draws itself from left to right when it appears. */
+.sparkline polyline {
+  stroke-dasharray: 1;
+  animation: draw 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sparkline polyline {
+    animation: none;
+  }
+}
+
 .accent polyline {
   stroke: var(--color-accent);
 }

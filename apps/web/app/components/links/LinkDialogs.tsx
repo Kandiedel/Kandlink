@@ -4,10 +4,8 @@ import { useFetcher } from 'react-router';
 
 import { useTranslator } from '../../lib/i18n.ts';
 import formStyles from '../../routes/links.module.css';
-import styles from './LinkDialogs.module.css';
 import { CreateLinkFields, EditLinkFields, stayOnListField } from './LinkFormFields.tsx';
 import { QrCode, QrDownloadLink } from './QrCode.tsx';
-import { ledgerShortcutKeys } from './useLedgerShortcuts.ts';
 
 import type { LinkView } from '../../lib/link-view.ts';
 import type { action as createLinkAction } from '../../routes/link-new.tsx';
@@ -118,43 +116,6 @@ export function QrCodeDialog({ onClose, link }: QrCodeDialogProps) {
       footer={<QrDownloadLink linkId={link.id} />}
     >
       <QrCode link={link} />
-    </Dialog>
-  );
-}
-
-/** Lists the keyboard shortcuts of the dashboard. */
-export function ShortcutsDialog({ onClose }: DialogBaseProps) {
-  const { t } = useTranslator();
-  const entries = [
-    [ledgerShortcutKeys.search, t('links.shortcuts.search')],
-    [ledgerShortcutKeys.newLink, t('links.shortcuts.newLink')],
-    [ledgerShortcutKeys.next, t('links.shortcuts.next')],
-    [ledgerShortcutKeys.previous, t('links.shortcuts.previous')],
-    [t('links.shortcuts.enter'), t('links.shortcuts.open')],
-    [ledgerShortcutKeys.copy, t('links.shortcuts.copy')],
-    [ledgerShortcutKeys.edit, t('links.shortcuts.edit')],
-    [t('links.shortcuts.escape'), t('links.shortcuts.close')],
-    [ledgerShortcutKeys.help, t('links.shortcuts.help')],
-  ] as const;
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      size="sm"
-      title={t('links.shortcuts.title')}
-      description={t('links.shortcuts.body')}
-      closeLabel={t('links.dialog.close')}
-    >
-      <dl className={styles.shortcuts}>
-        {entries.map(([key, label]) => (
-          <div key={key} className={styles.shortcut}>
-            <dt>
-              <kbd className={styles.key}>{key}</kbd>
-            </dt>
-            <dd>{label}</dd>
-          </div>
-        ))}
-      </dl>
     </Dialog>
   );
 }

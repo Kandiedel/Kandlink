@@ -138,7 +138,11 @@ export const de = {
     label: 'App',
     links: 'Links',
     stats: 'Statistik',
+    apiKeys: 'API-Keys',
+    settings: 'Einstellungen',
     account: 'Konto',
+    searchLabel: 'Links durchsuchen',
+    searchPlaceholder: 'Links durchsuchen oder URL einfügen',
   },
   account: {
     title: 'Konto',
@@ -326,6 +330,15 @@ export const de = {
   },
   home: {
     title: 'Links',
+    tiles: {
+      label: 'Übersicht',
+      totalClicks: 'Klicks gesamt',
+      last7: 'Letzte 7 Tage',
+      change: '{change} gegenüber den 7 Tagen davor',
+      activeLinks: 'Aktive Links',
+      trend: 'Trend 30 Tage',
+      trendLabel: 'Klicks pro Tag in den letzten 30 Tagen',
+    },
     verification: {
       title: 'Bestätige deine E-Mail-Adresse',
       body: 'Wir haben einen Link an {email} geschickt. Bestätige die Adresse, um Kurzlinks zu erstellen.',
@@ -420,7 +433,7 @@ export const de = {
       },
       searchLabel: 'Links durchsuchen',
       searchPlaceholder: 'Nach Code, URL oder Titel suchen',
-      sortLabel: 'Sortieren nach',
+      sortLabel: 'Sortiert nach',
       sorts: {
         newest: 'Neueste zuerst',
         oldest: 'Älteste zuerst',
@@ -447,6 +460,7 @@ export const de = {
       previous: 'Vorherige Seite',
       next: 'Nächste Seite',
       pageOf: 'Seite {page} von {count}',
+      range: '{from}–{to} von {total}',
     },
     copy: {
       button: 'Kopieren',
@@ -464,23 +478,9 @@ export const de = {
     dialog: {
       close: 'Schließen',
     },
-    shortcuts: {
-      button: 'Tastenkürzel',
-      title: 'Tastenkürzel',
-      body: 'Sie funktionieren in der Linkliste, solange kein Textfeld den Fokus hat.',
-      search: 'Links durchsuchen',
-      newLink: 'Neuer Link',
-      next: 'Nächster Link',
-      previous: 'Vorheriger Link',
-      open: 'Ausgewählten Link öffnen',
-      copy: 'Seinen Kurzlink kopieren',
-      edit: 'Ihn bearbeiten',
-      close: 'Dialog schließen',
-      help: 'Diese Liste anzeigen',
-      enter: 'Enter',
-      escape: 'Esc',
-    },
     preview: {
+      selected: 'Ausgewählt',
+      last7: 'Klicks 7 T',
       label: 'Vorschau:',
       close: 'Schließen',
       clicks: 'Klicks gesamt',

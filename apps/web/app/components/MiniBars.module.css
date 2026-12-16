@@ -1,0 +1,120 @@
+.root {
+  position: relative;
+}
+
+.bars {
+  display: block;
+  width: 100%;
+  height: 1.75rem;
+  fill: var(--color-accent);
+}
+
+.bars rect {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: rise 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition:
+    fill var(--motion-duration) var(--motion-easing),
+    opacity var(--motion-duration) var(--motion-easing);
+}
+
+/* The bars rise from the baseline when they appear. */
+@keyframes rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+.bars .hovered {
+  fill: var(--color-accent-hover);
+}
+
+/* While one bar is pointed at, the others step back. */
+.bars:has(.hovered) rect:not(.hovered) {
+  opacity: 0.4;
+}
+
+/* One column per bar over the full height: the hover target of its tooltip. */
+.columns {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+}
+
+.column {
+  position: relative;
+}
+
+.tooltip {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  z-index: 2;
+  display: none;
+  gap: var(--space-1);
+  width: max-content;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-hairline) solid transparent;
+  border-radius: var(--radius-badge);
+  background: var(--color-text);
+  color: var(--color-bg);
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-line-height);
+  pointer-events: none;
+  translate: -50% 0;
+}
+
+.column:hover > .tooltip {
+  display: grid;
+}
+
+.end > .tooltip {
+  right: 0;
+  left: auto;
+  translate: none;
+}
+
+.start > .tooltip {
+  left: 0;
+  translate: none;
+}
+
+.inverse .tooltip {
+  background: var(--color-ticket-text);
+  color: var(--color-ticket);
+}
+
+.tooltipLabel {
+  opacity: 0.8;
+}
+
+.tooltipValue {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-semibold);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bars rect {
+    animation: none;
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .bars {
+    fill: CanvasText;
+  }
+
+  .bars .hovered {
+    fill: Highlight;
+  }
+
+  .tooltip {
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+}

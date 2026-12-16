@@ -29,6 +29,39 @@
     color var(--motion-duration) var(--motion-easing);
 }
 
+/* Pills: thin outlines on the faint line colour and even corners, with the count in mono. */
+.pills .item {
+  border-width: var(--border-hairline);
+  border-color: var(--color-line-strong);
+  border-radius: 12px;
+  font-size: var(--text-body-size);
+}
+
+.pills .item:hover:not([aria-current], [aria-pressed='true']) {
+  border-color: var(--color-control-border);
+}
+
+/* The chosen pill is a small ticket: the corner at the top right is cut like the cards. */
+.pills .item[aria-current],
+.pills .item[aria-pressed='true'] {
+  border-radius: 12px 0 12px 12px;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+}
+
+/* A clip would cut the focus ring off. */
+.pills .item[aria-current]:focus-visible,
+.pills .item[aria-pressed='true']:focus-visible {
+  clip-path: none;
+}
+
+.count {
+  font-family: var(--font-mono);
+  font-size: var(--text-small-size);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-regular);
+  opacity: 0.75;
+}
+
 .fieldset {
   margin: 0;
   padding: 0;

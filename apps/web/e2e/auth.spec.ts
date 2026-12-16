@@ -30,7 +30,7 @@ async function completeJourney(page: Page, account: Parameters<typeof signUp>[1]
 
   await signIn(page, account.username, account.password);
   await expectLocation(page, '/');
-  await page.getByRole('link', { name: 'Account', exact: true }).click();
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await expectLocation(page, '/account');
   await expect(page.getByRole('heading', { level: 1, name: 'Account' })).toBeVisible();
   await expect(page.getByRole('main')).toContainText(account.username);

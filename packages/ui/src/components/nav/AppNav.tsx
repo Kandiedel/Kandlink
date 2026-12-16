@@ -73,9 +73,11 @@ export function TicketNav({
 export type TabBarProps = NavBaseProps;
 
 /**
- * Phone and tablet navigation of the web app (below `lg`): a bar fixed to the bottom of the
- * screen, within thumb reach. It reserves its own space at the end of the page and moves
- * toasts above itself. From `lg` it is hidden and `TicketNav` takes over.
+ * Phone and tablet navigation of the web app (below `lg`): a bar that stays at the bottom of
+ * the screen while the page scrolls, within thumb reach. It is part of the page flow (sticky),
+ * so place it after the content: at the end of the page it rests there and whatever follows,
+ * such as a footer, sits below it. It moves toasts above itself. From `lg` it is hidden and
+ * `TicketNav` takes over.
  */
 export function TabBar({ label, items, linkComponent: Link = PlainLink, className }: TabBarProps) {
   return (

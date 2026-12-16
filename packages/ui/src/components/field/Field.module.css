@@ -81,6 +81,9 @@
   rotate: 45deg;
   translate: 0 -70%;
   pointer-events: none;
+  transition:
+    rotate var(--motion-duration) var(--motion-easing),
+    translate var(--motion-duration) var(--motion-easing);
 }
 
 .selectWrap:has(:disabled)::after {

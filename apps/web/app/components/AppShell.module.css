@@ -1,13 +1,27 @@
+/*
+ * The frame of every page of the app. As wide as the website's start page: 6 % of the window
+ * on each side, so the content takes about 88 % of it, never less than the usual gutter and
+ * never more than 1920 px. The parts apart from the tab bar keep that margin themselves,
+ * so the bar can span the whole screen.
+ */
 .shell {
-  display: grid;
+  --shell-pad: max(var(--space-gutter), 6vw, env(safe-area-inset-left), calc((100% - 1920px) / 2));
+  --shell-pad-end: max(
+    var(--space-gutter),
+    6vw,
+    env(safe-area-inset-right),
+    calc((100% - 1920px) / 2)
+  );
+
+  display: flex;
+  flex-direction: column;
   gap: var(--space-8);
-  align-content: start;
-  width: min(100%, 80rem);
-  margin-inline: auto;
-  padding-block: max(var(--space-4), env(safe-area-inset-top))
-    max(var(--space-10), env(safe-area-inset-bottom));
-  padding-inline: max(var(--space-gutter), env(safe-area-inset-left))
-    max(var(--space-gutter), env(safe-area-inset-right));
+  min-height: 100dvh;
+  padding-block-start: max(var(--space-4), env(safe-area-inset-top));
+}
+
+.shell > :not(.bar) {
+  margin-inline: var(--shell-pad) var(--shell-pad-end);
 }
 
 .brand {
@@ -38,12 +52,18 @@
   pointer-events: none;
 }
 
-/* Below lg: the brand on top, the sections in the tab bar at the bottom. */
+/* Below lg: the brand and the search on top, the sections in the tab bar. */
 .mobileHeader {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: var(--space-2) var(--space-4);
   padding-block-end: var(--space-3);
-  border-block-end: var(--border-hairline) solid var(--color-line);
+}
+
+.mobileSearch {
+  flex: 1 1 14rem;
+  min-width: 0;
 }
 
 /* Usernames are identifiers: set like short codes. */
@@ -52,15 +72,15 @@
   display: flex;
   align-items: center;
   height: 100%;
-  padding-inline: var(--space-5);
+  padding-inline: var(--space-3);
   color: var(--color-text-2);
   font-family: var(--font-mono);
+  font-size: var(--text-small-size);
   text-decoration: none;
   white-space: nowrap;
 }
 
-.user:hover,
-.user[aria-current] {
+.user:hover {
   color: var(--color-text);
 }
 
@@ -80,24 +100,19 @@
 
 .main {
   display: grid;
+  flex: 1;
+  align-content: start;
   gap: var(--space-6);
   min-width: 0;
 }
 
-.footer {
-  padding-block-start: var(--space-6);
-  border-block-start: var(--border-hairline) solid var(--color-line);
-}
-
-.preferences {
-  display: grid;
-  gap: var(--space-6);
-}
-
-@media (width >= 48rem) {
-  .preferences {
-    grid-template-columns: repeat(2, minmax(0, max-content));
-    column-gap: var(--space-10);
+/*
+ * Below lg the tab bar stays fixed at the bottom of the screen. The footer is the end of the
+ * page above it, with room underneath so the bar never covers it.
+ */
+@media (width < 64rem) {
+  .shell {
+    padding-block-end: calc(var(--app-bottom-bar, 0px) + env(safe-area-inset-bottom));
   }
 }
 

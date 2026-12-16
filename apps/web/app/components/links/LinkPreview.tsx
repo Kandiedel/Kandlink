@@ -1,8 +1,11 @@
-import { Badge, Button, cx, Sparkline } from '@kandlink/ui';
+import { Badge, Button, ButtonLink, cx, Ticket, TicketTear } from '@kandlink/ui';
 import { useId } from 'react';
 import { Link } from 'react-router';
 
 import { useTranslator } from '../../lib/i18n.ts';
+import { displayAddress } from '../../lib/link-view.ts';
+import { MiniBars } from '../MiniBars.tsx';
+import { RouterLink } from '../RouterLink.tsx';
 import styles from './LinkPreview.module.css';
 
 import type { LinkView } from '../../lib/link-view.ts';
@@ -19,72 +22,69 @@ export interface LinkPreviewProps {
   readonly onClose: () => void;
 }
 
+/** Days of the trend that the figure of the ticket adds up. */
+const recentDays = 7;
+
 /**
- * A small preview of the selected link next to the ledger, from `lg` up: short link, address,
- * clicks and the 14-day trend, with the way to its page and its statistics. It shows only what
- * the ledger already loaded, so it appears at once and needs no request of its own.
+ * The selected link as a ticket next to the ledger, from `lg` up: its code, address, clicks
+ * of the last week and the 14-day trend, with copying and the way to its page and statistics.
+ * It shows only what the ledger already loaded, so it appears at once and needs no request of
+ * its own.
  */
 export function LinkPreview({ link, onCopy, onClose }: LinkPreviewProps) {
   const { t, formatNumber } = useTranslator();
   const headingId = useId();
-  const recent = link.trend.reduce((sum, value) => sum + value, 0);
+  const recent = link.trend.slice(-recentDays).reduce((sum, value) => sum + value, 0);
   return (
-    <aside className={styles.preview} aria-labelledby={headingId}>
-      <div className={styles.head}>
-        <h3 id={headingId} className={styles.title}>
-          <span className="visually-hidden">{t('links.preview.label')} </span>
-          {link.title ?? (
-            <span className={styles.code} translate="no">
-              {link.code}
-            </span>
-          )}
-        </h3>
-        <Button type="button" variant="secondary" onClick={onClose}>
+    <Ticket as="aside" aria-labelledby={headingId} className={styles.preview}>
+      <div className={styles.top}>
+        <p id={headingId} className={styles.label}>
+          {t('links.preview.selected')}
+        </p>
+        <button type="button" className={styles.close} onClick={onClose}>
           {t('links.preview.close')}
-        </Button>
+        </button>
       </div>
-      {link.state === 'active' ? null : (
-        <Badge status={link.state} className={cx(styles.badge)}>
-          {t(`links.states.${link.state}`)}
-        </Badge>
-      )}
-      <div className={styles.short}>
-        <a href={link.shortUrl} className={styles.shortLink} translate="no">
-          {link.shortText}
-        </a>
-        <Button type="button" variant="secondary" onClick={onCopy}>
-          {t('links.copy.button')}
-        </Button>
+      <div className={styles.identity}>
+        {link.title === null ? null : <p className={styles.name}>{link.title}</p>}
+        <p className={styles.code} translate="no">
+          {link.code}
+        </p>
+        {link.state === 'active' ? null : (
+          <Badge status={link.state} className={cx(styles.badge)}>
+            {t(`links.states.${link.state}`)}
+          </Badge>
+        )}
+        <p className={styles.address}>
+          <span aria-hidden="true">→</span>
+          <span className={styles.target} translate="no">
+            {displayAddress(link.targetUrl)}
+          </span>
+        </p>
       </div>
-      <p className={styles.target} translate="no">
-        {link.targetUrl}
-      </p>
+      <TicketTear />
       <dl className={styles.figures}>
         <div className={styles.figure}>
-          <dt>{t('links.preview.clicks')}</dt>
-          <dd className={styles.value}>{formatNumber(link.clicks)}</dd>
+          <dt>{t('links.preview.last7')}</dt>
+          <dd className={styles.value}>{formatNumber(recent)}</dd>
         </div>
         <div className={styles.figure}>
-          <dt>{t('links.preview.recent')}</dt>
-          <dd className={styles.value}>{formatNumber(recent)}</dd>
-          <dd className={styles.trend}>
-            <Sparkline
-              values={link.trend}
-              width={120}
-              height={28}
-              tone={link.state === 'active' ? 'accent' : 'muted'}
-            />
-          </dd>
+          <dt>{t('links.preview.clicks')}</dt>
+          <dd className={styles.small}>{formatNumber(link.clicks)}</dd>
         </div>
       </dl>
-      <div className={styles.actions}>
-        <Link to={`/links/${link.id}`} className={cx(styles.action, 'text-action')}>
-          {t('links.preview.details')}
-        </Link>
-        <Link to={`/links/${link.id}/stats`} className={cx(styles.action, 'text-action')}>
-          {t('links.preview.statistics')}
-        </Link>
+      <MiniBars key={link.id} tone="inverse" values={link.trend} />
+      <div className={styles.buttons}>
+        <Button type="button" onClick={onCopy}>
+          {t('links.copy.button')}
+        </Button>
+        <ButtonLink href={`/links/${link.id}`} variant="secondary" linkComponent={RouterLink}>
+          {t('links.preview.details')} <span aria-hidden="true">→</span>
+        </ButtonLink>
       </div>
-    </aside>
+      <Link to={`/links/${link.id}/stats`} className={cx(styles.statistics, 'text-action')}>
+        {t('links.preview.statistics')}
+      </Link>
+    </Ticket>
   );
 }

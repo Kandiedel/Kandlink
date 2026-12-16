@@ -18,11 +18,9 @@ export interface LedgerShortcuts {
   readonly onCopy: (linkId: string) => void;
   /** `e`: edit the focused or selected link. */
   readonly onEdit: (linkId: string) => void;
-  /** `?`: show the list of shortcuts. */
-  readonly onHelp: () => void;
 }
 
-/** Keys of the dashboard, as shown in the help dialog. */
+/** Keys of the dashboard. */
 export const ledgerShortcutKeys = {
   search: '/',
   newLink: 'n',
@@ -30,7 +28,6 @@ export const ledgerShortcutKeys = {
   previous: 'k',
   copy: 'c',
   edit: 'e',
-  help: '?',
 } as const;
 
 /** Typing into a field must never trigger a shortcut. */
@@ -133,10 +130,6 @@ export function useLedgerShortcuts(shortcuts: LedgerShortcuts): void {
             shortcuts.onEdit(currentId);
           });
         }
-        break;
-      }
-      case ledgerShortcutKeys.help: {
-        run(shortcuts.onHelp);
         break;
       }
       case 'Escape': {

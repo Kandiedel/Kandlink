@@ -6,21 +6,20 @@ import {
   Menu,
   MenuItem,
   MenuLinkItem,
-  SearchField,
   SegmentedNav,
   SelectField,
   cx,
 } from '@kandlink/ui';
 import { useEffect, useRef, useState } from 'react';
-import { Form, Link, useNavigate } from 'react-router';
+import { Form, Link, redirect, useNavigate } from 'react-router';
 
 import { AppShell } from '../components/AppShell.tsx';
 import {
   CreateLinkDialog,
   EditLinkDialog,
   QrCodeDialog,
-  ShortcutsDialog,
 } from '../components/links/LinkDialogs.tsx';
+import { DashboardTiles } from '../components/links/DashboardTiles.tsx';
 import { LinkPreview } from '../components/links/LinkPreview.tsx';
 import { useCopyLink } from '../components/links/useCopyLink.ts';
 import { ledgerShortcutKeys, useLedgerShortcuts } from '../components/links/useLedgerShortcuts.ts';
@@ -28,8 +27,10 @@ import { RouterLink, StayingLink } from '../components/RouterLink.tsx';
 import { VerificationNotice } from '../components/VerificationNotice.tsx';
 import { siteConfig } from '../lib/config.server.ts';
 import { useHydrated } from '../lib/hydrated.ts';
+import { onSelectKeyDown } from '../lib/select-keys.ts';
 import { useTranslator } from '../lib/i18n.ts';
 import { linkListHref } from '../lib/link-list.ts';
+import { displayAddress } from '../lib/link-view.ts';
 import {
   aliasMaxLength,
   linkSorts,
@@ -44,8 +45,9 @@ import { requireAuthServices, requireUser } from '../lib/session.server.ts';
 import styles from './home.module.css';
 import formStyles from './links.module.css';
 
+import type { LinkStateFilter } from '@kandlink/core';
 import type { LedgerRow } from '@kandlink/ui';
-import type { ChangeEvent, MouseEvent } from 'react';
+import type { MouseEvent } from 'react';
 import type { Route } from './+types/home';
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -53,8 +55,37 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const services = requireAuthServices(request, context);
   const { searchParams } = new URL(request.url);
   const query = parseLinkListQuery(Object.fromEntries(searchParams));
+  // The search of the navigation takes an address to shorten as well as a search term.
+  if (query.search !== null && /^https?:\/\//i.test(query.search)) {
+    return redirect(`/links/new?url=${encodeURIComponent(query.search)}`);
+  }
   const now = new Date();
-  const page = await services.links.list(user, query);
+  // How many links each filter shows, regardless of the search term.
+  const count = async (state: LinkStateFilter) =>
+    (
+      await services.links.listSlice(user, {
+        search: null,
+        state,
+        sort: 'newest',
+        offset: 0,
+        limit: 1,
+      })
+    ).total;
+  const [page, all, active, expired, disabled, blocked, allTime, month] = await Promise.all([
+    services.links.list(user, query),
+    count('all'),
+    count('active'),
+    count('expired'),
+    count('disabled'),
+    count('blocked'),
+    services.statistics.overview(user, 'all'),
+    services.statistics.overview(user, '30d'),
+  ]);
+  const stateCounts = { all, active, expired, disabled, blocked };
+  const daily = month.buckets.map((bucket) => bucket.clicks);
+  const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
+  const last7 = sum(daily.slice(-7));
+  const before7 = sum(daily.slice(-14, -7));
   return {
     brandName: siteConfig.brand.name,
     username: user.username,
@@ -70,7 +101,16 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     sorts: linkSorts,
     page: page.page,
     pageCount: page.pageCount,
+    pageSize: page.pageSize,
     total: page.total,
+    stateCounts,
+    tiles: {
+      totalClicks: allTime.clicks,
+      last7,
+      change: before7 === 0 ? null : Math.round(((last7 - before7) / before7) * 100),
+      activeLinks: stateCounts.active,
+      trend: daily,
+    },
     links: page.links.map((link) => ({
       ...toLinkView(link, now),
       clicks: link.clicks,
@@ -85,8 +125,7 @@ type DashboardLink = Route.ComponentProps['loaderData']['links'][number];
 type OpenDialog =
   | { readonly kind: 'new' }
   | { readonly kind: 'edit'; readonly link: DashboardLink }
-  | { readonly kind: 'qr'; readonly link: DashboardLink }
-  | { readonly kind: 'shortcuts' };
+  | { readonly kind: 'qr'; readonly link: DashboardLink };
 
 /**
  * Where the focus goes back to when a dialog closes: the element that opened it, or, for an
@@ -134,13 +173,14 @@ function clickedRow(event: MouseEvent<HTMLElement>): Element | null {
  * work; without it the same links lead to pages.
  */
 export default function Home({ loaderData }: Route.ComponentProps) {
-  const { t } = useTranslator();
+  const { t, formatNumber } = useTranslator();
   return (
     <AppShell
       brandName={loaderData.brandName}
       username={loaderData.username}
       section="links"
       pageTitle={t('home.title')}
+      linkCount={formatNumber(loaderData.stateCounts.all)}
     >
       <Dashboard loaderData={loaderData} />
     </AppShell>
@@ -154,14 +194,13 @@ function Dashboard({ loaderData }: Pick<Route.ComponentProps, 'loaderData'>) {
   const copy = useCopyLink();
   const navigate = useNavigate();
   const { params, links } = loaderData;
-  const search = useLiveSearch(params.search);
   const verified = loaderData.unverifiedEmail === null;
 
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Nothing is selected on load; a click or the keys choose a link, Escape closes it again.
+  const [picked, setPicked] = useState<string | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const ledgerRef = useRef<HTMLDivElement>(null);
-  const searchRef = useRef<HTMLFormElement>(null);
 
   // Safari does not focus links and buttons on click, so a click passes its element.
   const openDialog = (next: OpenDialog, opener: Element | null = document.activeElement) => {
@@ -185,7 +224,9 @@ function Dashboard({ loaderData }: Pick<Route.ComponentProps, 'loaderData'>) {
     openDialog(next, event.currentTarget);
   };
   const linkById = (id: string) => links.find((link) => link.id === id);
-  const selectedLink = selectedId === null ? undefined : linkById(selectedId);
+  // A choice that is not on this page any more (another filter, page or search) is no selection.
+  const selectedLink = typeof picked === 'string' ? linkById(picked) : undefined;
+  const selectedId = selectedLink?.id ?? null;
 
   // Escape closes the preview, unless a dialog or a menu takes it first.
   useEffect(() => {
@@ -198,7 +239,7 @@ function Dashboard({ loaderData }: Pick<Route.ComponentProps, 'loaderData'>) {
         !event.defaultPrevented &&
         document.querySelector('dialog[open], :popover-open') === null
       ) {
-        setSelectedId(null);
+        setPicked(null);
       }
     };
     document.addEventListener('keydown', onKeyDown);
@@ -211,9 +252,13 @@ function Dashboard({ loaderData }: Pick<Route.ComponentProps, 'loaderData'>) {
     ledger: ledgerRef,
     linkIds: links.map((link) => link.id),
     selectedId,
-    onSelect: setSelectedId,
+    onSelect: setPicked,
     onSearch: () => {
-      searchRef.current?.querySelector<HTMLInputElement>('input[name="q"]')?.focus();
+      // Two search fields exist, one in the strip and one in the phone header: the one that
+      // is shown (the other is not displayed, so it has no layout box).
+      [...document.querySelectorAll<HTMLInputElement>('input[name="q"]')]
+        .find((input) => input.getClientRects().length > 0)
+        ?.focus();
     },
     onNew: verified
       ? () => {
@@ -233,16 +278,13 @@ function Dashboard({ loaderData }: Pick<Route.ComponentProps, 'loaderData'>) {
         openDialog({ kind: 'edit', link });
       }
     },
-    onHelp: () => {
-      openDialog({ kind: 'shortcuts' });
-    },
   });
 
   const rows: LedgerRow[] = links.map((link) => ({
     id: link.id,
     code: link.code,
     href: `/links/${link.id}`,
-    target: link.targetUrl,
+    target: displayAddress(link.targetUrl),
     title: link.title,
     clicks: formatNumber(link.clicks),
     trend: link.trend,
@@ -319,6 +361,7 @@ function Dashboard({ loaderData }: Pick<Route.ComponentProps, 'loaderData'>) {
       {loaderData.unverifiedEmail === null ? null : (
         <VerificationNotice email={loaderData.unverifiedEmail} sent={loaderData.verificationSent} />
       )}
+      {empty ? null : <DashboardTiles tiles={loaderData.tiles} />}
       {empty ? (
         <EmptyState
           title={t('links.list.emptyTitle')}
@@ -342,92 +385,69 @@ function Dashboard({ loaderData }: Pick<Route.ComponentProps, 'loaderData'>) {
             {t('links.list.title')}
           </h2>
           <search className={styles.toolbar}>
-            <Form
-              ref={searchRef}
-              method="get"
-              action="/"
-              className={styles.searchForm}
-              preventScrollReset
-              onSubmit={(event) => {
-                search.cancel();
-                event.preventDefault();
-                void navigate(listHrefFromForm(event.currentTarget), { preventScrollReset: true });
-              }}
-            >
-              <SearchField
-                name="q"
-                label={t('links.list.searchLabel')}
-                placeholder={t('links.list.searchPlaceholder')}
-                autoComplete="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                enterKeyHint="search"
-                // The key appears once the shortcut works, that is with JavaScript.
-                shortcut={ledgerShortcutKeys.search}
-                shortcutActive={hydrated}
-                value={search.value}
-                onChange={search.onChange}
-                onFocus={search.onFocus}
-                onBlur={search.onBlur}
-              />
-              {params.state === 'all' ? null : (
-                <input type="hidden" name="status" value={params.state} />
-              )}
-              <SelectField
-                // A new sort mounts a fresh select, so the focus ring goes once a choice is made.
-                key={params.sort}
-                name="sort"
-                label={t('links.list.sortLabel')}
-                defaultValue={params.sort}
-                options={loaderData.sorts.map((sort) => ({
-                  value: sort,
-                  label: t(`links.list.sorts.${sort}`),
-                }))}
-                className={styles.sort}
-                onChange={(event) => {
-                  const { form } = event.currentTarget;
-                  if (form !== null) {
-                    void navigate(listHrefFromForm(form), { preventScrollReset: true });
-                  }
-                }}
-              />
-              {/* The sort applies on change; without JavaScript this button does it. */}
-              <noscript>
-                <Button type="submit" variant="secondary" className={styles.apply}>
-                  {t('links.list.apply')}
-                </Button>
-              </noscript>
-            </Form>
             <div className={styles.filters}>
               <SegmentedNav
                 label={t('links.list.filterLabel')}
+                variant="pills"
                 items={loaderData.filters.map((state) => ({
                   id: state,
                   href: linkListHref({ ...params, state }),
                   label: t(`links.list.filters.${state}`),
+                  count: formatNumber(loaderData.stateCounts[state]),
                   current: params.state === state,
                 }))}
                 linkComponent={StayingLink}
               />
             </div>
-          </search>
-          <div className={styles.resultsBar}>
-            <p className={styles.results}>{t('links.list.results', { count: loaderData.total })}</p>
-            {hydrated ? (
-              <div className={styles.shortcutsButton}>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  aria-keyshortcuts={ledgerShortcutKeys.help}
-                  onClick={(event) => {
-                    openDialog({ kind: 'shortcuts' }, event.currentTarget);
+            <div className={styles.toolbarEnd}>
+              <Form
+                method="get"
+                action="/"
+                className={styles.sortForm}
+                preventScrollReset
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void navigate(listHrefFromForm(event.currentTarget), {
+                    preventScrollReset: true,
+                  });
+                }}
+              >
+                {params.search === '' ? null : (
+                  <input type="hidden" name="q" value={params.search} />
+                )}
+                {params.state === 'all' ? null : (
+                  <input type="hidden" name="status" value={params.state} />
+                )}
+                <SelectField
+                  // A new sort mounts a fresh select, so the focus ring goes once a choice is made.
+                  key={params.sort}
+                  name="sort"
+                  label={t('links.list.sortLabel')}
+                  defaultValue={params.sort}
+                  options={loaderData.sorts.map((sort) => ({
+                    value: sort,
+                    label: t(`links.list.sorts.${sort}`),
+                  }))}
+                  className={styles.sort}
+                  onKeyDown={onSelectKeyDown}
+                  onChange={(event) => {
+                    const { form } = event.currentTarget;
+                    if (form !== null) {
+                      void navigate(listHrefFromForm(form), { preventScrollReset: true });
+                    }
                   }}
-                >
-                  {t('links.shortcuts.button')}
-                </Button>
-              </div>
-            ) : null}
-          </div>
+                />
+                {/* The sort applies on change; without JavaScript this button does it. */}
+                <noscript>
+                  <Button type="submit" variant="secondary" className={styles.apply}>
+                    {t('links.list.apply')}
+                  </Button>
+                </noscript>
+              </Form>
+            </div>
+          </search>
+          {/* The visible count is the page range in the ledger's footer; this is the total. */}
+          <p className="visually-hidden">{t('links.list.results', { count: loaderData.total })}</p>
           {rows.length === 0 ? (
             <EmptyState
               title={t('links.list.noMatchTitle')}
@@ -451,11 +471,12 @@ function Dashboard({ loaderData }: Pick<Route.ComponentProps, 'loaderData'>) {
                   const rows = [...(ledgerRef.current?.querySelectorAll('tbody tr') ?? [])];
                   const id = row === null ? undefined : links[rows.indexOf(row)]?.id;
                   if (id !== undefined) {
-                    setSelectedId((current) => (current === id ? null : id));
+                    setPicked(selectedId === id ? null : id);
                   }
                 }}
               >
                 <LinkLedger
+                  animationKey={`${params.state}/${params.sort}/${params.search}/${String(loaderData.page)}`}
                   caption={t('links.list.title')}
                   columns={{
                     code: t('links.list.columns.code'),
@@ -465,50 +486,62 @@ function Dashboard({ loaderData }: Pick<Route.ComponentProps, 'loaderData'>) {
                     actions: t('links.list.columns.actions'),
                   }}
                   rows={rows}
+                  footer={
+                    <>
+                      <p className={styles.range}>
+                        {t('links.list.range', {
+                          from: formatNumber((loaderData.page - 1) * loaderData.pageSize + 1),
+                          to: formatNumber(
+                            (loaderData.page - 1) * loaderData.pageSize + links.length,
+                          ),
+                          total: formatNumber(loaderData.total),
+                        })}
+                      </p>
+                      {loaderData.pageCount > 1 ? (
+                        <nav aria-label={t('links.list.pagination')} className={styles.pagination}>
+                          <PageLink
+                            to={linkListHref(params, loaderData.page - 1)}
+                            rel="prev"
+                            label={t('links.list.previous')}
+                            enabled={loaderData.page > 1}
+                          >
+                            ←
+                          </PageLink>
+                          <p className="visually-hidden">
+                            {t('links.list.pageOf', {
+                              page: formatNumber(loaderData.page),
+                              count: formatNumber(loaderData.pageCount),
+                            })}
+                          </p>
+                          <PageLink
+                            to={linkListHref(params, loaderData.page + 1)}
+                            rel="next"
+                            label={t('links.list.next')}
+                            enabled={loaderData.page < loaderData.pageCount}
+                          >
+                            →
+                          </PageLink>
+                        </nav>
+                      ) : null}
+                    </>
+                  }
                   linkComponent={RouterLink}
                 />
               </div>
               {selectedLink === undefined ? null : (
                 <LinkPreview
+                  key={selectedLink.id}
                   link={selectedLink}
                   onCopy={() => {
                     copy(selectedLink);
                   }}
                   onClose={() => {
-                    setSelectedId(null);
+                    setPicked(null);
                   }}
                 />
               )}
             </div>
           )}
-          {loaderData.pageCount > 1 ? (
-            <nav aria-label={t('links.list.pagination')} className={styles.pagination}>
-              {loaderData.page > 1 ? (
-                <Link
-                  to={linkListHref(params, loaderData.page - 1)}
-                  rel="prev"
-                  className={styles.pageLink}
-                >
-                  {t('links.list.previous')}
-                </Link>
-              ) : null}
-              <p className={styles.pageOf}>
-                {t('links.list.pageOf', {
-                  page: formatNumber(loaderData.page),
-                  count: formatNumber(loaderData.pageCount),
-                })}
-              </p>
-              {loaderData.page < loaderData.pageCount ? (
-                <Link
-                  to={linkListHref(params, loaderData.page + 1)}
-                  rel="next"
-                  className={styles.pageLink}
-                >
-                  {t('links.list.next')}
-                </Link>
-              ) : null}
-            </nav>
-          ) : null}
         </section>
       )}
       {dialog?.kind === 'new' ? (
@@ -522,7 +555,6 @@ function Dashboard({ loaderData }: Pick<Route.ComponentProps, 'loaderData'>) {
         <EditLinkDialog onClose={closeDialog} link={dialog.link} limits={loaderData.limits} />
       ) : null}
       {dialog?.kind === 'qr' ? <QrCodeDialog onClose={closeDialog} link={dialog.link} /> : null}
-      {dialog?.kind === 'shortcuts' ? <ShortcutsDialog onClose={closeDialog} /> : null}
     </>
   );
 }
@@ -544,55 +576,33 @@ function listHrefFromForm(form: HTMLFormElement): string {
   });
 }
 
-/** Wait after the last keystroke before the list updates, so typing stays smooth. */
-const searchDelayMs = 300;
-
 /**
- * The search field updates the list while typing. The field is controlled, so it keeps what
- * the user types; a new search from the URL (a filter link, "show all") replaces it only while
- * the field is not focused. Every update replaces the history entry, so Back skips keystrokes.
+ * One of the two paging arrows below the ledger. Without a page in that direction it is shown
+ * but is not a link, so the pair stays in place.
  */
-function useLiveSearch(current: string) {
-  const navigate = useNavigate();
-  const [value, setValue] = useState(current);
-  const [synced, setSynced] = useState(current);
-  const [focused, setFocused] = useState(false);
-  const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-  if (current !== synced) {
-    setSynced(current);
-    if (!focused) {
-      setValue(current);
-    }
+function PageLink({
+  to,
+  rel,
+  label,
+  enabled,
+  children,
+}: {
+  readonly to: string;
+  readonly rel: 'prev' | 'next';
+  readonly label: string;
+  readonly enabled: boolean;
+  readonly children: string;
+}) {
+  if (!enabled) {
+    return (
+      <span className={styles.pageLink} aria-hidden="true">
+        {children}
+      </span>
+    );
   }
-
-  useEffect(
-    () => () => {
-      clearTimeout(timerRef.current);
-    },
-    [],
+  return (
+    <Link to={to} rel={rel} aria-label={label} className={styles.pageLink}>
+      {children}
+    </Link>
   );
-
-  return {
-    value,
-    onChange: (event: ChangeEvent<HTMLInputElement>) => {
-      const { form } = event.currentTarget;
-      setValue(event.currentTarget.value);
-      clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(() => {
-        if (form !== null) {
-          void navigate(listHrefFromForm(form), { replace: true, preventScrollReset: true });
-        }
-      }, searchDelayMs);
-    },
-    onFocus: () => {
-      setFocused(true);
-    },
-    onBlur: () => {
-      setFocused(false);
-    },
-    cancel: () => {
-      clearTimeout(timerRef.current);
-    },
-  };
 }

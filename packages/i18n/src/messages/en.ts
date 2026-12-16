@@ -138,7 +138,11 @@ export const en = {
     label: 'App',
     links: 'Links',
     stats: 'Statistics',
+    apiKeys: 'API keys',
+    settings: 'Settings',
     account: 'Account',
+    searchLabel: 'Search links',
+    searchPlaceholder: 'Search links or paste a URL',
   },
   account: {
     title: 'Account',
@@ -324,6 +328,15 @@ export const en = {
   },
   home: {
     title: 'Links',
+    tiles: {
+      label: 'Overview',
+      totalClicks: 'Total clicks',
+      last7: 'Last 7 days',
+      change: '{change} compared with the 7 days before',
+      activeLinks: 'Active links',
+      trend: 'Trend, 30 days',
+      trendLabel: 'Clicks per day over the last 30 days',
+    },
     verification: {
       title: 'Confirm your email address',
       body: 'We sent a link to {email}. Confirm the address to create short links.',
@@ -417,7 +430,7 @@ export const en = {
       },
       searchLabel: 'Search links',
       searchPlaceholder: 'Search by code, URL or title',
-      sortLabel: 'Sort by',
+      sortLabel: 'Sorted by',
       sorts: {
         newest: 'Newest first',
         oldest: 'Oldest first',
@@ -444,6 +457,7 @@ export const en = {
       previous: 'Previous page',
       next: 'Next page',
       pageOf: 'Page {page} of {count}',
+      range: '{from}–{to} of {total}',
     },
     copy: {
       button: 'Copy',
@@ -461,23 +475,9 @@ export const en = {
     dialog: {
       close: 'Close',
     },
-    shortcuts: {
-      button: 'Keyboard shortcuts',
-      title: 'Keyboard shortcuts',
-      body: 'They work on the list of links while no text field has the focus.',
-      search: 'Search links',
-      newLink: 'New link',
-      next: 'Next link',
-      previous: 'Previous link',
-      open: 'Open the selected link',
-      copy: 'Copy its short link',
-      edit: 'Edit it',
-      close: 'Close a dialog',
-      help: 'Show this list',
-      enter: 'Enter',
-      escape: 'Esc',
-    },
     preview: {
+      selected: 'Selected',
+      last7: 'Clicks, 7 days',
       label: 'Preview:',
       close: 'Close',
       clicks: 'Total clicks',

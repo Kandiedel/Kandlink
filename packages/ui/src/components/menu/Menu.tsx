@@ -17,6 +17,17 @@ export interface MenuProps {
   readonly className?: string;
 }
 
+/** Set on a panel that is about to open from a pointer, so no item takes the focus. */
+const POINTER_OPEN = 'data-pointer-open';
+
+/** Marks the panel with this id as opened by a pointer (mouse, touch or pen). */
+function markPointerOpen(id: string) {
+  const panel = document.getElementById(id);
+  if (panel !== null && !panel.matches(':popover-open')) {
+    panel.setAttribute(POINTER_OPEN, '');
+  }
+}
+
 const ITEM_SELECTOR = '[data-menu-item]:not(:disabled)';
 
 /** Arrow keys, Home and End move between the items; Tab still works as everywhere else. */
@@ -55,7 +66,20 @@ export function Menu({ label, trigger = '⋯', children, className }: MenuProps)
 
   return (
     <div className={cx(styles.menu, className)}>
-      <button type="button" className={styles.trigger} aria-label={label} popoverTarget={id}>
+      <button
+        type="button"
+        className={styles.trigger}
+        aria-label={label}
+        popoverTarget={id}
+        // A click with the pointer must not move the focus into the list; only the keyboard does.
+        onPointerDown={() => {
+          markPointerOpen(id);
+        }}
+        onKeyDown={() => {
+          // A leftover mark of a click that did not open the menu must not outlive the next key.
+          document.getElementById(id)?.removeAttribute(POINTER_OPEN);
+        }}
+      >
         <span aria-hidden="true">{trigger}</span>
       </button>
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Arrow keys
@@ -68,9 +92,15 @@ export function Menu({ label, trigger = '⋯', children, className }: MenuProps)
         role="group"
         onKeyDown={handleKeyDown}
         onToggle={(event) => {
-          if (event.newState === 'open') {
-            event.currentTarget.querySelector<HTMLElement>(ITEM_SELECTOR)?.focus();
+          if (event.newState !== 'open') {
+            return;
           }
+          const { currentTarget } = event;
+          if (currentTarget.hasAttribute(POINTER_OPEN)) {
+            currentTarget.removeAttribute(POINTER_OPEN);
+            return;
+          }
+          currentTarget.querySelector<HTMLElement>(ITEM_SELECTOR)?.focus();
         }}
       >
         <ul className={styles.list}>{children}</ul>

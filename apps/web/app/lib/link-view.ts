@@ -19,3 +19,8 @@ export interface LinkView {
   /** The short link without its scheme, as people read and type it. */
   readonly shortText: string;
 }
+
+/** An address as the lists show it: without the scheme, which says nothing new in a link list. */
+export function displayAddress(url: string): string {
+  return url.replace(/^https?:\/\//i, '');
+}

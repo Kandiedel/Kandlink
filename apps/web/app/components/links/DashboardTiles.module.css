@@ -1,0 +1,59 @@
+/* Four tiles: two by two on phones, in one row from md. */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.tile {
+  display: grid;
+  align-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  border-radius: 16px;
+  background: var(--color-surface);
+}
+
+.tile dt {
+  color: var(--color-text-2);
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-line-height);
+}
+
+.tile dd {
+  margin: 0;
+}
+
+.value {
+  font-family: var(--font-mono);
+  font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.125rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+/* The change keeps the colour of the number's text; only the accent marks a rise. */
+.change {
+  font-family: var(--font-mono);
+  font-size: var(--text-small-size);
+  vertical-align: baseline;
+}
+
+.change[data-direction='1'] {
+  color: var(--color-accent);
+}
+
+.change[data-direction='-1'] {
+  color: var(--color-text-2);
+}
+
+.trend {
+  align-self: end;
+}
+
+@media (width >= 48rem) {
+  .tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

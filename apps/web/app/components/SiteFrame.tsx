@@ -1,8 +1,8 @@
-import { LogoMark, Wordmark } from '@kandlink/ui';
+import { Wordmark } from '@kandlink/ui';
 import { useRouteLoaderData } from 'react-router';
 
 import { useTranslator } from '../lib/i18n.ts';
-import { FooterPreferences } from './FooterPreferences.tsx';
+import { SiteFooter } from './SiteFooter.tsx';
 import styles from './SiteFrame.module.css';
 
 import type { loader as rootLoader } from '../root.tsx';
@@ -17,7 +17,7 @@ import type { ReactNode } from 'react';
  * go to the website, which serves those pages.
  */
 export function SiteFrame({ children }: { readonly children: ReactNode }) {
-  const { t, locale } = useTranslator();
+  const { t } = useTranslator();
   const root = useRouteLoaderData<typeof rootLoader>('root');
   // Without root data (an error before the root loader ran) the links stay on this origin.
   const siteUrl = (path: string) =>
@@ -38,38 +38,7 @@ export function SiteFrame({ children }: { readonly children: ReactNode }) {
         <span className={styles.junction} aria-hidden="true" />
       </header>
       <main className={styles.main}>{children}</main>
-      <footer className={styles.footer}>
-        <div className={styles.footerBrand} aria-hidden="true">
-          <LogoMark className={styles.footerMark} />
-          <span className={styles.footerLine} />
-        </div>
-        <div className={styles.footerItems}>
-          <nav aria-label={t('site.footer.label')}>
-            <ul className={styles.footerLinks}>
-              <li>
-                <a href={siteUrl('/docs')}>{t('site.footer.docs')}</a>
-              </li>
-              <li>
-                <a href={siteUrl('/privacy')}>{t('site.footer.privacy')}</a>
-              </li>
-              <li>
-                <a href={siteUrl('/imprint')}>{t('site.footer.imprint')}</a>
-              </li>
-              <li>
-                <a href={siteUrl('/docs/api')}>{t('site.footer.api')}</a>
-              </li>
-            </ul>
-          </nav>
-          <FooterPreferences />
-          {root === undefined ? null : (
-            <p className={styles.parent} lang={locale === 'en' ? undefined : 'en'}>
-              <a href={root.site.parentUrl}>
-                {t('site.footer.parent', { parent: root.site.parentName })}
-              </a>
-            </p>
-          )}
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

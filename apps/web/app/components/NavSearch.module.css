@@ -1,0 +1,72 @@
+/* Takes the free width of the strip or of the phone header. */
+.root {
+  display: block;
+  flex: 1;
+  min-width: 0;
+}
+
+/* The search in the navigation strip: no box of its own, the strip is the surface. */
+.form {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--touch-target);
+  min-width: 0;
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-ctrl);
+  color: var(--color-muted);
+}
+
+.form:has(:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--color-accent);
+  outline-offset: var(--focus-ring-offset);
+  color: var(--color-text-2);
+}
+
+.icon {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--touch-target);
+  padding: var(--space-2) 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-size: var(--text-small-size);
+}
+
+.input:focus-visible {
+  outline: none;
+}
+
+.input::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
+}
+
+.key {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  padding: 0 var(--space-1);
+  border: var(--border-hairline) solid var(--color-line-strong);
+  border-radius: var(--radius-key);
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+.form:focus-within .key {
+  display: none;
+}

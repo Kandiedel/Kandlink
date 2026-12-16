@@ -1,56 +1,101 @@
-/* The preview of the selected link next to the ledger. Phones open the link's page instead. */
+/* The selected link next to the ledger: a ticket. Phones open the link's page instead. */
 .preview {
   position: sticky;
   top: var(--space-6);
-  display: grid;
-  gap: var(--space-4);
   min-width: 0;
-  padding: var(--space-5);
-  border: var(--border-hairline) solid var(--color-line);
-  border-radius: var(--radius-ctrl);
-  background: var(--color-surface);
+  gap: var(--space-5);
+  animation: enter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.head {
+/* The card slides in from the ledger's side whenever another link is chosen. */
+@keyframes enter {
+  from {
+    opacity: 0;
+    translate: var(--space-4) 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .preview {
+    animation: none;
+  }
+}
+
+.top {
   display: flex;
   gap: var(--space-3);
-  align-items: start;
+  align-items: center;
   justify-content: space-between;
+  /* Keeps the button clear of the diagonal cut. */
+  padding-inline-end: var(--space-4);
 }
 
-.title {
+.label {
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.close {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
+  margin-block: calc(-1 * var(--space-3));
+  padding: 0 var(--space-1);
+  border: 0;
+  background: none;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: var(--text-small-size);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.close:hover {
+  color: var(--color-text);
+}
+
+.identity {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
   min-width: 0;
-  font-size: var(--text-h3-size);
-  line-height: var(--text-h3-line-height);
-  letter-spacing: var(--text-h3-tracking);
+}
+
+.name {
+  max-width: 100%;
+  color: var(--color-muted);
+  font-size: var(--text-small-size);
   overflow-wrap: anywhere;
 }
 
 .code {
+  max-width: 100%;
   font-family: var(--font-mono);
-}
-
-.badge {
-  justify-self: start;
-}
-
-.short {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-3);
-  align-items: center;
-}
-
-.shortLink {
-  min-width: 0;
-  color: var(--color-text);
-  font-family: var(--font-mono);
+  font-size: var(--text-code-lg-size);
+  line-height: var(--text-code-lg-line-height);
+  letter-spacing: var(--text-code-lg-tracking);
   overflow-wrap: anywhere;
 }
 
-/* Long addresses stop after two lines; the full one is on the link's page. */
+/* The arrow and the address side by side; the address stops after two lines. */
+.address {
+  display: flex;
+  gap: var(--space-2);
+  max-width: 100%;
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-line-height);
+}
+
 .target {
+  min-width: 0;
   display: -webkit-box;
+  max-width: 100%;
   overflow: hidden;
   color: var(--color-muted);
   font-family: var(--font-mono);
@@ -63,49 +108,56 @@
 }
 
 .figures {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
   margin: 0;
 }
 
 .figure {
-  display: grid;
-  align-content: start;
-  gap: var(--space-1);
+  display: flex;
+  flex: 1 1 100%;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
 }
 
 .figure dt {
   color: var(--color-muted);
   font-size: var(--text-small-size);
-  line-height: var(--text-small-line-height);
 }
 
 .figure dd {
   margin: 0;
-}
-
-.value {
-  font-size: var(--text-h3-size);
-  line-height: var(--text-h3-line-height);
-  font-weight: var(--font-weight-semibold);
   font-variant-numeric: tabular-nums;
 }
 
-.trend {
-  display: flex;
+.value {
+  font-family: var(--font-mono);
+  font-size: var(--text-h3-size);
+  line-height: var(--text-h3-line-height);
 }
 
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-5);
-  padding-top: var(--space-3);
-  border-top: var(--border-hairline) solid var(--color-line);
+.small {
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-small-size);
 }
 
-.action {
+.buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.statistics {
   display: inline-flex;
   align-items: center;
+  /* Only as wide as its text, so the focus tint hugs the link instead of the whole card. */
+  align-self: flex-start;
+  justify-self: start;
   min-height: var(--touch-target);
+  margin-block: calc(-1 * var(--space-2)) calc(-1 * var(--space-3));
 }
