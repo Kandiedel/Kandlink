@@ -11,15 +11,41 @@ async function openNewLink(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name: 'Shorten a link' })).toBeVisible();
 }
 
-async function shorten(page: Page, targetUrl: string): Promise<void> {
+/**
+ * Waits until React has taken over the page. Links that open dialogs are plain links until
+ * then, and a click that comes earlier (WebKit is slower) would follow them to their pages.
+ */
+async function waitForHydration(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page
+        .getByRole('main')
+        .evaluate((element) => Object.keys(element).some((key) => key.startsWith('__reactProps$'))),
+    )
+    .toBe(true);
+}
+
+async function shorten(page: Page, targetUrl: string, hydrate = true): Promise<void> {
   await page.getByLabel('Long URL', { exact: true }).fill(targetUrl);
   await page.getByRole('button', { name: 'Shorten' }).click();
   await expect(page.getByRole('main').getByRole('status')).toHaveText('Your short link is ready.');
+  if (hydrate) {
+    await waitForHydration(page);
+  }
+}
+
+/** Phones keep the QR code behind a disclosure; wider screens show it beside the facts. */
+async function showQrCode(page: Page): Promise<void> {
+  const toggle = page.locator('summary', { hasText: 'QR code' });
+  if (await toggle.isVisible()) {
+    await toggle.click();
+  }
 }
 
 async function expectNoHorizontalScroll(page: Page): Promise<void> {
   const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    // The scrollbar's reserved room can make the difference negative.
+    () => Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
   );
   expect(overflow).toBe(0);
 }
@@ -27,7 +53,7 @@ async function expectNoHorizontalScroll(page: Page): Promise<void> {
 /** The short link shown on the page of a link, e.g. `short.localhost:5193/abc2345`. */
 async function shortText(page: Page): Promise<string> {
   const ticket = page.getByRole('region', { name: 'Short link' });
-  return (await ticket.getByRole('link').textContent()) ?? '';
+  return (await ticket.getByRole('heading', { level: 1 }).getByRole('link').textContent()) ?? '';
 }
 
 test.describe('links', () => {
@@ -42,12 +68,15 @@ test.describe('links', () => {
     await expect(ticket).toContainText(longUrl);
     const short = await shortText(page);
     expect(short).toMatch(/^short\.localhost:\d+\/[2-9A-HJ-NP-Za-km-z]{7}$/);
-    await expect(ticket.getByRole('link')).toHaveAttribute('href', `http://${short}`);
+    await expect(ticket.getByRole('heading', { level: 1 }).getByRole('link')).toHaveAttribute(
+      'href',
+      `http://${short}`,
+    );
     await expectNoHorizontalScroll(page);
 
     // The ledger on the start page has it.
     const code = short.split('/').at(-1) ?? '';
-    await page.getByRole('link', { name: 'All links' }).click();
+    await page.getByRole('main').getByRole('link', { name: 'Links', exact: true }).click();
     const list = page.getByRole('region', { name: 'Your links' });
     await expect(list.getByText('1 link', { exact: true })).toBeVisible();
     // The ledger shows the address without its scheme.
@@ -55,26 +84,31 @@ test.describe('links', () => {
     // The code in the ledger opens the page of the link on every screen.
     await list.getByRole('link', { name: code, exact: true }).click();
     await expect(page).toHaveURL(/\/links\/[^/]+$/);
+    await waitForHydration(page);
 
-    // Pause it and change the target.
-    await page.getByRole('link', { name: 'Edit link' }).click();
-    await page.getByLabel('Long URL', { exact: true }).fill('https://example.org/new');
-    await page.getByLabel('Paused: visitors see a notice instead').check();
-    await page.getByRole('button', { name: 'Save changes' }).click();
-    await expect(page.getByRole('main').getByRole('status')).toHaveText('Your changes are saved.');
+    // Change the target in the dialog of the page, then pause and resume it with the button.
+    await page.getByRole('link', { name: 'Edit', exact: true }).click();
+    const edit = page.getByRole('dialog', { name: `Edit ${code}` });
+    await edit.getByLabel('Long URL', { exact: true }).fill('https://example.org/new');
+    await edit.getByRole('button', { name: 'Save changes' }).click();
+    await expect(edit).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Short link' })).toContainText(
       'https://example.org/new',
     );
+    await page.getByRole('button', { name: 'Deactivate' }).click();
     await expect(page.getByText('Paused', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Activate' }).click();
+    await expect(page.getByRole('button', { name: 'Deactivate' })).toBeVisible();
+    await expect(page.getByText('Paused', { exact: true })).toHaveCount(0);
 
     // Deleting needs the code.
-    await page.getByRole('link', { name: 'Delete link' }).click();
-    await page.getByLabel(`Type ${code} to confirm`).fill(`${code}x`);
-    await page.getByRole('button', { name: 'Delete link' }).click();
-    await expect(page.getByText('Type the code exactly as shown.')).toBeVisible();
-    await page.getByLabel(`Type ${code} to confirm`).fill(code);
-    await page.getByRole('button', { name: 'Delete link' }).click();
-    await expect(page.getByRole('main').getByRole('status')).toHaveText('The link was deleted.');
+    await page.getByRole('link', { name: 'Delete', exact: true }).click();
+    const remove = page.getByRole('alertdialog', { name: 'Delete link?' });
+    const confirm = remove.getByRole('button', { name: 'Delete permanently' });
+    await remove.getByLabel('Type the code to confirm').fill(`${code}x`);
+    await expect(confirm).toBeDisabled();
+    await remove.getByLabel('Type the code to confirm').fill(code);
+    await confirm.click();
     await expect(page.getByRole('heading', { name: 'No links yet' })).toBeVisible();
   });
 
@@ -89,19 +123,19 @@ test.describe('links', () => {
     await page.getByLabel('Expires (optional)').fill('2099-07-01T12:00');
     await shorten(page, 'example.com/launch');
 
-    await expect(page.getByRole('heading', { level: 1, name: 'Launch notes' })).toBeVisible();
+    await expect(page.getByText('Launch notes', { exact: true })).toBeVisible();
     expect(await shortText(page)).toMatch(new RegExp(`/${alias}$`));
     await expect(page.getByRole('region', { name: 'Short link' })).toContainText(
       'https://example.com/launch',
     );
     await expect(page.getByText('Alias', { exact: true })).toBeVisible();
-    await expect(page.locator('time').first()).toHaveAttribute(
+    await expect(page.locator('time').nth(1)).toHaveAttribute(
       'datetime',
       '2099-07-01T10:00:00.000Z',
     );
 
     // The edit form shows the expiry as typed, in the same zone.
-    await page.getByRole('link', { name: 'Edit link' }).click();
+    await page.getByRole('link', { name: 'Edit', exact: true }).click();
     await expect(page.getByLabel('Expires (optional)')).toHaveValue('2099-07-01T12:00');
 
     // The same alias is taken now.
@@ -134,21 +168,23 @@ test.describe('links', () => {
     await signInConfirmed(page, account);
     await openNewLink(page);
     await shorten(page, 'https://example.com/stats');
-    await page.getByRole('main').getByRole('link', { name: 'Statistics' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Statistics' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Statistics' })).toBeVisible();
     await expect(page.getByRole('link', { name: '30 days' })).toHaveAttribute(
       'aria-current',
       'page',
     );
-    await expect(page.getByText('Visitors per day, added up')).toBeVisible();
+    await expect(page.getByText('Visitors, estimated')).toBeVisible();
+    await expect(page.getByText('Avg. per day')).toBeVisible();
     await expect(page.getByText('No clicks in this time range yet.')).toBeVisible();
     await page.getByRole('link', { name: 'All time' }).click();
-    await expect(page).toHaveURL(/\/stats\?range=all$/);
+    await expect(page).toHaveURL(/\/links\/[^/?]+\?range=all$/);
     await expect(page.getByRole('link', { name: 'All time' })).toHaveAttribute(
       'aria-current',
       'page',
     );
-    await page.getByRole('link', { name: 'Back to the link' }).click();
+    // The old address of the statistics leads here, too.
+    await page.goto(page.url().replace('?range=all', '/stats?range=7d'));
+    await expect(page).toHaveURL(/\/links\/[^/?]+\?range=7d$/);
     await expect(page.getByRole('region', { name: 'Short link' })).toBeVisible();
   });
 
@@ -177,11 +213,9 @@ test.describe('dashboard', () => {
     const prefix = account.username.replaceAll('_', '-');
     await createAlias(page, `${prefix}-spring`, 'https://example.com/spring-sale');
     await createAlias(page, `${prefix}-autumn`, 'https://example.org/autumn');
-    await page.getByRole('link', { name: 'Edit link' }).click();
-    await page.getByLabel('Paused: visitors see a notice instead').check();
-    await page.getByRole('button', { name: 'Save changes' }).click();
-    // Wait for the save, or the next navigation can cancel it.
-    await expect(page.getByRole('main').getByRole('status')).toHaveText('Your changes are saved.');
+    await page.getByRole('button', { name: 'Deactivate' }).click();
+    // Wait for the change, or the next navigation can cancel it.
+    await expect(page.getByText('Paused', { exact: true })).toBeVisible();
 
     await page.goto('/');
     const list = page.getByRole('region', { name: 'Your links' });
@@ -268,16 +302,19 @@ test.describe('dashboard actions', () => {
     await page.getByRole('button', { name: 'Copy short link' }).click();
     await expect(page.getByRole('status').filter({ hasText: `Copied ${short}` })).toBeVisible();
     expect(await copiedTexts(page)).toEqual([`http://${short}`]);
+    await showQrCode(page);
     const qr = page.getByRole('img', { name: `QR code for ${short}` });
     await expect(qr).toBeVisible();
-    expect(await qr.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+    await expect
+      .poll(() => qr.evaluate((image: HTMLImageElement) => image.naturalWidth))
+      .toBeGreaterThan(0);
     await expect(page.getByRole('link', { name: 'Download SVG' })).toHaveAttribute(
       'href',
       /\/qr\.svg\?download=1$/,
     );
 
     // The row menu copies, shows the QR code and edits without leaving the list.
-    await page.getByRole('link', { name: 'All links' }).click();
+    await page.getByRole('main').getByRole('link', { name: 'Links', exact: true }).click();
     const menuButton = page.getByRole('button', { name: `Actions for ${code}` });
     await menuButton.click();
     await page.getByRole('button', { name: 'Copy short link' }).click();
@@ -502,6 +539,34 @@ test.describe('statistics overview', () => {
     await expect(dialog).toHaveCount(0);
   });
 
+  test('keeps the navigation the same on every page', async ({ page, account, isMobile }) => {
+    await signInConfirmed(page, account);
+    await openNewLink(page);
+    await shorten(page, 'https://example.com/steady-navigation');
+    const nav = page
+      .getByRole('navigation', { name: 'App' })
+      .filter({ visible: true })
+      .getByRole('link', { name: /^Links/ });
+    for (const path of ['/', page.url(), '/stats', '/account']) {
+      await page.goto(path);
+      if (!isMobile) {
+        await expect(nav).toContainText('1');
+        await expect(page.getByRole('searchbox', { name: 'Search links' })).toHaveAttribute(
+          'aria-keyshortcuts',
+          '/',
+        );
+        await expect(page.locator('kbd', { hasText: '/' }).filter({ visible: true })).toHaveCount(
+          1,
+        );
+      }
+    }
+    // The key shown in the search works on the other pages, too.
+    test.skip(isMobile, 'Single-key shortcuts need a hardware keyboard.');
+    await page.goto('/stats');
+    await page.keyboard.press('/');
+    await expect(page.getByRole('searchbox', { name: 'Search links' })).toBeFocused();
+  });
+
   test('opens the page of a link from its row', async ({ page, account }) => {
     await signInConfirmed(page, account);
     await openNewLink(page);
@@ -522,15 +587,15 @@ test.describe('links without JavaScript', () => {
     await page.getByText('Alias, title and expiry').click();
     await expect(page.getByText('Time zone: UTC.')).toBeVisible();
     await page.getByLabel('Expires (optional)').fill('2099-07-01T12:00');
-    await shorten(page, 'https://example.com/no-script');
-    await expect(page.locator('time').first()).toHaveAttribute(
+    await shorten(page, 'https://example.com/no-script', false);
+    await expect(page.locator('time').nth(1)).toHaveAttribute(
       'datetime',
       '2099-07-01T12:00:00.000Z',
     );
-    await expect(page.locator('time').first()).toContainText('UTC');
+    await expect(page.locator('time').nth(1)).toContainText('UTC');
 
     const code = (await shortText(page)).split('/').at(-1) ?? '';
-    await page.getByRole('link', { name: 'Delete link' }).click();
+    await page.getByRole('link', { name: 'Delete', exact: true }).click();
     await page.getByLabel(`Type ${code} to confirm`).fill(code);
     await page.getByRole('button', { name: 'Delete link' }).click();
     await expect(page.getByRole('main').getByRole('status')).toHaveText('The link was deleted.');
@@ -539,28 +604,30 @@ test.describe('links without JavaScript', () => {
   test('shows the QR code on the page of the link', async ({ page, account }) => {
     await signInConfirmed(page, account);
     await openNewLink(page);
-    await shorten(page, 'https://example.com/qr-without-script');
+    await shorten(page, 'https://example.com/qr-without-script', false);
     const short = await shortText(page);
     const code = short.split('/').at(-1) ?? '';
     await page.goto('/');
     await page.getByRole('button', { name: `Actions for ${code}` }).click();
     await page.getByRole('link', { name: 'QR code' }).click();
     await expect(page).toHaveURL(/\/links\/[0-9a-f-]+#qr$/);
+    await showQrCode(page);
     const qr = page.getByRole('img', { name: `QR code for ${short}` });
     await expect(qr).toBeVisible();
-    expect(await qr.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
-    await expect(page.getByRole('button', { name: 'Copy short link' })).toHaveCount(0);
+    await expect
+      .poll(() => qr.evaluate((image: HTMLImageElement) => image.naturalWidth))
+      .toBeGreaterThan(0);
+    await expect(page.getByRole('button', { name: 'Copy short link' })).toBeHidden();
   });
 
   test('switches the time range of the statistics', async ({ page, account }) => {
     await signInConfirmed(page, account);
     await openNewLink(page);
-    await shorten(page, 'https://example.com/stats-without-script');
-    await page.getByRole('main').getByRole('link', { name: 'Statistics' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Statistics' })).toBeVisible();
+    await shorten(page, 'https://example.com/stats-without-script', false);
+    await expect(page.getByRole('heading', { level: 2, name: 'Statistics' })).toBeVisible();
     await expect(page.getByText('No clicks in this time range yet.')).toBeVisible();
     await page.getByRole('link', { name: '24 hours' }).click();
-    await expect(page).toHaveURL(/\/stats\?range=24h$/);
+    await expect(page).toHaveURL(/\/links\/[^/?]+\?range=24h$/);
     await expect(page.getByRole('link', { name: '24 hours' })).toHaveAttribute(
       'aria-current',
       'page',
@@ -570,7 +637,7 @@ test.describe('links without JavaScript', () => {
   test('searches and filters the ledger', async ({ page, account }) => {
     await signInConfirmed(page, account);
     await openNewLink(page);
-    await shorten(page, 'https://example.com/plain-html');
+    await shorten(page, 'https://example.com/plain-html', false);
     await page.goto('/');
     await page.getByRole('searchbox', { name: 'Search links' }).fill('plain-html');
     await page.getByRole('button', { name: 'Apply' }).click();
@@ -609,7 +676,7 @@ test.describe('links layout', () => {
       linkPage,
       `${linkPage.split('?')[0] ?? ''}/edit`,
     ];
-    paths.push(`${linkPage.split('?')[0] ?? ''}/delete`, `${linkPage.split('?')[0] ?? ''}/stats`);
+    paths.push(`${linkPage.split('?')[0] ?? ''}/delete`);
     for (const path of paths) {
       await page.goto(path);
       await page.locator('details').evaluateAll((elements) => {

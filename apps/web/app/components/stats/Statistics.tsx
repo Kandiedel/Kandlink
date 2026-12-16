@@ -27,6 +27,7 @@ export function RangeNav({ base, ranges, current }: RangeNavProps) {
   return (
     <SegmentedNav
       label={t('links.stats.rangeLabel')}
+      variant="pills"
       linkComponent={StayingLink}
       items={ranges.map((range) => ({
         id: range,
@@ -40,23 +41,38 @@ export function RangeNav({ base, ranges, current }: RangeNavProps) {
 
 export interface StatisticsTotalsProps {
   readonly statistics: Pick<LinkStatistics, 'clicks' | 'uniqueVisitors'>;
+  /** Clicks per day of the range; leaves the tile out when not given. */
+  readonly perDay?: number | undefined;
   readonly className?: string | undefined;
 }
 
-/** Clicks and visitors of the range. */
-export function StatisticsTotals({ statistics, className }: StatisticsTotalsProps) {
+/** Clicks, visitors and, when known, the average per day of the range, as tiles. */
+export function StatisticsTotals({ statistics, perDay, className }: StatisticsTotalsProps) {
   const { t, formatNumber } = useTranslator();
+  const hintId = useId();
   return (
     <dl className={cx(styles.totals, className)}>
       <div className={styles.total}>
         <dt>{t('links.stats.clicks')}</dt>
         <dd className={styles.totalValue}>{formatNumber(statistics.clicks)}</dd>
       </div>
-      <div className={styles.total}>
+      <div className={styles.total} title={t('links.stats.visitorsHint')}>
         <dt>{t('links.stats.visitors')}</dt>
-        <dd className={styles.totalValue}>{formatNumber(statistics.uniqueVisitors)}</dd>
-        <dd className={styles.hint}>{t('links.stats.visitorsHint')}</dd>
+        <dd className={styles.totalValue} aria-describedby={hintId}>
+          {formatNumber(statistics.uniqueVisitors)}
+        </dd>
+        <dd id={hintId} className="visually-hidden">
+          {t('links.stats.visitorsHint')}
+        </dd>
       </div>
+      {perDay === undefined ? null : (
+        <div className={styles.total}>
+          <dt>{t('links.stats.perDay')}</dt>
+          <dd className={styles.totalValue}>
+            {formatNumber(perDay, { maximumFractionDigits: 1 })}
+          </dd>
+        </div>
+      )}
     </dl>
   );
 }
@@ -66,11 +82,19 @@ export interface ClicksChartProps {
   /** Heading of the section and accessible name of the chart. */
   readonly title: string;
   readonly height?: number;
+  /** Keeps the heading for screen readers only, when the page around it says what it is. */
+  readonly titleHidden?: boolean;
   readonly className?: string | undefined;
 }
 
 /** Clicks per period as bars, with the exact numbers in a table. */
-export function ClicksChart({ statistics, title, height = 180, className }: ClicksChartProps) {
+export function ClicksChart({
+  statistics,
+  title,
+  height = 180,
+  titleHidden = false,
+  className,
+}: ClicksChartProps) {
   const translator = useTranslator();
   const { t, formatNumber } = translator;
   const timeZone = useTimeZone();
@@ -89,7 +113,7 @@ export function ClicksChart({ statistics, title, height = 180, className }: Clic
   const last = data.at(-1)?.label;
   return (
     <section aria-labelledby={headingId} className={cx(styles.chart, className)}>
-      <h2 id={headingId} className={styles.sectionTitle}>
+      <h2 id={headingId} className={cx(styles.sectionTitle, titleHidden && 'visually-hidden')}>
         {title}
       </h2>
       <BarChart
@@ -166,30 +190,59 @@ export interface BreakdownsProps {
   readonly limit?: number;
 }
 
-/** Where the clicks come from, one table per dimension. */
+/** What one card shows: a dimension, or browsers and operating systems together. */
+type CardKind = StatisticsDimension | 'browserOs';
+
+function cardKinds(dimensions: readonly StatisticsDimension[]): CardKind[] {
+  const kinds: CardKind[] = [];
+  for (const dimension of dimensions) {
+    if (dimension === 'os' && dimensions.includes('browser')) {
+      continue;
+    }
+    kinds.push(dimension === 'browser' && dimensions.includes('os') ? 'browserOs' : dimension);
+  }
+  return kinds;
+}
+
+/** Where the clicks come from, one card per dimension. */
 export function Breakdowns({ statistics, dimensions, limit }: BreakdownsProps) {
+  const { t } = useTranslator();
+  const rest = limit === undefined ? {} : { limit };
   return (
     <div className={styles.breakdowns}>
-      {dimensions.map((dimension) => (
-        <BreakdownTable
-          key={dimension}
-          dimension={dimension}
-          statistics={statistics}
-          {...(limit === undefined ? {} : { limit })}
-        />
-      ))}
+      {cardKinds(dimensions).map((kind) =>
+        kind === 'browserOs' ? (
+          <div key={kind} className={styles.card}>
+            <h3 className={styles.cardTitle}>{t('links.stats.dimensions.browserOs')}</h3>
+            <div className={styles.cardGroups}>
+              <BreakdownTable dimension="browser" statistics={statistics} subtitle {...rest} />
+              <BreakdownTable dimension="os" statistics={statistics} subtitle {...rest} />
+            </div>
+          </div>
+        ) : (
+          <div key={kind} className={styles.card}>
+            <BreakdownTable dimension={kind} statistics={statistics} {...rest} />
+          </div>
+        ),
+      )}
     </div>
   );
 }
+
+/** Colours of the stacked bar of the devices, biggest share first. */
+const segmentClasses = [styles.segment0, styles.segment1, styles.segment2] as const;
 
 function BreakdownTable({
   dimension,
   statistics,
   limit,
+  subtitle = false,
 }: {
   readonly dimension: StatisticsDimension;
   readonly statistics: LinkStatistics;
   readonly limit?: number;
+  /** A small heading inside a card of its own title, instead of the card's title. */
+  readonly subtitle?: boolean;
 }) {
   const translator = useTranslator();
   const { t, formatNumber } = translator;
@@ -204,38 +257,67 @@ function BreakdownTable({
       key: `value-${entry.value}`,
       label: valueLabel(translator, dimension, entry.value),
       clicks: entry.clicks,
+      other: false,
     })),
     ...(otherClicks > 0
-      ? [{ key: 'other', label: t('links.stats.other'), clicks: otherClicks }]
+      ? [{ key: 'other', label: t('links.stats.other'), clicks: otherClicks, other: true }]
       : []),
   ];
+  const shareOf = (clicks: number) => (statistics.clicks === 0 ? 0 : clicks / statistics.clicks);
+  // Referrers show their clicks and a bar per row; the other tables show shares.
+  const byClicks = dimension === 'referrer';
+  const stacked = dimension === 'device_type';
+  let offset = 0;
   return (
     <table className={styles.breakdown} aria-labelledby={captionId}>
-      <caption id={captionId} className={styles.caption}>
+      <caption id={captionId} className={subtitle ? styles.subtitle : styles.cardTitle}>
         {t(`links.stats.dimensions.${dimension}`)}
       </caption>
-      <thead>
+      <thead className="visually-hidden">
         <tr>
-          <th scope="col" className="visually-hidden">
-            {t(`links.stats.dimensions.${dimension}`)}
-          </th>
-          <th scope="col" className={styles.number}>
-            {t('links.stats.clicks')}
-          </th>
-          <th scope="col" className={styles.number}>
-            {t('links.stats.share')}
-          </th>
+          <th scope="col">{t(`links.stats.dimensions.${dimension}`)}</th>
+          <th scope="col">{t('links.stats.clicks')}</th>
+          <th scope="col">{t('links.stats.share')}</th>
         </tr>
       </thead>
       <tbody>
+        {stacked ? (
+          <tr aria-hidden="true">
+            <td colSpan={3} className={styles.stackCell}>
+              {/* An SVG attribute, not a style: the CSP allows no inline styles. */}
+              <svg
+                className={styles.stack}
+                viewBox="0 0 100 8"
+                preserveAspectRatio="none"
+                focusable="false"
+              >
+                {rows.slice(0, segmentClasses.length).map((row, index) => {
+                  const width = Math.round(shareOf(row.clicks) * 1000) / 10;
+                  const x = offset;
+                  offset += width;
+                  return (
+                    <rect
+                      key={row.key}
+                      className={segmentClasses[index]}
+                      x={x}
+                      width={width}
+                      height="8"
+                    />
+                  );
+                })}
+              </svg>
+            </td>
+          </tr>
+        ) : null}
         {rows.map((row) => {
-          const share = statistics.clicks === 0 ? 0 : row.clicks / statistics.clicks;
+          const share = shareOf(row.clicks);
+          const clicks = formatNumber(row.clicks);
+          const percent = formatNumber(share, { style: 'percent', maximumFractionDigits: 0 });
           return (
-            <tr key={row.key}>
+            <tr key={row.key} className={row.other ? styles.otherRow : undefined}>
               <th scope="row" className={styles.value}>
-                <div className={styles.valueCell}>
-                  <span className={styles.valueText}>{row.label}</span>
-                  {/* An SVG attribute, not a style: the CSP allows no inline styles. */}
+                <span className={styles.valueText}>{row.label}</span>
+                {byClicks ? (
                   <svg
                     className={styles.meter}
                     viewBox="0 0 100 4"
@@ -245,12 +327,10 @@ function BreakdownTable({
                   >
                     <rect width={Math.round(share * 1000) / 10} height="4" rx="1" />
                   </svg>
-                </div>
+                ) : null}
               </th>
-              <td className={styles.number}>{formatNumber(row.clicks)}</td>
-              <td className={styles.number}>
-                {formatNumber(share, { style: 'percent', maximumFractionDigits: 1 })}
-              </td>
+              <td className={byClicks ? styles.number : 'visually-hidden'}>{clicks}</td>
+              <td className={byClicks ? 'visually-hidden' : styles.number}>{percent}</td>
             </tr>
           );
         })}
@@ -308,7 +388,7 @@ export function TopLinks({ links, total, className }: TopLinksProps) {
     <ol className={cx(styles.topLinks, className)}>
       {links.map((link) => (
         <li key={link.id} className={styles.topLink}>
-          <Link to={`/links/${link.id}/stats`} className={cx(styles.topName, 'text-action')}>
+          <Link to={`/links/${link.id}`} className={cx(styles.topName, 'text-action')}>
             {link.title === null ? null : <span className={styles.topTitle}>{link.title}</span>}
             <span className={styles.topCode} translate="no">
               {link.code}

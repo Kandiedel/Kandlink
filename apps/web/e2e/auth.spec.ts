@@ -120,7 +120,9 @@ test.describe('layout', () => {
     test(`${path} fits 320 px and keeps touch targets at least 44 px`, async ({ page }) => {
       await page.goto(path);
       const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        // The scrollbar's reserved room can make the difference negative.
+        () =>
+          Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
       );
       expect(overflow).toBe(0);
 

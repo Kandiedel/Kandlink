@@ -1,6 +1,6 @@
 import '@kandlink/ui/styles.css';
 
-import { resolvePreferences } from '@kandlink/i18n';
+import { readCookie, resolvePreferences } from '@kandlink/i18n';
 import { brandAssetPaths } from '@kandlink/site-config/brand-assets';
 import { colors } from '@kandlink/ui';
 import { Links, Meta, Outlet, Scripts, ScrollRestoration, useRouteLoaderData } from 'react-router';
@@ -11,9 +11,11 @@ import { errorBrandName, errorView } from './lib/errors.ts';
 import { siteConfig } from './lib/config.server.ts';
 import { csrfMiddleware, csrfTokenContext } from './lib/csrf.server.ts';
 import { usePreferences } from './lib/i18n.ts';
+import { isTimeZone } from './lib/local-time.ts';
 import { rateLimitMiddleware } from './lib/rate-limit.server.ts';
 import { securityHeadersMiddleware } from './lib/security.server.ts';
-import { sessionMiddleware } from './lib/session.server.ts';
+import { authServicesContext, currentUser, sessionMiddleware } from './lib/session.server.ts';
+import { timeZoneCookieName, useRememberTimeZone } from './lib/time-zone.ts';
 
 import type { Route } from './+types/root';
 import type { Theme } from '@kandlink/i18n';
@@ -32,8 +34,44 @@ export const middleware: Route.MiddlewareFunction[] = [
   csrfMiddleware,
 ];
 
-export function loader({ request, context }: Route.LoaderArgs) {
+/** The zone an earlier visit left in a cookie, if it is a real one. */
+function rememberedTimeZone(request: Request): string | null {
+  const value = readCookie(request.headers.get('cookie'), timeZoneCookieName);
+  if (value === undefined) {
+    return null;
+  }
+  try {
+    const zone = decodeURIComponent(value);
+    return isTimeZone(zone) ? zone : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * How many links the signed-in user has, for the navigation on every page, so it never
+ * changes from one page to the next. `null` for visitors who are not signed in.
+ */
+async function countLinks(context: Route.LoaderArgs['context']): Promise<number | null> {
+  const user = currentUser(context);
+  const services = context.get(authServicesContext);
+  if (user === null || services === null) {
+    return null;
+  }
+  const slice = await services.links.listSlice(user, {
+    search: null,
+    state: 'all',
+    sort: 'newest',
+    offset: 0,
+    limit: 1,
+  });
+  return slice.total;
+}
+
+export async function loader({ request, context }: Route.LoaderArgs) {
   return {
+    timeZone: rememberedTimeZone(request),
+    linkCount: await countLinks(context),
     preferences: resolvePreferences(request.headers),
     brandName: siteConfig.brand.name,
     csrfToken: context.get(csrfTokenContext),
@@ -101,6 +139,7 @@ function ColorSchemeMeta({ theme }: { readonly theme: Theme }) {
 }
 
 export default function App() {
+  useRememberTimeZone();
   return <Outlet />;
 }
 

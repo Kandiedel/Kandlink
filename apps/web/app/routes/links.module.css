@@ -136,3 +136,59 @@
 .form input[name='confirm'] {
   font-family: var(--font-mono);
 }
+
+/* The page of a link uses the width of the app shell. */
+.wide {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.statistics {
+  display: grid;
+  gap: var(--space-3);
+  margin-block-start: var(--space-3);
+}
+
+.statisticsHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.statisticsTitle {
+  font-size: var(--text-h3-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--text-h3-line-height);
+  letter-spacing: var(--text-h3-tracking);
+}
+
+/* The delete button on the ticket: outlined in the error colour (the ticket remaps it). */
+.destructiveButton.destructiveButton {
+  border-color: var(--color-error);
+  color: var(--color-error);
+}
+
+/* The arrow of the link back: drawn with a line, so it matches the text weight. */
+.backArrow {
+  flex: none;
+  margin-inline-end: var(--space-2);
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: translate var(--motion-duration, 150ms) ease;
+}
+
+.navLink:hover .backArrow {
+  translate: -2px 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backArrow {
+    transition: none;
+  }
+}

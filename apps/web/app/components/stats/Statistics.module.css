@@ -1,15 +1,10 @@
 /* The building blocks of the statistics pages and the overview. */
 
-.sectionTitle {
-  font-size: var(--text-h3-size);
-  line-height: var(--text-h3-line-height);
-  letter-spacing: var(--text-h3-tracking);
-}
-
+/* Numbers of the range: tiles on the surface colour, like the dashboard's. */
 .totals {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--space-3);
   margin: 0;
 }
 
@@ -17,13 +12,14 @@
   display: grid;
   align-content: start;
   gap: var(--space-1);
-  padding: var(--space-4);
-  border: var(--border-hairline) solid var(--color-line);
-  border-radius: var(--radius-ctrl);
+  min-width: 0;
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  border-radius: 16px;
+  background: var(--color-surface);
 }
 
 .total dt {
-  color: var(--color-muted);
+  color: var(--color-text-2);
   font-size: var(--text-small-size);
   line-height: var(--text-small-line-height);
 }
@@ -33,10 +29,10 @@
 }
 
 .totalValue {
-  font-size: var(--text-h2-size);
-  line-height: var(--text-h2-line-height);
-  font-weight: var(--font-weight-semibold);
+  font-family: var(--font-mono);
+  font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.125rem);
   font-variant-numeric: tabular-nums;
+  line-height: 1.1;
 }
 
 .hint {
@@ -49,22 +45,66 @@
   display: none;
 }
 
+/* The chart sits in a card of its own. */
 .chart {
   display: grid;
   gap: var(--space-3);
   min-width: 0;
+  padding: var(--space-5);
+  border-radius: 16px;
+  background: var(--color-surface);
 }
 
+/* One card per dimension: four across from lg, two from md. */
 .breakdowns {
   display: grid;
-  align-items: start;
-  gap: var(--space-6);
+  align-items: stretch;
+  gap: var(--space-3);
 }
 
-@media (width >= 48rem) {
+@media (width >= 30rem) {
   .breakdowns {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+@media (width >= 64rem) {
+  .breakdowns {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.card {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  border-radius: 16px;
+  background: var(--color-surface);
+}
+
+.cardGroups {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.cardTitle {
+  padding-block-end: var(--space-2);
+  color: var(--color-text);
+  font-size: var(--text-small-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--text-small-line-height);
+  text-align: start;
+}
+
+.subtitle {
+  padding-block-end: var(--space-1);
+  color: var(--color-muted);
+  font-size: var(--text-small-size);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--text-small-line-height);
+  text-align: start;
 }
 
 .breakdown {
@@ -74,45 +114,34 @@
   font-variant-numeric: tabular-nums;
 }
 
-.caption {
-  padding-block-end: var(--space-2);
-  font-weight: var(--font-weight-semibold);
-  font-size: var(--text-body-size);
-  text-align: start;
-}
-
 .breakdown th,
 .breakdown td {
-  padding: var(--space-2) var(--space-2);
-  border-bottom: var(--border-hairline) solid var(--color-line);
+  padding: var(--space-1) 0;
   vertical-align: top;
 }
 
-.breakdown thead th {
-  color: var(--color-muted);
-  font-weight: var(--font-weight-medium);
-}
-
 .value {
+  font-family: var(--font-mono);
   font-weight: var(--font-weight-regular);
   text-align: start;
 }
 
-.valueCell {
-  display: grid;
-  gap: var(--space-1);
+.valueText {
+  display: block;
+  overflow-wrap: anywhere;
 }
 
-.valueText {
-  overflow-wrap: anywhere;
+.otherRow {
+  color: var(--color-muted);
 }
 
 .meter {
   display: block;
   width: 100%;
   height: 4px;
-  border-radius: 1px;
-  background: var(--color-line);
+  margin-block: var(--space-1) var(--space-1);
+  border-radius: 2px;
+  background: transparent;
 }
 
 .meter rect {
@@ -121,8 +150,42 @@
 
 .number {
   width: 1%;
+  padding-inline-start: var(--space-3);
+  font-family: var(--font-mono);
   white-space: nowrap;
   text-align: end;
+}
+
+/* The devices as one bar cut into their shares. */
+.stackCell {
+  padding-block-end: var(--space-2);
+}
+
+.stack {
+  display: block;
+  width: 100%;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--color-line);
+  overflow: hidden;
+}
+
+.segment0 {
+  fill: var(--color-accent);
+}
+
+.segment1 {
+  fill: var(--color-faint);
+}
+
+.segment2 {
+  fill: var(--color-line-strong);
+}
+
+.sectionTitle {
+  font-size: var(--text-h3-size);
+  line-height: var(--text-h3-line-height);
+  letter-spacing: var(--text-h3-tracking);
 }
 
 .topLinks {

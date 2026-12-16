@@ -1,5 +1,5 @@
 import { cx, TabBar, TicketNav, ToastProvider, Wordmark } from '@kandlink/ui';
-import { Link } from 'react-router';
+import { Link, useRouteLoaderData } from 'react-router';
 
 import { useTranslator } from '../lib/i18n.ts';
 import styles from './AppShell.module.css';
@@ -7,6 +7,7 @@ import { NavSearch } from './NavSearch.tsx';
 import { RouterLink } from './RouterLink.tsx';
 import { SiteFooter } from './SiteFooter.tsx';
 
+import type { loader as rootLoader } from '../root.tsx';
 import type { AppNavItem } from '@kandlink/ui';
 import type { ReactNode } from 'react';
 
@@ -20,8 +21,6 @@ export interface AppShellProps {
   readonly pageTitle: string;
   /** The section the page belongs to, marked as current in the navigation. */
   readonly section: AppSection;
-  /** Number of the user's links, shown next to "Links" where the page knows it. */
-  readonly linkCount?: string | undefined;
   readonly children: ReactNode;
 }
 
@@ -33,22 +32,17 @@ export interface AppShellProps {
  * scrolls, and rests above the footer at the end of it. The footer is the website's.
  * The pages inside can show toasts (for example "Copied"), which appear above the tab bar.
  */
-export function AppShell({
-  brandName,
-  username,
-  pageTitle,
-  section,
-  linkCount,
-  children,
-}: AppShellProps) {
-  const { t } = useTranslator();
+export function AppShell({ brandName, username, pageTitle, section, children }: AppShellProps) {
+  const { t, formatNumber } = useTranslator();
+  // The number of links is the same on every page; the root loader counts them.
+  const linkCount = useRouteLoaderData<typeof rootLoader>('root')?.linkCount ?? null;
   const items: AppNavItem[] = [
     {
       id: 'links',
       href: '/',
       label: t('nav.links'),
       current: section === 'links',
-      ...(linkCount === undefined ? {} : { count: linkCount }),
+      ...(linkCount === null ? {} : { count: formatNumber(linkCount) }),
     },
     { id: 'stats', href: '/stats', label: t('nav.stats'), current: section === 'stats' },
     {

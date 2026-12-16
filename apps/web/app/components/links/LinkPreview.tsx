@@ -82,7 +82,7 @@ export function LinkPreview({ link, onCopy, onClose }: LinkPreviewProps) {
           {t('links.preview.details')} <span aria-hidden="true">→</span>
         </ButtonLink>
       </div>
-      <Link to={`/links/${link.id}/stats`} className={cx(styles.statistics, 'text-action')}>
+      <Link to={`/links/${link.id}`} className={cx(styles.statistics, 'text-action')}>
         {t('links.preview.statistics')}
       </Link>
     </Ticket>

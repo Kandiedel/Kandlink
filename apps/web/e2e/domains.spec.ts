@@ -6,7 +6,8 @@ import type { Page } from '@playwright/test';
 
 async function expectNoHorizontalScroll(page: Page): Promise<void> {
   const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    // The scrollbar's reserved room can make the difference negative.
+    () => Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
   );
   expect(overflow).toBe(0);
 }
@@ -53,7 +54,7 @@ test.describe('blocked domains', () => {
 
     await page.goto(linkPage);
     await expect(page.getByRole('heading', { name: 'This link is blocked' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Edit link' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Edit', exact: true })).toHaveCount(0);
 
     await page.goto('/links/new');
     await page.getByLabel('Long URL', { exact: true }).fill(`${domain}/other`);

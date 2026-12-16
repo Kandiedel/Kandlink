@@ -56,6 +56,8 @@
 /* One column per bar over the full height: the hover and focus target of its tooltip. */
 .columns {
   position: absolute;
+  /* Sliding sideways shows the bars one after the other; sliding up or down still scrolls. */
+  touch-action: pan-y;
   inset: 0;
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
@@ -83,7 +85,7 @@
   white-space: nowrap;
 }
 
-.columns:not(.dismissed) .column:hover > .tooltip,
+.columns:not(.dismissed) .column[data-shown] > .tooltip,
 .columns:not(.dismissed, :hover) .column:focus-visible > .tooltip {
   z-index: 2;
   /* Touches the column, so the pointer can move onto the tooltip without losing it. */
@@ -107,14 +109,14 @@
   translate: -50% 0;
 }
 
-.columns:not(.dismissed) .end:hover > .tooltip,
+.columns:not(.dismissed) .end[data-shown] > .tooltip,
 .columns:not(.dismissed, :hover) .end:focus-visible > .tooltip {
   right: 0;
   left: auto;
   translate: none;
 }
 
-.columns:not(.dismissed) .start:hover > .tooltip,
+.columns:not(.dismissed) .start[data-shown] > .tooltip,
 .columns:not(.dismissed, :hover) .start:focus-visible > .tooltip {
   left: 0;
   translate: none;
@@ -249,7 +251,7 @@
     stroke: CanvasText;
   }
 
-  .columns:not(.dismissed) .column:hover > .tooltip,
+  .columns:not(.dismissed) .column[data-shown] > .tooltip,
   .columns:not(.dismissed, :hover) .column:focus-visible > .tooltip {
     border-color: CanvasText;
     background: Canvas;

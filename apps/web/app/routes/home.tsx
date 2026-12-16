@@ -175,14 +175,13 @@ function clickedRow(event: MouseEvent<HTMLElement>): Element | null {
  * work; without it the same links lead to pages.
  */
 export default function Home({ loaderData }: Route.ComponentProps) {
-  const { t, formatNumber } = useTranslator();
+  const { t } = useTranslator();
   return (
     <AppShell
       brandName={loaderData.brandName}
       username={loaderData.username}
       section="links"
       pageTitle={t('home.title')}
-      linkCount={formatNumber(loaderData.stateCounts.all)}
     >
       <Dashboard loaderData={loaderData} />
     </AppShell>

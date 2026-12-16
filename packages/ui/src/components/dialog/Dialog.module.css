@@ -37,7 +37,7 @@
   background: var(--color-scrim);
 }
 
-/* The page behind a modal does not scroll. */
+/* The page behind a modal does not scroll; the room of its scrollbar stays (see base.css). */
 :global(html):has(.dialog[open]) {
   overflow: hidden;
 }

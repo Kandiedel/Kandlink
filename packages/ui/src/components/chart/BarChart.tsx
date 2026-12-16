@@ -1,10 +1,10 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { cx } from '../../internal/cx.ts';
 import styles from './Chart.module.css';
 import { maxOf, round, sanitize } from './scale.ts';
 
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { KeyboardEvent, PointerEvent, ReactNode } from 'react';
 
 export interface BarDatum {
   /** Category label, for example a date. */
@@ -72,6 +72,38 @@ export function BarChart({
   const [focused, setFocused] = useState<number | null>(null);
   const columnsRef = useRef<HTMLDivElement>(null);
   const tabStop = Math.max(0, Math.min(active, last));
+
+  // Touch: a tap or a slide along the chart shows the bar under the finger. The tooltip comes
+  // from state, not from `:hover`, which would stay on the first bar that was touched.
+  const touchAt = (event: PointerEvent<HTMLDivElement>) => {
+    const columns = columnsRef.current;
+    if (event.pointerType !== 'touch' || columns === null || data.length === 0) {
+      return;
+    }
+    const rect = columns.getBoundingClientRect();
+    const index = Math.floor(((event.clientX - rect.left) / rect.width) * data.length);
+    setHovered(Math.max(0, Math.min(index, last)));
+    setDismissed(false);
+  };
+  // A tap anywhere else puts the bar and its tooltip away again.
+  const touching = hovered !== null;
+  useEffect(() => {
+    if (!touching) {
+      return;
+    }
+    const away = (event: globalThis.PointerEvent) => {
+      if (
+        event.pointerType === 'touch' &&
+        !columnsRef.current?.contains(event.target instanceof Node ? event.target : null)
+      ) {
+        setHovered(null);
+      }
+    };
+    document.addEventListener('pointerdown', away);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+    };
+  }, [touching]);
 
   const focusColumn = (index: number) => {
     setActive(index);
@@ -141,6 +173,8 @@ export function BarChart({
             aria-label={title}
             className={cx(styles.columns, dismissed && styles.dismissed)}
             onKeyDown={onKeyDown}
+            onPointerDown={touchAt}
+            onPointerMove={touchAt}
           >
             {data.map((datum, index) => (
               // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Focus and pointer only keep the tab stop and the tooltip in step; the column does nothing on activation.
@@ -163,12 +197,17 @@ export function BarChart({
                 onBlur={() => {
                   setFocused(null);
                 }}
-                onPointerEnter={() => {
-                  setHovered(index);
-                  setDismissed(false);
+                data-shown={index === hovered ? '' : undefined}
+                onPointerEnter={(event) => {
+                  if (event.pointerType !== 'touch') {
+                    setHovered(index);
+                    setDismissed(false);
+                  }
                 }}
-                onPointerLeave={() => {
-                  setHovered((current) => (current === index ? null : current));
+                onPointerLeave={(event) => {
+                  if (event.pointerType !== 'touch') {
+                    setHovered((current) => (current === index ? null : current));
+                  }
                 }}
               >
                 <span className={styles.tooltip}>

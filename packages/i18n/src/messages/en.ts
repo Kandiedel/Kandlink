@@ -490,20 +490,23 @@ export const en = {
     },
     ticket: {
       short: 'Short link',
-      long: 'Long URL',
-      comparison: '{long} characters become {short}.',
     },
     page: {
-      back: 'All links',
+      back: 'Links',
       created: 'Your short link is ready.',
       saved: 'Your changes are saved.',
-      state: 'State',
       expires: 'Expires',
       never: 'Never',
       createdAt: 'Created',
-      edit: 'Edit link',
-      delete: 'Delete link',
-      statistics: 'Statistics',
+      edit: 'Edit',
+      delete: 'Delete',
+      deactivate: 'Deactivate',
+      activate: 'Activate',
+      titleLabel: 'Title',
+      target: 'Target',
+      shortening: 'Shortened',
+      shorteningTo: 'becomes',
+      none: '–',
       blockedTitle: 'This link is blocked',
       blockedBody:
         'We blocked it for this reason: {reason}. It no longer leads anywhere, and visitors see a notice instead. You cannot change or reactivate it, but you can delete it.',
@@ -538,9 +541,7 @@ export const en = {
       submit: 'Delete permanently',
     },
     stats: {
-      title: 'Statistics: {short}',
       heading: 'Statistics',
-      back: 'Back to the link',
       rangeLabel: 'Time range',
       ranges: {
         '24h': '24 hours',
@@ -557,7 +558,8 @@ export const en = {
       chartTitleWeeks: 'Clicks per week since the link was created',
       clicks: 'Clicks',
       clickCount: plural({ one: '{count} click', other: '{count} clicks' }),
-      visitors: 'Visitors per day, added up',
+      visitors: 'Visitors, estimated',
+      perDay: 'Avg. per day',
       visitorsHint:
         'Someone who clicks on two days counts twice. Visitors are not tracked across days.',
       period: {
@@ -577,6 +579,7 @@ export const en = {
         device_type: 'Devices',
         browser: 'Browsers',
         os: 'Operating systems',
+        browserOs: 'Browser · OS',
       },
       share: 'Share',
       unknown: 'Unknown',

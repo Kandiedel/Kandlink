@@ -1,6 +1,12 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
+import { useRouteLoaderData } from 'react-router';
 
 import { isTimeZone } from './local-time.ts';
+
+import type { loader } from '../root.tsx';
+
+/** The cookie that tells the server the browser's zone, so it can render times in it. */
+export const timeZoneCookieName = 'tz';
 
 function subscribe(): () => void {
   // The zone of a page does not change while it is open.
@@ -12,15 +18,25 @@ function browserTimeZone(): string | null {
   return isTimeZone(zone) ? zone : null;
 }
 
-function serverTimeZone(): null {
-  return null;
-}
-
 /**
- * The browser's IANA time zone, or `null` on the server and during hydration, so the first
- * render in the browser matches the server's HTML. Without JavaScript it stays `null`, and
- * pages show and read times in UTC.
+ * The browser's IANA time zone. The server and the first render in the browser use the zone
+ * that an earlier visit left in a cookie, so times are right in the first paint and do not
+ * jump when the page becomes interactive. Without that cookie (a first visit) and without
+ * JavaScript it is `null`, and pages show and read times in UTC.
  */
 export function useTimeZone(): string | null {
-  return useSyncExternalStore(subscribe, browserTimeZone, serverTimeZone);
+  const remembered = useRouteLoaderData<typeof loader>('root')?.timeZone ?? null;
+  return useSyncExternalStore(subscribe, browserTimeZone, () => remembered);
+}
+
+/** Leaves the browser's zone in a cookie for the next request; call once, in the root. */
+export function useRememberTimeZone(): void {
+  const remembered = useRouteLoaderData<typeof loader>('root')?.timeZone ?? null;
+  useEffect(() => {
+    const zone = browserTimeZone();
+    if (zone !== null && zone !== remembered) {
+      const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+      document.cookie = `${timeZoneCookieName}=${encodeURIComponent(zone)}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+    }
+  }, [remembered]);
 }

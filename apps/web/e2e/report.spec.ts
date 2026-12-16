@@ -6,7 +6,8 @@ import type { Page } from '@playwright/test';
 
 async function expectNoHorizontalScroll(page: Page): Promise<void> {
   const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    // The scrollbar's reserved room can make the difference negative.
+    () => Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
   );
   expect(overflow).toBe(0);
 }
@@ -18,7 +19,7 @@ async function createLink(page: Page): Promise<string> {
   await page.getByRole('button', { name: 'Shorten' }).click();
   await expect(page.getByRole('main').getByRole('status')).toHaveText('Your short link is ready.');
   const ticket = page.getByRole('region', { name: 'Short link' });
-  return (await ticket.getByRole('link').textContent()) ?? '';
+  return (await ticket.getByRole('heading', { level: 1 }).getByRole('link').textContent()) ?? '';
 }
 
 async function fillReport(page: Page, link: string): Promise<void> {

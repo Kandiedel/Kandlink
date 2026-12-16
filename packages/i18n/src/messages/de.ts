@@ -493,20 +493,23 @@ export const de = {
     },
     ticket: {
       short: 'Kurzlink',
-      long: 'Lange URL',
-      comparison: 'Aus {long} Zeichen werden {short}.',
     },
     page: {
-      back: 'Alle Links',
+      back: 'Links',
       created: 'Dein Kurzlink ist fertig.',
       saved: 'Deine Änderungen sind gespeichert.',
-      state: 'Status',
       expires: 'Läuft ab',
       never: 'Nie',
       createdAt: 'Erstellt',
-      edit: 'Link bearbeiten',
-      delete: 'Link löschen',
-      statistics: 'Statistik',
+      edit: 'Bearbeiten',
+      delete: 'Löschen',
+      deactivate: 'Deaktivieren',
+      activate: 'Aktivieren',
+      titleLabel: 'Titel',
+      target: 'Ziel',
+      shortening: 'Kürze',
+      shorteningTo: 'wird zu',
+      none: '–',
       blockedTitle: 'Dieser Link ist gesperrt',
       blockedBody:
         'Wir haben ihn aus diesem Grund gesperrt: {reason}. Er führt nirgendwo mehr hin, wer ihn öffnet, sieht stattdessen einen Hinweis. Du kannst ihn weder ändern noch wieder aktivieren, aber löschen.',
@@ -541,9 +544,7 @@ export const de = {
       submit: 'Endgültig löschen',
     },
     stats: {
-      title: 'Statistik: {short}',
       heading: 'Statistik',
-      back: 'Zurück zum Link',
       rangeLabel: 'Zeitraum',
       ranges: {
         '24h': '24 Stunden',
@@ -560,7 +561,8 @@ export const de = {
       chartTitleWeeks: 'Klicks pro Woche seit Erstellung des Links',
       clicks: 'Klicks',
       clickCount: plural({ one: '{count} Klick', other: '{count} Klicks' }),
-      visitors: 'Besuchende pro Tag, summiert',
+      visitors: 'Besucher, geschätzt',
+      perDay: 'Ø pro Tag',
       visitorsHint:
         'Wer an zwei Tagen klickt, zählt doppelt. Besuche werden nicht über Tage hinweg verfolgt.',
       period: {
@@ -580,6 +582,7 @@ export const de = {
         device_type: 'Geräte',
         browser: 'Browser',
         os: 'Betriebssysteme',
+        browserOs: 'Browser · OS',
       },
       share: 'Anteil',
       unknown: 'Unbekannt',

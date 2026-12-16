@@ -1,10 +1,11 @@
 import { cx } from '@kandlink/ui';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { Form, useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { useHydrated } from '../lib/hydrated.ts';
 import { useTranslator } from '../lib/i18n.ts';
 import { linkListHref } from '../lib/link-list.ts';
+import { isTextEntry } from './links/useLedgerShortcuts.ts';
 import styles from './NavSearch.module.css';
 
 import type { ChangeEvent } from 'react';
@@ -58,6 +59,35 @@ export function NavSearch({ className }: { readonly className?: string | undefin
     },
     [],
   );
+  // The list has its own shortcuts (`useLedgerShortcuts`); on the other pages `/` only jumps
+  // to the search, so the key shown in the field works everywhere.
+  const inputRef = useRef<HTMLInputElement>(null);
+  const onShortcut = useEffectEvent((event: KeyboardEvent) => {
+    if (
+      onList ||
+      event.key !== searchShortcutKey ||
+      event.defaultPrevented ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      event.isComposing ||
+      isTextEntry(event.target) ||
+      document.querySelector('dialog[open]') !== null
+    ) {
+      return;
+    }
+    event.preventDefault();
+    inputRef.current?.focus();
+  });
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => {
+      onShortcut(event);
+    };
+    document.addEventListener('keydown', listener);
+    return () => {
+      document.removeEventListener('keydown', listener);
+    };
+  }, []);
 
   const hrefFor = (search: string) => linkListHref({ search, state: status, sort });
 
@@ -82,6 +112,7 @@ export function NavSearch({ className }: { readonly className?: string | undefin
         </label>
         <input
           id={inputId}
+          ref={inputRef}
           type="search"
           name="q"
           className={styles.input}
@@ -90,7 +121,7 @@ export function NavSearch({ className }: { readonly className?: string | undefin
           autoCapitalize="none"
           spellCheck={false}
           enterKeyHint="search"
-          aria-keyshortcuts={hydrated && onList ? searchShortcutKey : undefined}
+          aria-keyshortcuts={hydrated ? searchShortcutKey : undefined}
           value={value}
           onChange={(event: ChangeEvent<HTMLInputElement>) => {
             const next = event.currentTarget.value;
@@ -112,7 +143,7 @@ export function NavSearch({ className }: { readonly className?: string | undefin
         />
         {status === 'all' ? null : <input type="hidden" name="status" value={status} />}
         {sort === 'newest' ? null : <input type="hidden" name="sort" value={sort} />}
-        {hydrated && onList ? (
+        {hydrated ? (
           <kbd className={styles.key} aria-hidden="true">
             {searchShortcutKey}
           </kbd>

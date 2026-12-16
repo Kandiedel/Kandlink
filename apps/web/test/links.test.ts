@@ -331,7 +331,7 @@ describe('authorization', () => {
     return { id, finn, mia };
   }
 
-  it.each(['', '/edit', '/delete', '/qr.svg', '/stats', '/stats?range=all'])(
+  it.each(['', '/edit', '/delete', '/qr.svg', '?range=all'])(
     'answers the page %s of a foreign link like an unknown one',
     async (suffix) => {
       const { id, mia } = await foreignLink();
@@ -557,17 +557,18 @@ describe('statistics', () => {
     click(id, 5, { country: 'DE' });
     click(id, 6, { country: 'DE' });
     click(id, 7);
-    const response = await finn.browser.get(`/links/${id}/stats`);
+    const response = await finn.browser.get(`/links/${id}`);
     expect(response.status).toBe(200);
     const page = await response.text();
     expect(page).toContain('Clicks per day, last 30 days');
-    expect(page).toContain('Visitors per day, added up');
+    expect(page).toContain('Visitors, estimated');
+    expect(page).toContain('Avg. per day');
     expect(page).toContain('Germany');
     expect(page).toContain('Unknown');
     expect(page).toContain('news.example.org');
     expect(page).toContain('Mobile');
-    expect(page).toContain('66.7%');
-    expect(page).toContain(`href="/links/${id}/stats?range=24h"`);
+    expect(page).toContain('67%');
+    expect(page).toContain(`href="/links/${id}?range=24h"`);
     expect(page).toMatch(/aria-current="page"[^>]*>30 days</);
   });
 
@@ -575,9 +576,9 @@ describe('statistics', () => {
     const finn = await signedIn('finn');
     const id = await createLink(finn);
     click(id, 5);
-    const day = await (await finn.browser.get(`/links/${id}/stats?range=24h`)).text();
+    const day = await (await finn.browser.get(`/links/${id}?range=24h`)).text();
     expect(day).toContain('Clicks per hour, last 24 hours');
-    const unknown = await finn.browser.get(`/links/${id}/stats?range=forever`);
+    const unknown = await finn.browser.get(`/links/${id}?range=forever`);
     expect(unknown.status).toBe(200);
     expect(await unknown.text()).toContain('Clicks per day, last 30 days');
   });
@@ -586,16 +587,19 @@ describe('statistics', () => {
     const finn = await signedIn('finn');
     const id = await createLink(finn);
     click(id, 3 * 24 * 60);
-    const page = await (await finn.browser.get(`/links/${id}/stats?range=24h`)).text();
+    const page = await (await finn.browser.get(`/links/${id}?range=24h`)).text();
     expect(page).toContain('No clicks in this time range yet.');
     expect(page).not.toContain('role="img"');
   });
 
-  it('is linked from the page of the link', async () => {
+  it('keeps the old address of the statistics working', async () => {
     const finn = await signedIn('finn');
     const id = await createLink(finn);
-    const page = await (await finn.browser.get(`/links/${id}`)).text();
-    expect(page).toContain(`href="/links/${id}/stats"`);
+    const response = await finn.browser.get(`/links/${id}/stats?range=7d`);
+    expect(response.status).toBe(301);
+    expect(response.headers.get('location')).toBe(`/links/${id}?range=7d`);
+    const plain = await finn.browser.get(`/links/${id}/stats`);
+    expect(plain.headers.get('location')).toBe(`/links/${id}`);
   });
 
   it('shows no numbers of a foreign link', async () => {
@@ -603,7 +607,7 @@ describe('statistics', () => {
     const id = await createLink(finn);
     click(id, 5, { country: 'DE' });
     const mia = await signedIn('mia');
-    const response = await mia.browser.get(`/links/${id}/stats?range=24h`);
+    const response = await mia.browser.get(`/links/${id}?range=24h`);
     expect(response.status).toBe(404);
     expect(await response.text()).not.toContain('Germany');
   });
@@ -611,14 +615,59 @@ describe('statistics', () => {
   it('sends visitors who are not signed in to the sign-in page', async () => {
     const finn = await signedIn('finn');
     const id = await createLink(finn);
-    const response = await new Browser(handle).get(`/links/${id}/stats`);
+    const response = await new Browser(handle).get(`/links/${id}?range=7d`);
     expect(response.status).toBe(302);
     expect(response.headers.get('location')).toBe(
-      `/login?redirectTo=${encodeURIComponent(`/links/${id}/stats`)}`,
+      `/login?redirectTo=${encodeURIComponent(`/links/${id}?range=7d`)}`,
     );
   });
-});
 
+  it('shows the number of links in the navigation on every page', async () => {
+    const finn = await signedIn('finn');
+    const id = await createLink(finn);
+    await createLink(finn, { alias: 'second-one' });
+    const counts = async (path: string) =>
+      [
+        ...(await (await finn.browser.get(path)).text()).matchAll(
+          /href="\/"[^>]*>Links[^<]*<[^>]*>\s*(\d+)/g,
+        ),
+      ].map((match) => match[1]);
+    for (const path of ['/', `/links/${id}`, '/stats', '/account']) {
+      expect(await counts(path), path).toContain('2');
+    }
+  });
+
+  it('renders times in the zone that an earlier visit left in a cookie', async () => {
+    const finn = await signedIn('finn');
+    const id = await createLink(finn);
+    const first = await (await finn.browser.get(`/links/${id}`)).text();
+    expect(first).toContain(' UTC</time>');
+    finn.browser.cookies.set('tz', encodeURIComponent('Pacific/Kiritimati'));
+    const known = await (await finn.browser.get(`/links/${id}`)).text();
+    expect(known).not.toContain(' UTC</time>');
+    // Anything that is not a time zone is ignored.
+    finn.browser.cookies.set('tz', encodeURIComponent('not/azone'));
+    expect(await (await finn.browser.get(`/links/${id}`)).text()).toContain(' UTC</time>');
+  });
+
+  it('pauses and resumes a link from its page, and not a foreign one', async () => {
+    const finn = await signedIn('finn');
+    const id = await createLink(finn);
+    const paused = await finn.browser.post(`/links/${id}`, {
+      status: 'disabled',
+      range: '7d',
+    });
+    expect(paused.status).toBe(303);
+    expect(paused.headers.get('location')).toBe(`/links/${id}?range=7d`);
+    const page = await (await finn.browser.get(`/links/${id}`)).text();
+    expect(page).toContain('Activate');
+    await finn.browser.post(`/links/${id}`, { status: 'active' });
+    expect(await (await finn.browser.get(`/links/${id}`)).text()).toContain('Deactivate');
+    const mia = await signedIn('mia');
+    const foreign = await mia.browser.post(`/links/${id}`, { status: 'disabled' });
+    expect(foreign.status).toBe(404);
+  });
+});
 describe('statistics overview', () => {
   function click(linkId: string, minutesAgo: number) {
     auth.clicks.add({
@@ -650,7 +699,7 @@ describe('statistics overview', () => {
     const page = await response.text();
     expect(page).toContain('Clicks on all links per day, last 30 days');
     expect(page).toContain('Most clicked links');
-    expect(page).toContain(`href="/links/${finnsLink}/stats"`);
+    expect(page).toContain(`href="/links/${finnsLink}"`);
     expect(page).toContain('2 clicks');
     expect(page).not.toContain('Mias link');
     expect(page).toContain('href="/stats"');

@@ -1,43 +1,245 @@
+/* The ticket of a link: facts and buttons, a tear line, the QR code. */
+
 .ticket {
-  max-width: 48rem;
+  /* The page decides the width. */
+  max-width: none;
 }
 
-.part {
+.layout {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-5);
   min-width: 0;
 }
 
-.label {
-  color: var(--color-muted);
-  font-size: var(--text-small-size);
-  font-weight: var(--font-weight-medium);
-  line-height: var(--text-small-line-height);
+@media (width >= 48rem) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: var(--space-6);
+  }
 }
 
-/* The short link: set like a code, large, and with a full touch target. */
-.short {
-  display: inline-flex;
-  justify-self: start;
+.main {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.identity {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
   align-items: center;
-  min-height: var(--touch-target);
-  color: var(--color-text);
+}
+
+/* The code, set like a code, large. */
+.code {
   font-family: var(--font-mono);
   font-size: var(--text-code-lg-size);
   line-height: var(--text-code-lg-line-height);
   letter-spacing: var(--text-code-lg-tracking);
+  font-weight: var(--font-weight-regular);
   overflow-wrap: anywhere;
+}
+
+.code a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
+  color: var(--color-text);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-5);
+  margin: 0;
+}
+
+@media (width >= 30rem) {
+  .facts {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.fact,
+.target {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.target {
+  grid-column: 1 / -1;
+}
+
+.facts dt {
+  color: var(--color-muted);
+  font-size: var(--text-small-size);
+  letter-spacing: 0.04em;
+  line-height: var(--text-small-line-height);
+  text-transform: uppercase;
+}
+
+.facts dd {
+  margin: 0;
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-line-height);
+  overflow-wrap: anywhere;
+}
+
+.mono {
+  font-family: var(--font-mono);
 }
 
 /* Long addresses wrap anywhere instead of widening the page. */
 .long {
-  color: var(--color-text);
   font-family: var(--font-mono);
-  overflow-wrap: anywhere;
-}
-
-.comparison {
-  color: var(--color-muted);
   font-size: var(--text-small-size);
   line-height: var(--text-small-line-height);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+/* Deleting reads as the one risky button: outlined in the error colour. */
+
+/* The perforation: horizontal under the facts on phones, vertical beside the QR code. */
+.tear {
+  border-top: var(--border-tear) dashed
+    color-mix(in srgb, var(--color-ticket-muted) 50%, transparent);
+}
+
+@media (width >= 48rem) {
+  /* The diagonal cut sits above the perforation, not in the corner of the ticket. */
+  .ticket.ticket {
+    border-radius: 18px;
+    clip-path: none;
+  }
+
+  .tear {
+    position: relative;
+    align-self: stretch;
+    border-top: 0;
+    border-inline-start: var(--border-tear) dashed
+      color-mix(in srgb, var(--color-ticket-muted) 50%, transparent);
+  }
+}
+
+@media (width >= 48rem) {
+  .tear::before {
+    content: '';
+    position: absolute;
+    inset-block-start: calc(-1 * var(--space-6));
+    inset-inline-end: 0;
+    width: 20px;
+    height: 20px;
+    background: var(--color-bg);
+    clip-path: polygon(0 0, 100% 0, 100% 100%);
+  }
+}
+
+.qr {
+  min-width: 0;
+}
+
+.qrBeside,
+.qrBody {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-3);
+}
+
+/* Narrow: the QR code is behind a disclosure; wide: it sits beside the facts. */
+.qrBeside {
+  display: none;
+}
+
+@media (width >= 48rem) {
+  .qrBeside {
+    display: grid;
+  }
+
+  .qrFold {
+    display: none;
+  }
+}
+
+.summary {
+  display: flex;
+  gap: var(--space-3);
+  min-height: var(--touch-target);
+  align-items: center;
+  justify-content: space-between;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  /* Room for the focus look: a tint with a slight bleed to the sides. */
+  margin-inline: calc(-1 * var(--space-2));
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-badge);
+  text-underline-offset: 0.2em;
+  transition: background-color var(--motion-duration) var(--motion-easing);
+}
+
+.summary:hover {
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+.summary:focus-visible {
+  outline: var(--focus-ring-width) solid transparent;
+  outline-offset: 0;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  text-decoration-line: underline;
+  text-decoration-thickness: 2px;
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The same chevron as the select fields: down when closed, up when open. */
+.summary::after {
+  flex: none;
+  width: 0.45em;
+  height: 0.45em;
+  border-block-end: 2px solid var(--color-text-2);
+  border-inline-end: 2px solid var(--color-text-2);
+  content: '';
+  rotate: 45deg;
+  translate: 0 -12%;
+  transition:
+    rotate var(--motion-duration) var(--motion-easing),
+    translate var(--motion-duration) var(--motion-easing);
+}
+
+.qrFold[open] > .summary::after {
+  rotate: 225deg;
+  translate: 0 28%;
+}
+
+.qrBody {
+  padding-block: var(--space-3) var(--space-1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .summary::after {
+    transition: none;
+  }
+}
+
+/* Scanners need dark modules on a light ground, so the tile stays white in the dark theme. */
+.image {
+  display: block;
+  width: min(13rem, 100%);
+  height: auto;
+  aspect-ratio: 1;
+  padding: var(--space-3);
+  border-radius: var(--radius-ctrl);
+  background: #fff;
 }

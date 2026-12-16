@@ -32,7 +32,7 @@ export const test = base.extend<Fixtures>({
 
 /** Horizontal overflow of the page in pixels: 0 means nothing sticks out sideways. */
 export function horizontalOverflow(page: Page): Promise<number> {
-  return page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  return page.evaluate(() =>
+    Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
   );
 }

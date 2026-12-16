@@ -1,0 +1,6 @@
+/* Copying needs JavaScript: pages without it do not show the button. */
+@media (scripting: none) {
+  .button {
+    display: none;
+  }
+}
