@@ -1,8 +1,12 @@
-import { cx } from '@kandlink/ui';
+import { Button, cx } from '@kandlink/ui';
 import { data, Form, Link, redirect, useNavigation } from 'react-router';
 
 import { AppShell } from '../components/AppShell.tsx';
-import { CreateLinkFields } from '../components/links/LinkFormFields.tsx';
+import {
+  activeAskedField,
+  activeField,
+  CreateLinkFields,
+} from '../components/links/LinkFormFields.tsx';
 import { VerificationNotice } from '../components/VerificationNotice.tsx';
 import { siteConfig } from '../lib/config.server.ts';
 import { formValue } from '../lib/forms.server.ts';
@@ -65,13 +69,19 @@ export async function action({ request, context }: Route.ActionArgs) {
     title: formValue(form, 'title') ?? '',
   };
   const expiry = readExpiry(form);
+  // A form that does not ask (an older client) creates an active link, like before.
+  const active = !form.has(activeAskedField) || form.has(activeField);
 
   await enforceRateLimit({ request, context }, rateLimitRules.linkCreateAccount, user.id);
 
   let errors: LinkFormErrors = { expiresAt: 'expiresAt.invalid' };
   if (expiry.ok) {
     try {
-      const link = await services.links.create(user, { ...values, expiresAt: expiry.expiresAt });
+      const link = await services.links.create(user, {
+        ...values,
+        expiresAt: expiry.expiresAt,
+        status: active ? 'active' : 'disabled',
+      });
       logger.info({ userId: user.id, linkId: link.id }, 'Link created');
       return redirect(`/links/${link.id}?created=1`, { status: 303 });
     } catch (error) {
@@ -81,7 +91,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       errors = firstLinkErrors(error.fieldErrors);
     }
   }
-  return data({ errors, values, expiry: expiry.submitted }, { status: 400 });
+  return data({ errors, values: { ...values, active }, expiry: expiry.submitted }, { status: 400 });
 }
 
 /**
@@ -115,8 +125,10 @@ export default function NewLink({ loaderData, actionData }: Route.ComponentProps
               limits={loaderData.limits}
               result={actionData}
               initialTargetUrl={loaderData.initialTargetUrl}
-              busy={busy}
             />
+            <Button type="submit" busy={busy} busyLabel={t('links.create.busy')}>
+              {t('links.create.submit')}
+            </Button>
           </Form>
         ) : (
           <VerificationNotice

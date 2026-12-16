@@ -56,9 +56,23 @@ describe('Dialog', () => {
     expect(cancel.defaultPrevented).toBe(true);
     expect(dialogElement().open).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.pointerDown(dialogElement());
     fireEvent.click(dialogElement());
     fireEvent.click(screen.getByText('Body'));
     expect(onClose).toHaveBeenCalledTimes(3);
+  });
+
+  it('stays open when a press that began inside ends on the backdrop', () => {
+    const onClose = vi.fn();
+    render(
+      <Dialog open onClose={onClose} title="New link" closeLabel="Close">
+        <p>Body</p>
+      </Dialog>,
+    );
+    // Selecting text in a field and letting go outside ends in a click on the dialog element.
+    fireEvent.pointerDown(screen.getByText('Body'));
+    fireEvent.click(dialogElement());
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('does not close an alert dialog on a backdrop click', () => {
@@ -74,8 +88,27 @@ describe('Dialog', () => {
       />,
     );
     expect(screen.getByRole('alertdialog', { name: 'Delete link?' })).toBeTruthy();
+    fireEvent.pointerDown(dialogElement());
     fireEvent.click(dialogElement());
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('closes an alert dialog on a backdrop click when asked to', () => {
+    const onClose = vi.fn();
+    render(
+      <Dialog
+        open
+        onClose={onClose}
+        title="Delete link?"
+        description="This cannot be undone."
+        closeLabel="Close"
+        role="alertdialog"
+        closeOnBackdrop
+      />,
+    );
+    fireEvent.pointerDown(dialogElement());
+    fireEvent.click(dialogElement());
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
 

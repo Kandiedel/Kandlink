@@ -3,7 +3,7 @@ import { useEffect, useId, useRef } from 'react';
 import { cx } from '../../internal/cx.ts';
 import styles from './Dialog.module.css';
 
-import type { MouseEvent, ReactNode, SyntheticEvent } from 'react';
+import type { MouseEvent, PointerEvent, ReactNode, SyntheticEvent } from 'react';
 
 export interface DialogProps {
   /** Controlled: the dialog opens as a modal when true and closes when false. */
@@ -20,9 +20,11 @@ export interface DialogProps {
   readonly footer?: ReactNode;
   /**
    * `alertdialog` for confirmations that interrupt, such as deleting a link. It does not close
-   * on a backdrop click.
+   * on a backdrop click unless `closeOnBackdrop` says so.
    */
   readonly role?: 'dialog' | 'alertdialog';
+  /** Whether a click on the backdrop closes the dialog. Default: yes, except for `alertdialog`. */
+  readonly closeOnBackdrop?: boolean;
   /** `md` for forms (about 600 px), `sm` for confirmations (about 420 px). */
   readonly size?: 'md' | 'sm';
   readonly className?: string;
@@ -45,11 +47,15 @@ export function Dialog({
   children,
   footer,
   role = 'dialog',
+  closeOnBackdrop = role === 'dialog',
   size = 'md',
   className,
 }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
+  // Whether the press that ends in a click started on the backdrop: selecting text in a field
+  // and letting go outside the dialog also ends in a click on the dialog element.
+  const pressedBackdropRef = useRef(false);
   const titleId = `${id}-title`;
   const descriptionId = `${id}-description`;
 
@@ -78,9 +84,14 @@ export function Dialog({
     }
   };
 
+  const handlePointerDown = (event: PointerEvent<HTMLDialogElement>) => {
+    pressedBackdropRef.current = event.target === event.currentTarget;
+  };
+
   const handleClick = (event: MouseEvent<HTMLDialogElement>) => {
-    // The content fills the element, so only a click on the backdrop targets the dialog.
-    if (role === 'dialog' && event.target === event.currentTarget) {
+    // The content fills the element, so only a click on the backdrop targets the dialog. It
+    // has to start there, too: a drag that began in the dialog never closes it.
+    if (closeOnBackdrop && event.target === event.currentTarget && pressedBackdropRef.current) {
       onClose();
     }
   };
@@ -95,6 +106,7 @@ export function Dialog({
       aria-describedby={description === undefined ? undefined : descriptionId}
       onCancel={handleCancel}
       onClose={handleClose}
+      onPointerDown={handlePointerDown}
       onClick={handleClick}
     >
       <div className={styles.content}>

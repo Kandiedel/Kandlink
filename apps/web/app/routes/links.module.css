@@ -131,3 +131,8 @@
   line-height: var(--text-h3-line-height);
   letter-spacing: var(--text-h3-tracking);
 }
+
+/* The code to confirm a deletion is typed like it is written. */
+.form input[name='confirm'] {
+  font-family: var(--font-mono);
+}

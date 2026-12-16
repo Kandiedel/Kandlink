@@ -421,6 +421,87 @@ test.describe('statistics overview', () => {
     await expect(page).toHaveURL(/\/$/);
   });
 
+  test('deletes a link in a dialog once its code is typed', async ({ page, account, isMobile }) => {
+    test.skip(isMobile, 'The row menu is shown the same way; desktop covers the dialog.');
+    await signInConfirmed(page, account);
+    await openNewLink(page);
+    await shorten(page, 'https://example.com/dialog-delete');
+    await page.goto('/');
+    const code =
+      (await page.getByRole('table').getByRole('cell').getByRole('link').first().textContent()) ??
+      '';
+    await page.getByRole('button', { name: `Actions for ${code}` }).click();
+    await page.getByRole('link', { name: 'Delete' }).click();
+    const dialog = page.getByRole('alertdialog', { name: 'Delete link?' });
+    await expect(dialog).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+    const confirm = dialog.getByRole('button', { name: 'Delete permanently' });
+    // The button waits for the exact code.
+    await expect(confirm).toBeDisabled();
+    // A click outside closes it like Cancel; the link stays.
+    await page.mouse.click(5, 5);
+    await expect(dialog).toHaveCount(0);
+    await page.getByRole('button', { name: `Actions for ${code}` }).click();
+    await page.getByRole('link', { name: 'Delete' }).click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByLabel('Type the code to confirm').fill(`${code}x`);
+    await expect(confirm).toBeDisabled();
+    await dialog.getByLabel('Type the code to confirm').fill(code);
+    await expect(confirm).toBeEnabled();
+    await confirm.click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL(/deleted=1/);
+    await expect(page.getByText('The link was deleted.')).toBeVisible();
+    await expect(page.getByText(code, { exact: true })).toHaveCount(0);
+  });
+
+  test('creates a paused link from the dialog', async ({ page, account, isMobile }) => {
+    test.skip(isMobile, 'Same form as the page; desktop covers the dialog.');
+    await signInConfirmed(page, account);
+    await openNewLink(page);
+    await shorten(page, 'https://example.com/first-link');
+    await page.goto('/');
+    await page.getByRole('link', { name: 'New link' }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'Shorten a link' });
+    await dialog.getByLabel('Long URL').fill('https://example.com/paused-link');
+    await dialog.getByText('Alias, title and expiry').click();
+    const active = dialog.getByLabel('Link is active');
+    await expect(active).toBeChecked();
+    await active.uncheck();
+    // The buttons are in the footer of the dialog and still send the form.
+    await dialog.getByRole('button', { name: 'Shorten' }).click();
+    await expect(page.getByRole('main').getByRole('status')).toHaveText(
+      'Your short link is ready.',
+    );
+    await expect(page.getByText('Paused', { exact: true })).toBeVisible();
+  });
+
+  test('keeps the dialog open when a text selection ends on the backdrop', async ({
+    page,
+    account,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'Selecting text with the mouse needs a mouse.');
+    await signInConfirmed(page, account);
+    await page.goto('/');
+    await page.getByRole('link', { name: 'Shorten your first link' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Shorten a link' });
+    const field = dialog.getByLabel('Long URL');
+    await field.fill('https://example.com/a-long-address-to-select');
+    const box = await field.boundingBox();
+    expect(box).not.toBeNull();
+    const y = (box?.y ?? 0) + (box?.height ?? 0) / 2;
+    await page.mouse.move((box?.x ?? 0) + 20, y);
+    await page.mouse.down();
+    // Dragging out of the dialog and letting go over the backdrop is no click on it.
+    await page.mouse.move(5, y, { steps: 8 });
+    await page.mouse.up();
+    await expect(dialog).toBeVisible();
+    // A real click on the backdrop still closes it.
+    await page.mouse.click(5, 5);
+    await expect(dialog).toHaveCount(0);
+  });
+
   test('opens the page of a link from its row', async ({ page, account }) => {
     await signInConfirmed(page, account);
     await openNewLink(page);

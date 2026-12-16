@@ -38,6 +38,8 @@ export interface CreateLinkInput {
   readonly alias?: string | undefined;
   readonly title?: string | undefined;
   readonly expiresAt?: Date | null | undefined;
+  /** Missing: the link starts active. */
+  readonly status?: LinkStatus | undefined;
 }
 
 export interface UpdateLinkInput {
@@ -206,7 +208,13 @@ export function createLinkService({
         throw new ValidationError(errors);
       }
 
-      const fields = { userId: user.id, targetUrl: target.url, title, expiresAt };
+      const fields = {
+        userId: user.id,
+        targetUrl: target.url,
+        title,
+        expiresAt,
+        ...(input.status === undefined ? {} : { status: input.status }),
+      };
       if (alias !== '') {
         const result = await links.create({ ...fields, code: alias, isAlias: true });
         if (!result.created) {

@@ -43,6 +43,8 @@ export interface NewLink {
   readonly targetUrl: string;
   readonly title: string | null;
   readonly expiresAt: Date | null;
+  /** Missing: the link starts active. */
+  readonly status?: LinkStatus;
 }
 
 /** The fields an owner can change; missing fields stay as they are. */

@@ -128,7 +128,19 @@ describe('creating links', () => {
     expect(page).toContain('value="no spaces"');
     // The optional fields stay open, because one of them has an error.
     expect(page).toMatch(/<details[^>]*\sopen=""/);
+    // The switch keeps its state, too.
+    expect(page).toMatch(/name="active"[^>]*checked=""/);
     expect(auth.links.rows).toEqual([]);
+  });
+
+  it('creates an active link unless the form asks for a paused one', async () => {
+    const finn = await signedIn('finn');
+    await finn.browser.post('/links/new', { ...linkForm });
+    expect(auth.links.rows[0]?.status).toBe('active');
+    await finn.browser.post('/links/new', { ...linkForm, activeAsked: '1' });
+    expect(auth.links.rows[1]?.status).toBe('disabled');
+    await finn.browser.post('/links/new', { ...linkForm, activeAsked: '1', active: '1' });
+    expect(auth.links.rows[2]?.status).toBe('active');
   });
 
   it('reports a taken alias', async () => {

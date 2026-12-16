@@ -1,9 +1,10 @@
 import { AliasField, Button, TextField } from '@kandlink/ui';
+import { useId } from 'react';
 
 import { useTranslator } from '../../lib/i18n.ts';
 import { linkErrorMessages } from '../../lib/link-messages.ts';
 import { CsrfField } from '../CsrfField.tsx';
-import { ExpiryField } from './ExpiryField.tsx';
+import { ExpiryField, useExpiryHint } from './ExpiryField.tsx';
 import styles from './LinkFormFields.module.css';
 
 import type { LinkFormErrors } from '../../lib/link-messages.ts';
@@ -27,7 +28,13 @@ export type CreateLinkResult = FormResult<{
   readonly targetUrl: string;
   readonly alias: string;
   readonly title: string;
+  /** Whether the link was set to start active. */
+  readonly active: boolean;
 }>;
+
+/** Sent by the create form, so a missing `active` checkbox means "off", not "not asked". */
+export const activeAskedField = 'activeAsked';
+export const activeField = 'active';
 
 export type EditLinkResult = FormResult<{
   readonly targetUrl: string;
@@ -57,38 +64,39 @@ export interface CreateLinkFieldsProps {
   readonly result: CreateLinkResult | undefined;
   /** The long URL to start with, e.g. handed over by the website's start page. */
   readonly initialTargetUrl?: string | undefined;
-  readonly busy: boolean;
 }
 
 /**
- * The fields of the form that shortens a link: the long URL, and alias, title and expiry
- * behind a disclosure. Used by the page `/links/new` and by the dialog on the dashboard, so
- * both send the same form to the same action.
+ * The fields of the form that creates a link: the target, and behind a disclosure alias, title,
+ * expiry and whether the link starts active. The submit button is not part of it: the page puts it below the fields,
+ * the dialog in its footer. Used by the page `/links/new` and by the dialog on the dashboard,
+ * so both send the same form to the same action.
  */
 export function CreateLinkFields({
   aliasPrefix,
   limits,
   result,
   initialTargetUrl,
-  busy,
 }: CreateLinkFieldsProps) {
   const { t } = useTranslator();
   const message = useErrorMessage(result?.errors ?? {});
-  // The optional fields stay open when they hold a value or an error.
+  const expiryHint = useExpiryHint();
+  const activeLabelId = useId();
+  // The optional fields stay open when they hold a value, were switched off, or have an error.
   const optionsOpen =
     result !== undefined &&
     (result.values.alias !== '' ||
       result.values.title !== '' ||
       result.expiry.value !== '' ||
+      !result.values.active ||
       ['alias', 'title', 'expiresAt'].some((field) => message(field) !== undefined));
   return (
-    <>
+    <div className={styles.fields}>
       <CsrfField />
       <TextField
         type="url"
         name="targetUrl"
         label={t('links.fields.targetUrl')}
-        hint={t('links.fields.targetUrlHint')}
         inputMode="url"
         autoComplete="url"
         autoCapitalize="none"
@@ -110,22 +118,37 @@ export function CreateLinkFields({
             defaultValue={result?.values.alias}
             error={message('alias')}
           />
-          <TextField
-            type="text"
-            name="title"
-            label={t('links.fields.title')}
-            hint={t('links.fields.titleHint', { count: limits.title })}
-            autoComplete="off"
-            defaultValue={result?.values.title}
-            error={message('title')}
-          />
-          <ExpiryField submitted={result?.expiry.value} error={message('expiresAt')} />
+          <div className={styles.row}>
+            <TextField
+              type="text"
+              name="title"
+              label={t('links.fields.title')}
+              placeholder={t('links.fields.titlePlaceholder')}
+              autoComplete="off"
+              maxLength={limits.title}
+              defaultValue={result?.values.title}
+              error={message('title')}
+            />
+            <ExpiryField hintBelow submitted={result?.expiry.value} error={message('expiresAt')} />
+          </div>
+          <p className={styles.rowHint}>{expiryHint}</p>
+          <input type="hidden" name={activeAskedField} value="1" />
+          {/* Only the switch itself takes the click, not its words: a div with a named input. */}
+          <div className={styles.switchRow}>
+            <span id={activeLabelId}>{t('links.fields.active')}</span>
+            <input
+              type="checkbox"
+              role="switch"
+              name={activeField}
+              value="1"
+              aria-labelledby={activeLabelId}
+              className={styles.switch}
+              defaultChecked={result?.values.active ?? true}
+            />
+          </div>
         </div>
       </details>
-      <Button type="submit" busy={busy} busyLabel={t('links.create.busy')}>
-        {t('links.create.submit')}
-      </Button>
-    </>
+    </div>
   );
 }
 

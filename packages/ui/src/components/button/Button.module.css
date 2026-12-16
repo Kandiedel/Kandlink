@@ -55,15 +55,23 @@
   background: var(--color-surface-2);
 }
 
-/* Outline style: the error colour passes 4.5:1 as text on every surface in both themes. */
+/* Filled in the error colour; the colour of the text on it passes 4.5:1 in both themes. */
 .destructive {
   border-color: var(--color-error);
-  background: transparent;
-  color: var(--color-error);
+  background: var(--color-error);
+  color: var(--color-on-accent);
 }
 
 .destructive:hover:not(:disabled, [aria-disabled='true']) {
-  background: var(--color-surface-2);
+  border-color: color-mix(in srgb, var(--color-error) 85%, black);
+  background: color-mix(in srgb, var(--color-error) 85%, black);
+}
+
+/* Not yet available: the same button, faded. */
+.destructive:disabled {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--color-error) 45%, transparent);
+  color: var(--color-on-accent);
 }
 
 .label {

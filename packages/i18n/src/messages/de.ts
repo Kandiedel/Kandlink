@@ -349,21 +349,23 @@ export const de = {
   },
   links: {
     create: {
-      title: 'Link kürzen',
-      moreOptions: 'Alias, Titel und Ablauf',
-      submit: 'Kürzen',
+      title: 'Neuer Link',
+      moreOptions: 'Alias, Titel und Ablaufdatum',
+      submit: 'Link erstellen',
       busy: 'Wird gekürzt',
     },
     fields: {
-      targetUrl: 'Lange URL',
+      targetUrl: 'Ziel-URL',
       targetUrlHint:
         'Die Adresse, zu der der Kurzlink führt, zum Beispiel https://example.com/seite.',
-      alias: 'Eigener Alias (optional)',
+      alias: 'Alias (optional)',
       aliasHint:
         '3 bis 50 Zeichen: Kleinbuchstaben, Ziffern und Bindestriche. Leer lassen für einen zufälligen Code.',
-      title: 'Titel (optional)',
+      titlePlaceholder: 'Nur für dich sichtbar',
+      active: 'Link ist aktiv',
+      title: 'Titel',
       titleHint: 'Nur du siehst ihn. Höchstens {count} Zeichen.',
-      expiresAt: 'Läuft ab (optional)',
+      expiresAt: 'Läuft ab',
       expiresAtHint: 'Leer lassen für einen Link, der nie abläuft.',
       timeZone: 'Zeitzone: {timeZone}.',
       state: 'Status',
@@ -476,6 +478,7 @@ export const de = {
       download: 'SVG herunterladen',
     },
     dialog: {
+      cancel: 'Abbrechen',
       close: 'Schließen',
     },
     preview: {
@@ -527,6 +530,15 @@ export const de = {
       busy: 'Wird gelöscht',
       cancel: 'Zurück zum Link',
       done: 'Der Link wurde gelöscht.',
+    },
+    deleteDialog: {
+      title: 'Link löschen?',
+      body: plural({
+        one: 'und der eine erfasste Klick werden endgültig gelöscht.',
+        other: 'und alle {count} erfassten Klicks werden endgültig gelöscht.',
+      }),
+      confirmLabel: 'Zum Bestätigen den Code eintippen',
+      submit: 'Endgültig löschen',
     },
     stats: {
       title: 'Statistik: {short}',

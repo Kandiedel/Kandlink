@@ -1,8 +1,39 @@
 /* Fields of the link forms, on their pages and in the dialogs of the dashboard. */
 
+/* The fields of the create form: URL, alias, a row of title and expiry, the switch. */
+.fields {
+  display: grid;
+  gap: var(--space-5);
+}
+
 /* Optional fields behind a native disclosure, so they open without JavaScript too. */
 .options {
   border-block: var(--border-hairline) solid var(--color-line);
+  /* Lets the height of the content animate from and to `auto`. */
+  interpolate-size: allow-keywords;
+}
+
+/*
+ * The content opens and closes smoothly: its height and opacity follow the state. Browsers
+ * without `::details-content` open it at once, as a native disclosure does.
+ */
+.options::details-content {
+  block-size: 0;
+  /* The clip that the animation needs would cut off the focus rings of the fields at the
+     sides, so the box is a little wider than the fields (margin and padding cancel out). */
+  margin-inline: calc(-1 * var(--space-2));
+  padding-inline: var(--space-2);
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    block-size 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 220ms ease,
+    content-visibility 320ms allow-discrete;
+}
+
+.options[open]::details-content {
+  block-size: auto;
+  opacity: 1;
 }
 
 .summary {
@@ -10,33 +41,168 @@
   gap: var(--space-3);
   min-height: var(--touch-target);
   align-items: center;
+  justify-content: space-between;
   font-weight: var(--font-weight-semibold);
   cursor: pointer;
+  /* Room for the focus look, like the text actions: a tint with a slight bleed to the sides. */
+  margin-inline: calc(-1 * var(--space-2));
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-badge);
+  text-underline-offset: 0.2em;
+  transition: background-color var(--motion-duration) var(--motion-easing);
 }
 
-/* The flex layout hides the native marker; a chevron drawn in CSS replaces it. */
+.summary:hover {
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+/* Keyboard focus: the tint gets stronger and the title is underlined, like a link. */
+.summary:focus-visible {
+  outline: var(--focus-ring-width) solid transparent;
+  outline-offset: 0;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  text-decoration-line: underline;
+  text-decoration-thickness: 2px;
+}
+
 .summary::-webkit-details-marker {
   display: none;
 }
 
-.summary::before {
+/* The same chevron as the select fields (sorting included): down when closed, up when open. */
+.summary::after {
   flex: none;
-  width: 0.5rem;
-  height: 0.5rem;
-  border-block-end: var(--border-control) solid currentcolor;
-  border-inline-end: var(--border-control) solid currentcolor;
+  width: 0.45em;
+  height: 0.45em;
+  border-block-end: 2px solid var(--color-text-2);
+  border-inline-end: 2px solid var(--color-text-2);
   content: '';
-  transform: rotate(-45deg);
+  rotate: 45deg;
+  translate: 0 -12%;
+  transition:
+    rotate var(--motion-duration) var(--motion-easing),
+    translate var(--motion-duration) var(--motion-easing);
 }
 
-.options[open] > .summary::before {
-  transform: rotate(45deg);
+.options[open] > .summary::after {
+  rotate: 225deg;
+  translate: 0 28%;
 }
 
 .optionFields {
   display: grid;
   gap: var(--space-5);
-  padding-block: var(--space-2) var(--space-5);
+  padding-block: var(--space-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .options::details-content,
+  .summary::after {
+    transition: none;
+  }
+}
+
+/* Addresses and the title read as code: set like the short codes. */
+.fields input[name='targetUrl'],
+.fields input[name='title'] {
+  font-family: var(--font-mono);
+}
+
+/* Title and expiry side by side where there is room. */
+.row {
+  display: grid;
+  gap: var(--space-5);
+}
+
+@media (width >= 30rem) {
+  .row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+}
+
+.rowHint {
+  margin: calc(-1 * var(--space-3)) 0 0;
+  color: var(--color-muted);
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-line-height);
+}
+
+/* "Link is active": the label on the left, a native checkbox drawn as a switch on the right. */
+.switchRow {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--touch-target);
+}
+
+.switch {
+  position: relative;
+  flex: none;
+  /* The element keeps the full touch target; the track and the knob are drawn inside it. */
+  width: 2.75rem;
+  height: var(--touch-target);
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+}
+
+.switch::before,
+.switch::after {
+  position: absolute;
+  content: '';
+}
+
+.switch::before {
+  inset-block: calc(50% - 0.8125rem);
+  inset-inline: 0;
+  border-radius: 999px;
+  background: var(--color-control-border);
+  transition: background-color var(--motion-duration) var(--motion-easing);
+}
+
+.switch::after {
+  inset-block-start: calc(50% - 0.625rem);
+  inset-inline-start: 0.1875rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: var(--color-on-accent);
+  transition: translate var(--motion-duration) var(--motion-easing);
+}
+
+.switch:checked::before {
+  background: var(--color-accent);
+}
+
+.switch:checked::after {
+  translate: 1.125rem 0;
+}
+
+.switch:focus-visible {
+  outline: none;
+}
+
+.switch:focus-visible::before {
+  outline: var(--focus-ring-width) solid var(--color-accent);
+  outline-offset: var(--focus-ring-offset);
+}
+
+@media (forced-colors: active) {
+  .switch::before {
+    border: var(--border-control) solid CanvasText;
+    background: Canvas;
+  }
+
+  .switch::after {
+    background: CanvasText;
+  }
+
+  .switch:checked::before {
+    background: Highlight;
+  }
 }
 
 /* Two choices for the state of a link, as native radio buttons. */

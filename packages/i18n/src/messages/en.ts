@@ -358,6 +358,8 @@ export const en = {
       alias: 'Custom alias (optional)',
       aliasHint:
         '3 to 50 characters: lowercase letters, digits and hyphens. Leave empty for a random code.',
+      titlePlaceholder: 'Only visible to you',
+      active: 'Link is active',
       title: 'Title (optional)',
       titleHint: 'Only you see it. At most {count} characters.',
       expiresAt: 'Expires (optional)',
@@ -473,6 +475,7 @@ export const en = {
       download: 'Download SVG',
     },
     dialog: {
+      cancel: 'Cancel',
       close: 'Close',
     },
     preview: {
@@ -524,6 +527,15 @@ export const en = {
       busy: 'Deleting',
       cancel: 'Back to the link',
       done: 'The link was deleted.',
+    },
+    deleteDialog: {
+      title: 'Delete link?',
+      body: plural({
+        one: 'and its one recorded click will be permanently deleted.',
+        other: 'and all {count} recorded clicks will be permanently deleted.',
+      }),
+      confirmLabel: 'Type the code to confirm',
+      submit: 'Delete permanently',
     },
     stats: {
       title: 'Statistics: {short}',

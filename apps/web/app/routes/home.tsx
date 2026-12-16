@@ -16,6 +16,7 @@ import { Form, Link, redirect, useNavigate } from 'react-router';
 import { AppShell } from '../components/AppShell.tsx';
 import {
   CreateLinkDialog,
+  DeleteLinkDialog,
   EditLinkDialog,
   QrCodeDialog,
 } from '../components/links/LinkDialogs.tsx';
@@ -125,7 +126,8 @@ type DashboardLink = Route.ComponentProps['loaderData']['links'][number];
 type OpenDialog =
   | { readonly kind: 'new' }
   | { readonly kind: 'edit'; readonly link: DashboardLink }
-  | { readonly kind: 'qr'; readonly link: DashboardLink };
+  | { readonly kind: 'qr'; readonly link: DashboardLink }
+  | { readonly kind: 'delete'; readonly link: DashboardLink };
 
 /**
  * Where the focus goes back to when a dialog closes: the element that opened it, or, for an
@@ -328,6 +330,7 @@ function Dashboard({ loaderData }: Pick<Route.ComponentProps, 'loaderData'>) {
         <MenuLinkItem
           href={`/links/${link.id}/delete`}
           linkComponent={RouterLink}
+          onClick={openFromLink({ kind: 'delete', link })}
           tone="destructive"
         >
           {t('links.list.delete')}
@@ -553,6 +556,9 @@ function Dashboard({ loaderData }: Pick<Route.ComponentProps, 'loaderData'>) {
       ) : null}
       {dialog?.kind === 'edit' ? (
         <EditLinkDialog onClose={closeDialog} link={dialog.link} limits={loaderData.limits} />
+      ) : null}
+      {dialog?.kind === 'delete' ? (
+        <DeleteLinkDialog onClose={closeDialog} link={dialog.link} />
       ) : null}
       {dialog?.kind === 'qr' ? <QrCodeDialog onClose={closeDialog} link={dialog.link} /> : null}
     </>
